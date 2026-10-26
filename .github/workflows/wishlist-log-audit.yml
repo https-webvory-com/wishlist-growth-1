@@ -19,49 +19,37 @@ jobs:
           command_timeout: 4m
           script: |
             sudo -n python3 - <<'PY'
-            import collections
             import datetime
             import json
-            import re
             import subprocess
-            import urllib.parse
             
-            container = "wishlist-growth"
-            result = subprocess.run(["docker", "logs", "--since", "24h", "--tail", "100000", "--timestamps", container], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=90)
+            code = r'''
+            import { PrismaClient } from '@prisma/client';
+            const db = new PrismaClient();
+            const shops = ['collection-filter-pro.myshopify.com', 'dylandavids.myshopify.com'];
+            try {
+              const results = [];
+              for (const shop of shops) {
+                const sessions = await db.session.findMany({where:{shop},select:{id:true,isOnline:true,expires:true,refreshTokenExpires:true,scope:true}});
+                const withAccessToken = await db.session.count({where:{shop,NOT:{accessToken:''}}});
+                const withRefreshToken = await db.session.count({where:{shop,refreshToken:{not:null}}});
+                const plan = await db.plan.findUnique({where:{shop},select:{planName:true,status:true}});
+                results.push({shop,sessionCount:sessions.length,sessionsWithNonemptyAccessToken:withAccessToken,sessionsWithRefreshToken:withRefreshToken,plan,sessions:sessions.map(row=>({isOnline:row.isOnline,idMatchesExpectedOffline:row.id===`offline_${shop}`,expires:row.expires,refreshTokenExpires:row.refreshTokenExpires,scope:row.scope}))});
+              }
+              console.log('SESSION_METADATA_JSON:'+JSON.stringify({appKeyMatchesRepository:process.env.SHOPIFY_API_KEY==='e674df584cad658ea460c705efe5bdf3',shops:results}));
+            } finally {
+              await db.$disconnect();
+            }
+            '''
+            result = subprocess.run(["docker", "exec", "-i", "wishlist-growth", "node", "--input-type=module", "-"], input=code, capture_output=True, text=True, timeout=60)
             if result.returncode:
-                raise RuntimeError("Unable to read container logs")
-            groups = {}
-            webhook_minutes = collections.Counter()
-            sdk_messages = collections.Counter()
-            for line in result.stdout.splitlines():
-                stamp = re.match(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z)\s+", line)
-                timestamp = stamp.group(1) if stamp else None
-                match = re.search(r"\b(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(\S+)\s+(\d{3})\b", line)
-                if match:
-                    method, target, status = match.groups()
-                    parsed = urllib.parse.urlsplit(target)
-                    if parsed.path == "/webhooks/products_update" and timestamp:
-                        webhook_minutes[timestamp[:16]] += 1
-                    if int(status) >= 400:
-                        query = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
-                        shop = query.get("shop", [""])[0]
-                        if shop and not re.fullmatch(r"[a-zA-Z0-9-]+\.myshopify\.com", shop):
-                            shop = "[non-shop-domain omitted]"
-                        key = (method, parsed.path[:160], status, shop, "signature" in query, "hmac" in query, "logged_in_customer_id" in query)
-                        record = groups.setdefault(key, {"count": 0, "first_timestamp": timestamp, "last_timestamp": timestamp})
-                        record["count"] += 1
-                        record["last_timestamp"] = timestamp
-                if "[shopify-app/INFO]" in line:
-                    message = line.split("[shopify-app/INFO]", 1)[1].strip().split(" |", 1)[0]
-                    # Publish only recognizable SDK message prefixes, never log context.
-                    for prefix in ["Authenticating app proxy request", "Authenticating admin request", "Authenticating webhook request", "App proxy request has invalid signature", "No session found", "Could not find offline session", "Session not found", "Authenticating flow request", "Authenticating public customer account request"]:
-                        if message.startswith(prefix):
-                            sdk_messages[prefix] += 1
-                            break
-            records = []
-            for key, value in sorted(groups.items(), key=lambda item: -item[1]["count"]):
-                records.append({"method": key[0], "path": key[1], "status": key[2], "shop": key[3], "has_proxy_signature": key[4], "has_hmac": key[5], "has_signed_customer_parameter": key[6], **value})
-            report = {"audited_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(), "request_failures": records, "sdk_message_categories": dict(sdk_messages), "top_product_webhook_minutes": [{"minute_utc": minute, "count": count} for minute, count in webhook_minutes.most_common(8)]}
+                # Error output could contain connection details. Publish only its category.
+                raise RuntimeError("Read-only session metadata query failed")
+            data_line = next((line for line in result.stdout.splitlines() if line.startswith("SESSION_METADATA_JSON:")), None)
+            if not data_line:
+                raise RuntimeError("Session metadata result missing")
+            report = json.loads(data_line.split(":", 1)[1])
+            report["audited_at_utc"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
             print("WISHLIST_LOG_AUDIT_BEGIN")
             print(json.dumps(report, indent=2))
             print("WISHLIST_LOG_AUDIT_END")
