@@ -1,0 +1,152 @@
+name: Wishlist server log audit (read-only)
+on:
+  push:
+    branches: ['codex/wishlist-log-audit-20261026']
+    paths: ['.github/workflows/wishlist-log-audit.yml']
+permissions:
+  contents: read
+jobs:
+  inspect-logs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Read log size and aggregate recent errors
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          command_timeout: 4m
+          script: |
+            sudo -n python3 - <<'PY'
+            import collections
+            import datetime
+            import glob
+            import json
+            import os
+            import re
+            import shutil
+            import subprocess
+            
+            CONTAINER = "wishlist-growth"
+            WINDOW = "24h"
+            TAIL_LIMIT = 100000
+            
+            def docker(*args):
+                result = subprocess.run(["docker", *args], capture_output=True, text=True, timeout=60)
+                if result.returncode:
+                    raise RuntimeError("Docker command failed: " + " ".join(args[:2]))
+                return result.stdout
+            
+            report = {"audited_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(), "container": CONTAINER}
+            state = json.loads(docker("inspect", "--format", "{{json .State}}", CONTAINER))
+            report["container_state"] = {key: state.get(key) for key in ["Status", "Running", "Restarting", "OOMKilled", "ExitCode", "StartedAt", "FinishedAt"]}
+            report["restart_count"] = int(docker("inspect", "--format", "{{.RestartCount}}", CONTAINER).strip())
+            report["created_at"] = docker("inspect", "--format", "{{.Created}}", CONTAINER).strip()
+            report["log_config"] = json.loads(docker("inspect", "--format", "{{json .HostConfig.LogConfig}}", CONTAINER))
+            report["docker_default_logging_driver"] = docker("info", "--format", "{{.LoggingDriver}}").strip()
+            try:
+                with open("/etc/docker/daemon.json") as source:
+                    daemon = json.load(source)
+                report["daemon_log_settings"] = {key: daemon[key] for key in ["log-driver", "log-opts"] if key in daemon}
+            except FileNotFoundError:
+                report["daemon_log_settings"] = "No /etc/docker/daemon.json"
+            
+            log_path = docker("inspect", "--format", "{{.LogPath}}", CONTAINER).strip()
+            log_files = []
+            if log_path:
+                for name in sorted(glob.glob(log_path + "*")):
+                    if os.path.isfile(name):
+                        stat = os.stat(name)
+                        log_files.append({"name": os.path.basename(name), "bytes": stat.st_size, "allocated_bytes": stat.st_blocks * 512})
+            report["log_files"] = log_files
+            report["total_log_bytes"] = sum(item["bytes"] for item in log_files)
+            report["total_allocated_log_bytes"] = sum(item["allocated_bytes"] for item in log_files)
+            report["total_log_mib"] = round(report["total_log_bytes"] / 1048576, 3)
+            report["total_log_gib"] = round(report["total_log_bytes"] / 1073741824, 6)
+            disk = shutil.disk_usage(os.path.dirname(log_path) if log_path else "/")
+            report["disk"] = {"total_bytes": disk.total, "used_bytes": disk.used, "free_bytes": disk.free, "used_percent": round(disk.used / disk.total * 100, 2)}
+            
+            # Bound the audit and aggregate on the server; never publish raw customer data,
+            # tokens, cookies, request bodies, environment variables, or complete log lines.
+            result = subprocess.run(["docker", "logs", "--since", WINDOW, "--tail", str(TAIL_LIMIT), "--timestamps", CONTAINER], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=90)
+            if result.returncode:
+                raise RuntimeError("Unable to read container logs")
+            lines = result.stdout.splitlines()
+            categories = collections.Counter()
+            statuses = collections.Counter()
+            routes = collections.Counter()
+            minute_counts = collections.Counter()
+            error_categories = collections.Counter()
+            error_last_seen = {}
+            error_signatures = [
+                "Wishlist action failed", "Wishlist Flow check failed", "Customer Wishlist API Error",
+                "Error syncing customer wishlist metafield", "Klaviyo Tracking Error", "Shopify Flow Tracking Error",
+                "Klaviyo API Error", "Klaviyo Fetch Error", "Missing Private Key or Email",
+                "Shopify Flow API User Errors", "Shopify Flow API GraphQL Errors", "Shopify Flow Fetch Error",
+                "Metafield update failed", "Metafield Set Errors", "Error setting customer metafields",
+                "Error fetching customer email", "GraphQL Errors", "Error fetching customers from Shopify API",
+                "Failed to fetch real variant prices", "Error fetching shop currency", "Deleted or Missing Variant",
+                "GraphqlQueryError", "PrismaClientKnownRequestError", "PrismaClientInitializationError",
+                "PrismaClientValidationError", "PrismaClientUnknownRequestError", "ECONNREFUSED", "ETIMEDOUT",
+                "ECONNRESET", "ENOTFOUND", "P2002", "P2021", "P2022", "P2025", "P1001", "P1002",
+                "MissingSession", "SessionNotFound", "ShopifySessionNotFound", "Invalid app proxy",
+                "App proxy request has invalid signature", "Failed to validate webhook HMAC",
+                "InvalidJwt", "JWTExpired", "nbf", "RateLimitError", "Throttled",
+                "Out of memory", "heap out of memory", "UnhandledPromiseRejection", "uncaughtException",
+            ]
+            error_like = re.compile(r"\b(?:error|errors|exception|fatal|failed|panic|unhandled|warn|warning)\b", re.I)
+            first_timestamp = None
+            last_timestamp = None
+            for line in lines:
+                timestamp_match = re.match(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z)\s+(.*)$", line)
+                timestamp = timestamp_match.group(1) if timestamp_match else None
+                message = timestamp_match.group(2) if timestamp_match else line
+                if timestamp:
+                    first_timestamp = first_timestamp or timestamp
+                    last_timestamp = timestamp
+                    minute_counts[timestamp[:16]] += 1
+                access = re.search(r"\b(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(\S+)\s+(\d{3})\b", message)
+                if access:
+                    route = access.group(2).split("?", 1)[0]
+                    route = re.sub(r"\b\d{5,}\b", ":id", route)
+                    if len(route) > 160:
+                        route = "[long route omitted]"
+                    statuses[access.group(3)] += 1
+                    routes[(access.group(1), route, access.group(3))] += 1
+                    categories["http_access"] += 1
+                elif "[shopify-app/INFO]" in message:
+                    categories["shopify_app_info"] += 1
+                elif "[shopify-api/INFO]" in message:
+                    categories["shopify_api_info"] += 1
+                elif "[shopify-app/DEBUG]" in message or "[shopify-api/DEBUG]" in message:
+                    categories["shopify_debug"] += 1
+                else:
+                    categories["other"] += 1
+                known = [signature for signature in error_signatures if signature.lower() in message.lower()]
+                for signature in known:
+                    error_categories[signature] += 1
+                    if timestamp:
+                        error_last_seen[signature] = timestamp
+                if error_like.search(message):
+                    categories["error_or_warning_matching_lines"] += 1
+                    if not known:
+                        error_categories["other_error_or_warning_matching_line"] += 1
+            
+            report["recent_log_sample"] = {
+                "requested_window": WINDOW, "tail_limit_lines": TAIL_LIMIT,
+                "limit_reached": len(lines) >= TAIL_LIMIT, "lines": len(lines),
+                "bytes": len(result.stdout.encode()), "first_timestamp": first_timestamp, "last_timestamp": last_timestamp,
+                "line_categories": dict(categories), "http_status_counts": dict(statuses),
+                "top_http_routes": [{"method": key[0], "route": key[1], "status": key[2], "count": count} for key, count in routes.most_common(20)],
+                "error_signature_counts": dict(error_categories.most_common()), "error_last_seen": error_last_seen,
+                "busiest_minutes": [{"minute_utc": minute, "lines": count} for minute, count in minute_counts.most_common(8)],
+            }
+            report["reverse_proxy_log_sizes_shared"] = []
+            for name in ["/var/log/nginx/access.log", "/var/log/nginx/error.log"]:
+                if os.path.isfile(name):
+                    report["reverse_proxy_log_sizes_shared"].append({"name": name, "bytes": os.stat(name).st_size})
+            print("WISHLIST_LOG_AUDIT_BEGIN")
+            print(json.dumps(report, indent=2))
+            print("WISHLIST_LOG_AUDIT_END")
+            PY
