@@ -754,6 +754,29 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:4aba0d3b0a2517ddb925b79175c1650e462769b3 -->
+### Push 4aba0d3: recorded 2026-11-03T11:22:01.293Z
+
+Branch: **codex/wishlist-nginx-audit-20261103**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/4aba0d3b0a2517ddb925b79175c1650e462769b3).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/62190cf516019d8edd49fa0041d5889cf1ab0552...4aba0d3b0a2517ddb925b79175c1650e462769b3).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [4aba0d3](https://github.com/https-webvory-com/wishlist-growth-1/commit/4aba0d3b0a2517ddb925b79175c1650e462769b3) Attribute proxy errors and inspect webhook access windows
+- [3dd9d2c](https://github.com/https-webvory-com/wishlist-growth-1/commit/3dd9d2cac7638bdb7d49f2020b4811deb066db54) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [.github/workflows/wishlist-nginx-audit.yml](<.github/workflows/wishlist-nginx-audit.yml>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:62190cf516019d8edd49fa0041d5889cf1ab0552 -->
 ### Push 62190cf: recorded 2026-11-03T11:20:45.989Z
 
