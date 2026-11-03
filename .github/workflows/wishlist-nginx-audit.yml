@@ -35,6 +35,8 @@ jobs:
             counts = collections.Counter()
             hours = collections.Counter()
             nearby = []
+            error_hosts = collections.Counter()
+            error_routes = collections.Counter()
             total = 0
             for path in paths:
                 opener = gzip.open if path.endswith('.gz') else open
@@ -53,7 +55,13 @@ jobs:
                         total += 1
                         hours[stamp.strftime('%Y-%m-%d %H UTC')] += 1
                         message = match.group(3).split(', client:', 1)[0]
-                        message = re.sub(r'^\*\d+ ', '', message)
+                        host_match = re.search(r', server: ([^,]+)', line)
+                        request_match = re.search(r', request: "(GET|POST|PUT|PATCH|DELETE|HEAD) ([^ ?"]+)', line)
+                        if host_match:
+                            error_hosts[host_match.group(1)] += 1
+                        if request_match:
+                            error_routes[(request_match.group(1), request_match.group(2)[:100])] += 1
+                        message = re.sub(r'^\d+#\d+: \*\d+ ', '', message)
                         message = re.sub(r'\b(?:\d{1,3}\.){3}\d{1,3}\b', '[ip]', message)
                         message = re.sub(r'"[^"\n]*"', '"[value]"', message)
                         message = re.sub(r'\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b', '[email]', message)
@@ -62,11 +70,34 @@ jobs:
                         counts[(match.group(2), message)] += 1
                         if any(abs((stamp - target).total_seconds()) <= 120 for target in targets):
                             nearby.append({'utc': stamp.isoformat(), 'severity': match.group(2), 'message': message})
+            access_windows = collections.defaultdict(collections.Counter)
+            access_files = sorted(glob.glob('/var/log/nginx/access.log*'))
+            for path in access_files:
+                opener = gzip.open if path.endswith('.gz') else open
+                try:
+                    source = opener(path, 'rt', errors='replace')
+                except OSError:
+                    continue
+                with source:
+                    for line in source:
+                        match = re.search(r'\[(\d\d/Nov/2026:\d\d:\d\d:\d\d [+-]\d{4})\] "(GET|POST|PUT|PATCH|DELETE|HEAD) ([^ ?"]+)[^\"]*" (\d{3})', line)
+                        if not match:
+                            continue
+                        stamp = datetime.datetime.strptime(match.group(1), '%d/%b/%Y:%H:%M:%S %z').astimezone(datetime.timezone.utc)
+                        for target in targets:
+                            if abs((stamp - target).total_seconds()) <= 120:
+                                route = match.group(3)[:100]
+                                if route.startswith('/webhooks/'):
+                                    access_windows[target.isoformat()][(match.group(2), route, match.group(4))] += 1
             print('WISHLIST_NGINX_AUDIT_BEGIN')
             print(json.dumps({'audited_at_utc': datetime.datetime.now(datetime.timezone.utc).isoformat(),
                               'server_timezone': str(local_zone), 'files': [{'name': os.path.basename(path), 'bytes': os.path.getsize(path)} for path in paths],
                               'matching_lines_since_nov_2': total, 'hours': dict(hours),
                               'categories': [{'severity': severity, 'message': message, 'count': count} for (severity, message), count in counts.most_common(30)],
-                              'near_webhook_failures': nearby[:100]}, indent=2))
+                              'near_webhook_failures': nearby[:100],
+                              'error_hosts': dict(error_hosts),
+                              'error_routes': [{'method': method, 'route': route, 'count': count} for (method, route), count in error_routes.most_common(20)],
+                              'webhook_access_windows': {target: [{'method': method, 'route': route, 'status': status, 'count': count} for (method, route, status), count in window.most_common(20)] for target, window in access_windows.items()},
+                              'access_file_sizes': [{'name': os.path.basename(path), 'bytes': os.path.getsize(path)} for path in access_files]}, indent=2))
             print('WISHLIST_NGINX_AUDIT_END')
             PY

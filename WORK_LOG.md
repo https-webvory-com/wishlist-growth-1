@@ -2254,3 +2254,8 @@ sanitization logic and ran `git diff --check`. Audit result, push commit, and
 server findings are recorded only after observation. The separate signed
 storefront 401 volume comes from a store without a saved app session; this
 diagnostic does not change authorization or conceal those responses.
+
+The first branch audit completed successfully and found zero Nginx error entries
+on Nov 2; its 64 entries since Nov 2 were all on Nov 3. A second read-only
+pass checks which hosts/routes generated those later errors and counts webhook
+accesses near each failed Shopify delivery. These results are still pending.
