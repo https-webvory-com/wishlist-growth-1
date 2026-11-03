@@ -159,6 +159,7 @@ separate delivery paths; see the deployment section before publishing.
 | App permissions, proxy mapping, webhook subscriptions | `shopify.app.toml` | Separate staging TOML, backend handlers, server configuration | `shopify app deploy`; reauthorize when Shopify asks |
 | Which API version the server uses | `app/shopify.server.js`, `.graphqlrc.js` | TOML webhook version, queries/mutations, customer-account extension's own version | Backend/config/extension releases as applicable; verify against each API |
 | Build/runtime, deployment, or startup failures | `Dockerfile`, `package.json`, `.github/workflows/docker-image.yml` | Dependency lockfile, Prisma migration output, EC2 startup logs | CI + Docker build + HTTP startup + installed-store verification |
+| Read-only Nginx error investigation | `.github/workflows/wishlist-nginx-audit.yml` | Shared Nginx error logs on EC2; sanitized categories near Nov 2 webhook failures | Diagnostic branch only; inspect workflow result, no deployment |
 | Server log volume | `app/shopify.server.js`, runtime request logger, repeated handlers | Docker logging settings in deployment workflow / server configuration | Measure first; changing JS logging alone does not set disk rotation limits |
 
 ### One route can contain both frontend and backend
@@ -309,6 +310,7 @@ the uninstall handler deletes the store's saved app records.
 | `Dockerfile` | Builds the production container, prunes development packages, and starts setup/server |
 | `.dockerignore` | Keeps local/generated files and credentials out of the Docker build context |
 | `.github/workflows/docker-image.yml` | Validates a push to `main`, builds/publishes the container, deploys EC2, checks HTTP startup |
+| `.github/workflows/wishlist-nginx-audit.yml` | Branch-only read-only EC2 audit of sanitized Nginx error categories and webhook failure windows |
 | `.github/workflows/update-work-log.yml` | Records branch pushes in the automatic history section and commits the update to that same branch |
 | `scripts/update-work-log.mjs` | Generates the factual push entry; does not invent feature explanations or test results |
 | `shopify.app.toml` | Main Shopify app URL, permissions, app proxy, and webhook subscriptions |
@@ -2206,3 +2208,26 @@ the full rerun passed with zero failures. No migration or extension deployment
 is required. This entry records local preparation only; the push, backend
 deployment, installed-store checks, and post-release LCP are recorded only
 after they are observed.
+
+## 2026-11-03: investigate intermittent webhook connection failures
+
+Problem: Shopify's Dev Dashboard recorded three `products/update` deliveries
+on Nov 2 that did not receive an app connection within about one second. Each
+succeeded with HTTP 200 on Shopify's next attempt. A read-only server audit
+found no container restart, OOM kill, or HTTP 5xx in its 24-hour sample, but
+reported only the Nginx error-log size, not its contents.
+
+This diagnostic branch adds `.github/workflows/wishlist-nginx-audit.yml` to
+read and aggregate relevant Nginx error entries. It redacts client IPs,
+quoted values, emails, and long identifiers before printing. It has no
+deployment job. The guide's file map and change table now identify it.
+
+Admin frontend, storefront, customer-account extension, backend, database,
+and external-service behavior are unchanged. There is no migration or app
+configuration change. This branch is a production investigation only.
+
+Checks actually run before push: reviewed the workflow trigger and
+sanitization logic and ran `git diff --check`. Audit result, push commit, and
+server findings are recorded only after observation. The separate signed
+storefront 401 volume comes from a store without a saved app session; this
+diagnostic does not change authorization or conceal those responses.

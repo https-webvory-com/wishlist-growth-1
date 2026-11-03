@@ -1,0 +1,72 @@
+name: Wishlist Nginx error audit (read-only)
+on:
+  push:
+    branches: ['codex/wishlist-nginx-audit-20261103']
+    paths: ['.github/workflows/wishlist-nginx-audit.yml']
+permissions:
+  contents: read
+jobs:
+  inspect-errors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Aggregate sanitized Nginx errors
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          command_timeout: 4m
+          script: |
+            sudo -n python3 - <<'PY'
+            import collections
+            import datetime
+            import glob
+            import gzip
+            import json
+            import os
+            import re
+
+            paths = sorted(glob.glob('/var/log/nginx/error.log*'))
+            targets = [datetime.datetime(2026, 11, 2, 13, 26, tzinfo=datetime.timezone.utc),
+                       datetime.datetime(2026, 11, 2, 15, 42, tzinfo=datetime.timezone.utc),
+                       datetime.datetime(2026, 11, 2, 20, 12, tzinfo=datetime.timezone.utc)]
+            local_zone = datetime.datetime.now().astimezone().tzinfo
+            counts = collections.Counter()
+            hours = collections.Counter()
+            nearby = []
+            total = 0
+            for path in paths:
+                opener = gzip.open if path.endswith('.gz') else open
+                try:
+                    source = opener(path, 'rt', errors='replace')
+                except OSError:
+                    continue
+                with source:
+                    for line in source:
+                        match = re.match(r'^(\d{4}/\d\d/\d\d \d\d:\d\d:\d\d) \[([^]]+)\] (.*)$', line)
+                        if not match:
+                            continue
+                        stamp = datetime.datetime.strptime(match.group(1), '%Y/%m/%d %H:%M:%S').replace(tzinfo=local_zone).astimezone(datetime.timezone.utc)
+                        if stamp.date() < datetime.date(2026, 11, 2):
+                            continue
+                        total += 1
+                        hours[stamp.strftime('%Y-%m-%d %H UTC')] += 1
+                        message = match.group(3).split(', client:', 1)[0]
+                        message = re.sub(r'^\*\d+ ', '', message)
+                        message = re.sub(r'\b(?:\d{1,3}\.){3}\d{1,3}\b', '[ip]', message)
+                        message = re.sub(r'"[^"\n]*"', '"[value]"', message)
+                        message = re.sub(r'\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b', '[email]', message)
+                        message = re.sub(r'\b[0-9a-fA-F]{24,}\b', '[id]', message)
+                        message = message[:180]
+                        counts[(match.group(2), message)] += 1
+                        if any(abs((stamp - target).total_seconds()) <= 120 for target in targets):
+                            nearby.append({'utc': stamp.isoformat(), 'severity': match.group(2), 'message': message})
+            print('WISHLIST_NGINX_AUDIT_BEGIN')
+            print(json.dumps({'audited_at_utc': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                              'server_timezone': str(local_zone), 'files': [{'name': os.path.basename(path), 'bytes': os.path.getsize(path)} for path in paths],
+                              'matching_lines_since_nov_2': total, 'hours': dict(hours),
+                              'categories': [{'severity': severity, 'message': message, 'count': count} for (severity, message), count in counts.most_common(30)],
+                              'near_webhook_failures': nearby[:100]}, indent=2))
+            print('WISHLIST_NGINX_AUDIT_END')
+            PY
