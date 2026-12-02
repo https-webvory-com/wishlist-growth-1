@@ -1,0 +1,45 @@
+/* Global Typography, Theme Tokens & Balanced Width — Wishlist Growth */
+
+:root {
+  --wg-font: 'Jost', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --wg-bg: #f6f7fb;
+  --wg-surface: #ffffff;
+  --wg-border: #e2e8f0;
+  --wg-text: #0f172a;
+  --wg-muted: #64748b;
+  --wg-primary: #4f46e5;
+  --wg-primary-dark: #1e1b4b;
+  --wg-accent: #8b5cf6;
+  --wg-radius: 14px;
+}
+
+html,
+body {
+  font-family: var(--wg-font) !important;
+  color: var(--wg-text);
+  background-color: var(--wg-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, h5, h6,
+p, span, a, button, input, select, textarea, label, table, th, td {
+  font-family: var(--wg-font);
+}
+
+/* Wide, balanced layout with comfortable horizontal padding */
+s-page,
+.Polaris-Page,
+.Polaris-Page-Content,
+.Polaris-Layout,
+.Polaris-Layout__Section,
+div[class*="Polaris-Page"],
+div[class*="Polaris-Layout"] {
+  max-width: 1440px !important;
+  width: 100% !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  padding-left: 24px !important;
+  padding-right: 24px !important;
+  box-sizing: border-box;
+}

@@ -112,8 +112,8 @@ export default function Analytics() {
       )
     },
     {
-      label: limitStatus.type === "lifetime" ? "Lifetime Actions" : "Current-cycle Actions",
-      value: `${limitStatus.used} / ${limitStatus.limit}`,
+      label: limitStatus.type === "lifetime" ? "Lifetime Actions" : "Monthly Actions",
+      value: `${limitStatus.used} / ${limitStatus.limit >= 999999 ? "Unlimited" : limitStatus.limit}`,
       icon: (
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
@@ -146,7 +146,7 @@ export default function Analytics() {
   ];
 
   return (
-    <s-page heading="Wishlist Analytics">
+    <s-page heading="Wishlist Analytics" inlineSize="large">
       <s-button slot="primary-action" onClick={() => {
         revalidator.revalidate();
         shopify.toast.show("Data is live!");
@@ -262,7 +262,10 @@ export default function Analytics() {
                 </div>
               ) : (
                 <div className="empty-state">
-                  <p>No products wishlisted yet.</p>
+                  <div className="empty-state-icon">♥</div>
+                  <p className="empty-state-title">No products wishlisted yet</p>
+                  <p className="empty-state-desc">Once shoppers save products to their wishlist, your top-performing items will show up here.</p>
+                  <Link to="/app/customization" className="empty-state-cta">Customize Storefront →</Link>
                 </div>
               )}
             </div>
@@ -294,12 +297,17 @@ export default function Analytics() {
             <div className="sidebar-card quick-links-card">
               <h2 className="panel-title">Quick Links</h2>
               <div className="quick-links-list">
+                <Link to="/app/customization" className="quick-link-btn">
+                  <span>✨ Customize Wishlist UI</span>
+                </Link>
+                <Link to="/app/customers" className="quick-link-btn">
+                  <span>👥 Customers Growth</span>
+                </Link>
+                <Link to="/app/reports" className="quick-link-btn">
+                  <span>📊 Export Reports</span>
+                </Link>
                 <Link to="/app/settings" className="quick-link-btn">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="12" cy="12" r="3"></circle>
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                  </svg>
-                  App Settings
+                  <span>⚙ App Settings &amp; Alerts</span>
                 </Link>
               </div>
             </div>

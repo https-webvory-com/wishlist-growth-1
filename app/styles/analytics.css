@@ -2,67 +2,83 @@
 
 
 .analytics-dashboard {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Jost', sans-serif;
   color: #1e293b;
-  padding: 10px 0;
-  animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 12px 24px 32px;
+  box-sizing: border-box;
+  animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 .dashboard-header {
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 .page {
     padding-block: 0;
 }
 
 .dashboard-title {
-  font-family: 'Playfair Display', serif;
-  font-size: 2.5rem;
+  font-family: 'Jost', sans-serif;
+  font-size: 2rem;
   font-weight: 700;
-  background: linear-gradient(135deg, #1e1b4b 0%, #4f46e5 50%, #8b5cf6 100%);
+  background: linear-gradient(135deg, #1e1b4b 0%, #4f46e5 55%, #8b5cf6 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  margin-bottom: 0px;
-  letter-spacing: -0.01em;
-  line-height: 1;
-  margin-top:0px;
+  margin-bottom: 4px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin-top: 0;
 }
 
 .dashboard-subtitle {
-  font-size: 1rem;
+  font-size: 0.96rem;
   color: #64748b;
   max-width: 700px;
+  margin: 0;
 }
 
 /* Stats Cards Grid */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
-  margin-bottom: 32px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 1024px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .stat-card {
   background: #ffffff;
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  border-radius: 12px;
-  padding: 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 18px 20px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  gap: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  transition: all 0.2s ease;
 }
 
 .stat-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 2px 20px rgba(79, 70, 229, 0.08);
-  border-color: rgba(99, 102, 241, 0.25);
+  transform: translateY(-2px);
+  box-shadow: 0 3px 8px rgba(79, 70, 229, 0.05);
+  border-color: rgba(99, 102, 241, 0.3);
 }
 
 .stat-icon-wrapper {
@@ -108,9 +124,9 @@
 /* Two-Column Dashboard Layout */
 .dashboard-layout {
   display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 30px;
-  align-items: start;
+  grid-template-columns: 1.85fr 1fr;
+  gap: 20px;
+  align-items: stretch;
 }
 
 @media (max-width: 1024px) {
@@ -119,13 +135,80 @@
   }
 }
 
+.main-content-panel {
+  display: flex;
+  flex-direction: column;
+}
+
 /* Base Panel / Card design */
 .table-card, .sidebar-card {
   background: #ffffff;
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  border-radius: 18px;
-  padding: 24px;
-  box-shadow: 0 4px 25px rgba(0, 0, 0, 0.02);
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 22px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.table-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 36px 20px;
+  gap: 8px;
+}
+
+.empty-state-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: rgba(79, 70, 229, 0.08);
+  color: #4f46e5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  margin-bottom: 4px;
+}
+
+.empty-state-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #0f172a;
+  margin: 0;
+}
+
+.empty-state-desc {
+  font-size: 0.88rem;
+  color: #64748b;
+  max-width: 360px;
+  margin: 0 0 8px 0;
+  line-height: 1.45;
+}
+
+.empty-state-cta {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: #4f46e5;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.empty-state-cta:hover {
+  background: #4338ca;
 }
 
 .card-title-bar {
@@ -136,8 +219,8 @@
 }
 
 .panel-title {
-  font-family: 'Playfair Display', serif;
-  font-size: 1.35rem;
+  font-family: 'Jost', sans-serif;
+  font-size: 1.2rem;
   font-weight: 600;
   color: #1e1b4b;
   margin: 0;

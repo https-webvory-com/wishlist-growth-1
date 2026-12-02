@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -109,9 +109,9 @@ model Analytics {
   orderId    String?
   quantity   Int?
   currency   String?
-  revenue    Decimal?  @db.Decimal(20, 6)
-  netRevenue Decimal?  @db.Decimal(20, 6)
-  refundedRevenue Decimal? @db.Decimal(20, 6)
+  revenue    Decimal?
+  netRevenue Decimal?
+  refundedRevenue Decimal?
   financialStatus String?
   campaignId String?
   campaign Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
@@ -150,9 +150,9 @@ model CampaignCostReview {
   currency String
   windowStart DateTime
   windowEnd DateTime
-  investment Decimal @db.Decimal(20,6)
-  goodsCosts Decimal @db.Decimal(20,6)
-  otherCosts Decimal @db.Decimal(20,6)
+  investment Decimal
+  goodsCosts Decimal
+  otherCosts Decimal
   sourceFingerprint String
   revision Int @default(1)
   updatedAt DateTime @updatedAt
@@ -267,7 +267,7 @@ model Settings {
   headlessEnabled Boolean @default(false)
   headlessKeyEncrypted String?
   posEnabled Boolean @default(false)
-  posUserIds Json @default("[]")
+  posUserIds Json?
   recoveryOfferEnabled Boolean @default(false)
   recoveryOfferPercent Int @default(10)
   recoveryOfferLifetimeHours Int @default(24)
@@ -317,7 +317,7 @@ model AgencyClient {
   targetShop String
   label String
   servicePlan String @default("Managed")
-  fee Decimal? @db.Decimal(20,6)
+  fee Decimal?
   currency String?
   active Boolean @default(true)
   updatedAt DateTime @updatedAt
@@ -336,7 +336,7 @@ model AdCampaignDraft {
   trackingCampaignId String
   linkUrl String
   config Json
-  remote Json @default("{}")
+  remote Json?
   status String @default("draft")
   pendingStep String?
   controlRevision Int @default(0)
@@ -415,7 +415,7 @@ model AdConsent {
   shop String
   customerId String
   granted Boolean @default(false)
-  providers Json @default("[]")
+  providers Json?
   version String @default("2026-10-v1")
   updatedAt DateTime @updatedAt
   expiresAt DateTime
@@ -623,8 +623,8 @@ model AffiliateEarning {
   orderId String
   variantId String
   currency String?
-  baseRevenue Decimal? @db.Decimal(20,6)
-  commission Decimal? @db.Decimal(20,6)
+  baseRevenue Decimal?
+  commission Decimal?
   basisPoints Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -638,7 +638,7 @@ model AffiliatePayout {
   shop String
   creatorId String?
   currency String
-  amount Decimal @db.Decimal(20,6)
+  amount Decimal
   operationId String
   reference String @default("")
   createdAt DateTime @default(now())
