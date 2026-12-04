@@ -5,7 +5,7 @@ import { createRequestHandler } from "react-router";
 import { load, root } from "./helpers/modules.mjs";
 import { fetchAdminDownload } from "../app/utils/admin-download.js";
 
-const pages = ["reports", "collection-reports", "customer-value", "campaigns", "campaign-profit", "segments", "agency", "data-requests"];
+const pages = ["reports", "collection-reports", "customer-value", "campaigns", "campaign-profit", "customers", "agency", "data-requests"];
 function handler(page, module, pageLoader = () => { throw new Error("Resource requests must skip parent page loaders"); }) {
   return createRequestHandler({
     future: {}, ssr: true, routeDiscovery: { mode: "initial", manifestPath: "/__manifest" },
@@ -96,9 +96,11 @@ test("download resources preserve shop roles and keep original privacy exports a
     const module = await load(`app/routes/app.${page}.download.jsx`, { [path.join(root, `app/routes/app.${page}.jsx`)]: { loader } });
     const serve = handler(page, module);
     const response = await serve(new Request(`https://app.test/app/${page}/download?download=1&shop=foreign.myshopify.com`));
-    assert.equal(response.status, (page === "data-requests") === (role === "support") ? 200 : 403, `${page}: ${role}`);
+    // Customers and data requests are customer-support pages; the rest are reports.
+    assert.equal(response.status, ["data-requests", "customers"].includes(page) === (role === "support") ? 200 : 403, `${page}: ${role}`);
     delete environment.APP_ROADMAP_SHOPS;
     const disabled = await serve(new Request(`https://app.test/app/${page}/download?download=1`));
-    assert.equal(disabled.status, page === "data-requests" ? role === "support" ? 200 : 403 : 404);
+    // The customer export belongs to the roadmap rollout; the privacy export stays original.
+    assert.equal(disabled.status, page === "data-requests" ? role === "support" ? 200 : 403 : 404, `${page}: ${role} (rollout off)`);
   }
 });

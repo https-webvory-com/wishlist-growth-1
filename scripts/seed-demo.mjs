@@ -176,24 +176,9 @@ async function main() {
   await db.campaignTouch.createMany({ data: rows.touches });
   for (let i = 0; i < rows.analytics.length; i += 500) await db.analytics.createMany({ data: rows.analytics.slice(i, i + 500) });
 
-  // Creators with a curated list, earnings and recorded external payouts.
-  const signedLists = rows.wishlists.filter(w => w.customerId).slice(0, 2);
-  for (const [index, owner] of signedLists.entries()) {
-    const campaign = { id: id(), shop, name: `Creator: ${["Aisha Styles", "The Gown Edit"][index]}`, provider: "creator", active: true, linkToken: token(), createdAt: daysAgo(80, 40) };
-    await db.campaign.create({ data: campaign });
-    const list = await db.savedList.create({ data: { id: id(), wishlistId: owner.id, name: ["Prom picks", "Wedding guest edit"][index], shareToken: token(), visibility: "public" } });
-    const items = rows.items.filter(item => item.wishlistId === owner.id).slice(0, 6);
-    if (items.length) await db.savedListEntry.createMany({ data: items.map(item => ({ id: id(), listId: list.id, itemId: item.id })) });
-    const bps = [1000, 750][index];
-    const creator = await db.creator.create({ data: { id: id(), shop, customerId: owner.customerId, publicName: ["Aisha Styles", "The Gown Edit"][index], commissionBps: bps, active: index === 0, campaignId: campaign.id, savedListId: list.id } });
-    const earnings = Array.from({ length: int(4, 9) }, (_, k) => { const v = pick(weighted), base = v.price; return { id: id(), shop, creatorId: creator.id, orderId: String(9700000000 + index * 100 + k), variantId: v.variantId, currency, baseRevenue: money(base), commission: money(base * bps / 10000), basisPoints: bps, createdAt: daysAgo(60) }; });
-    await db.affiliateEarning.createMany({ data: earnings });
-    await db.affiliatePayout.create({ data: { id: id(), shop, creatorId: creator.id, currency, amount: money(earnings.slice(0, 2).reduce((sum, e) => sum + Number(e.commission), 0)), operationId: token(), reference: "Bank transfer (demo)", createdAt: daysAgo(20) } });
-  }
-
   // Product alerts, audit history, report schedules and a privacy export.
   await db.wishlistEvent.createMany({ data: Array.from({ length: 14 }, () => { const v = pick(variants), type = pick(["price_drop", "back_in_stock", "low_stock", "out_of_stock"]); return { id: id(), shop, eventType: type, productId: v.productId, variantId: v.variantId, oldPrice: type === "price_drop" ? v.price : null, newPrice: type === "price_drop" ? Math.round(v.price * 0.8) : null, inventory: type === "low_stock" ? int(1, 3) : type === "out_of_stock" ? 0 : type === "back_in_stock" ? int(4, 20) : null, createdAt: daysAgo(45) }; }) });
-  const actions = [["settings_updated", "settings"], ["campaign_created", "campaigns"], ["campaign_paused", "campaigns"], ["creator_terms_updated", "creators"], ["report_schedule_created", "report-schedules"], ["data_export_downloaded", "data-requests"], ["retention_policy_updated", "security"], ["team_role_changed", "team"]];
+  const actions = [["settings_updated", "settings"], ["campaign_created", "campaigns"], ["campaign_paused", "campaigns"], ["report_schedule_created", "report-schedules"], ["data_export_downloaded", "data-requests"], ["retention_policy_updated", "security"], ["team_role_changed", "team"]];
   await db.auditEntry.createMany({ data: Array.from({ length: 28 }, () => { const [action, target] = pick(actions); return { id: id(), shop, actor: pick(["shop-admin", "staff-1042 (demo)", "staff-2077 (demo)"]), action, target, details: { demo: true }, createdAt: daysAgo(60) }; }) });
   const soon = days => new Date(Date.now() + days * DAY);
   await db.reportSchedule.createMany({ data: [
@@ -210,7 +195,7 @@ async function main() {
   console.log(`Demo data ready for ${shop} (${size}):`);
   console.log(`  ${rows.wishlists.length} wishlists (${customerNumber} signed-in, ${rows.wishlists.length - customerNumber} guests), ${rows.items.length} saved items`);
   console.log(`  events: ${count("VIEW")} views, ${count("ADD")} adds, ${count("ADD_TO_CART")} cart, ${count("PURCHASE")} purchases, ${count("REMOVE")} removals`);
-  console.log(`  ${campaigns.length} campaigns, ${signedLists.length} creators, 14 product alerts, 28 audit entries, 3 report schedules`);
+  console.log(`  ${campaigns.length} campaigns, 14 product alerts, 28 audit entries, 3 report schedules`);
   console.log(`  advertising: ${extras.connections} connections, ${extras.members} audience members, ${extras.drafts} Meta campaign drafts`);
   console.log("Remove it any time with: npm run seed:demo -- --reset");
 }

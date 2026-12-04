@@ -1,9 +1,10 @@
 import { data } from "react-router";
-import db from "../db.server";
 import { authenticateStorefront, privateHeaders } from "../utils/storefront.server";
-import { creatorSummaries } from "../utils/affiliates.server";
+// Creator programs were removed on 2026-12-04. Storefront themes published before that
+// still show a "My creator earnings" button; it now always gets an empty list. Delete
+// this route once every store runs a theme extension version without the button.
 export async function loader({ request }) {
-  const { shop, customerId } = await authenticateStorefront(request);
+  const { customerId } = await authenticateStorefront(request);
   if (!customerId) return data({ error: "Sign in to view your creator earnings." }, { status: 401, headers: privateHeaders });
-  return data({ creators: await creatorSummaries(db, shop, customerId) }, { headers: privateHeaders });
+  return data({ creators: [] }, { headers: privateHeaders });
 }
