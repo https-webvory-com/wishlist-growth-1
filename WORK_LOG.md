@@ -6873,3 +6873,36 @@ Not yet verified: the dashboard inside the installed store's Shopify admin (real
 skeleton, period and custom range, and that App Bridge authorizes the
 `/app/dashboard-data` request). Until someone opens it there, treat the admin view as
 unverified.
+
+## 2026-12-04: dashboard opens on the last 30 days (local, designer branch)
+
+Problem: after the release, the dashboard inside the installed store showed its loading
+skeleton for a long time. Checked first that this was not the local review delay:
+`DASHBOARD_DEV_DELAY_MS` is ignored when `NODE_ENV=production`, the `Dockerfile` sets
+`NODE_ENV=production`, and the variable was only ever in the local, git-ignored `.env`.
+The wait is the real data load. "All Time" was the default, and it counts every event the
+store ever recorded. (The `Analytics` table has no `(shop, eventType, createdAt)` index,
+and the chart still counts days in the app instead of in SQL.) The actual
+`/app/dashboard-data` time in the live admin has not been measured yet.
+
+Before: opening the dashboard with no period showed All Time. An unknown period, or a
+custom range that could not be used, also showed all time.
+After: opening the dashboard shows the last 30 days with the 30D button selected. All Time
+is still one click away (`?days=all`). An unknown period, or an unusable custom range,
+also shows the last 30 days, and the red note now says "so the last 30 days are shown".
+
+Effects: admin frontend (default period, captions and the note in the Dashboard toolbar)
+and backend (`readPeriod`, used by both the page loader and `/app/dashboard-data`). No
+storefront, customer-account extension, database, migration, environment or external
+service change.
+
+Files: `app/utils/dashboard.server.js` (`DEFAULT_DAYS`, `readPeriod`),
+`app/routes/app.analytics.jsx` (default `days`, captions, the custom-range note),
+`tests/admin-markup.test.mjs` (the unusable-range case now expects the last 30 days).
+
+Checks run: `readPeriod` checked for no period, 7, 30, 90, all, an unknown value, a valid
+custom range and a reversed custom range (correct period and start date for each). eslint
+clean, typecheck passed, `npm test` 740/740 passed, `npm run build` passed. Not released yet.
+
+Still open (backend, needs a decision): an `Analytics(shop, eventType, createdAt)` index
+(migration), and counting the chart's days in SQL (different for PostgreSQL and SQLite).

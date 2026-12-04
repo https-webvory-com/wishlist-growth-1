@@ -274,7 +274,7 @@ const MODULE_GROUPS = [
 ];
 
 export default function Analytics() {
-  const { days = "all", range = null, customError = false, today = null, ...shell } = useLoaderData();
+  const { days = "30", range = null, customError = false, today = null, ...shell } = useLoaderData();
   // `dashboard` is a promise from the loader; tests and older responses pass the numbers directly.
   const location = useLocation();
   // Plan usage and the numbers load in the browser after the page appears (see the loader).
@@ -318,9 +318,9 @@ export default function Analytics() {
 
   const [showCustom, setShowCustom] = useState(days === "custom" || customError);
   const rangeLabel = range ? (range.from === range.to ? rangeDate(range.from, true) : `${rangeDate(range.from, range.from.slice(0, 4) !== range.to.slice(0, 4))} – ${rangeDate(range.to, true)}`) : null;
-  const periodText = range ? rangeLabel : days === "all" || customError ? "All time" : `Last ${days} days`;
+  const periodText = range ? rangeLabel : days === "all" ? "All time" : `Last ${days} days`;
   const periodLength = range ? range.length : Number(days);
-  const periodCaption = days === "all" || customError ? "All time · everything recorded so far" : `${periodText} · compared with the ${periodLength === 1 ? "day" : `${periodLength} days`} before`;
+  const periodCaption = days === "all" ? "All time · everything recorded so far" : `${periodText} · compared with the ${periodLength === 1 ? "day" : `${periodLength} days`} before`;
   // Plan usage arrives on its own, so the header never waits for it.
   const renderPlanCard = limitStatus => {
     if (!limitStatus) return null;
@@ -381,7 +381,7 @@ export default function Analytics() {
   const modules = overview?.modules || [];
   const healthy = modules.filter(module => module.status[0] === "good").length;
   const needsWork = modules.filter(module => ["warning", "critical"].includes(module.status[0])).length;
-  const summaryLead = range ? `From ${rangeLabel},` : days === "all" || customError ? "So far," : `In the last ${days} days,`;
+  const summaryLead = range ? `From ${rangeLabel},` : days === "all" ? "So far," : `In the last ${days} days,`;
   const hasActivity = (stats.totalAdds || 0) + (stats.totalCarts || 0) + (stats.totalPurchases || 0) > 0;
   const shownActivity = activityFilter === "all" ? recentActivity : recentActivity.filter(activity => activity.eventType === activityFilter);
   const activityCounts = Object.fromEntries(ACTIVITY_FILTERS.map(([key]) => [key, key === "all" ? recentActivity.length : recentActivity.filter(activity => activity.eventType === key).length]));
@@ -522,7 +522,7 @@ export default function Analytics() {
             <div className="table-card">
               <div className="card-title-bar">
                 <h2 className="panel-title">Activity over time</h2>
-                <span className="panel-badge panel-badge--muted">{days === "all" || customError ? "Last 90 days" : periodText} · per day</span>
+                <span className="panel-badge panel-badge--muted">{days === "all" ? "Last 90 days" : periodText} · per day</span>
               </div>
               <TrendChart trend={trend} focus={focusSeries} />
             </div>
@@ -724,7 +724,7 @@ export default function Analytics() {
               <span className="custom-range-note">Up to 1 year · days counted in UTC</span>
             </Form>
           )}
-          {customError && <p className="custom-range-error" role="alert">That date range could not be used, so all-time numbers are shown. Pick a start date on or before the end date, no later than today, and at most 1 year apart.</p>}
+          {customError && <p className="custom-range-error" role="alert">That date range could not be used, so the last 30 days are shown. Pick a start date on or before the end date, no later than today, and at most 1 year apart.</p>}
         </div>
 
         {/* The numbers arrive after the header; a skeleton holds their place until the
