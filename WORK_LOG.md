@@ -910,6 +910,82 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:36ae1194057092bb6e0d668e5c7e1a7b386a110c -->
+### Push 36ae119: recorded 2026-12-04T05:57:50.771Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/36ae1194057092bb6e0d668e5c7e1a7b386a110c).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/b715aa0b96a14632cd00e6b09827116fc7ab4ee9...36ae1194057092bb6e0d668e5c7e1a7b386a110c).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [36ae119](https://github.com/https-webvory-com/wishlist-growth-1/commit/36ae1194057092bb6e0d668e5c7e1a7b386a110c) Release admin redesign from designer branch
+- [006d825](https://github.com/https-webvory-com/wishlist-growth-1/commit/006d82548bb502027cdf9e6f7d299b24811cb23d) docs: record deep audit releases and live verification \[skip ci\]
+- [40abd64](https://github.com/https-webvory-com/wishlist-growth-1/commit/40abd64a60d1f4391e3e3f0370dcae55e568b1ce) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/components/CustomDateTime.js](<app/components/CustomDateTime.js>).
+- Added: [app/components/CustomSelect.js](<app/components/CustomSelect.js>).
+- Added: [app/components/EmptyState.js](<app/components/EmptyState.js>).
+- Changed: [app/root.jsx](<app/root.jsx>).
+- Changed: [app/routes/app.\_index.jsx](<app/routes/app._index.jsx>).
+- Changed: [app/routes/app.ad-campaigns.jsx](<app/routes/app.ad-campaigns.jsx>).
+- Changed: [app/routes/app.advertising.jsx](<app/routes/app.advertising.jsx>).
+- Changed: [app/routes/app.agency.jsx](<app/routes/app.agency.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/routes/app.audit.jsx](<app/routes/app.audit.jsx>).
+- Changed: [app/routes/app.branding.jsx](<app/routes/app.branding.jsx>).
+- Changed: [app/routes/app.campaign-profit.jsx](<app/routes/app.campaign-profit.jsx>).
+- Changed: [app/routes/app.campaigns.jsx](<app/routes/app.campaigns.jsx>).
+- Changed: [app/routes/app.cancel.jsx](<app/routes/app.cancel.jsx>).
+- Changed: [app/routes/app.collection-reports.jsx](<app/routes/app.collection-reports.jsx>).
+- Changed: [app/routes/app.connections.jsx](<app/routes/app.connections.jsx>).
+- Changed: [app/routes/app.creators.jsx](<app/routes/app.creators.jsx>).
+- Changed: [app/routes/app.customer-value.jsx](<app/routes/app.customer-value.jsx>).
+- Changed: [app/routes/app.customers.jsx](<app/routes/app.customers.jsx>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/routes/app.data-requests.jsx](<app/routes/app.data-requests.jsx>).
+- Changed: [app/routes/app.experience.jsx](<app/routes/app.experience.jsx>).
+- Changed: [app/routes/app.forecasts.jsx](<app/routes/app.forecasts.jsx>).
+- Changed: [app/routes/app.insights.jsx](<app/routes/app.insights.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Changed: [app/routes/app.offers.jsx](<app/routes/app.offers.jsx>).
+- Changed: [app/routes/app.organization.jsx](<app/routes/app.organization.jsx>).
+- Added: [app/routes/app.pricing.jsx](<app/routes/app.pricing.jsx>).
+- Changed: [app/routes/app.recovery.jsx](<app/routes/app.recovery.jsx>).
+- Changed: [app/routes/app.report-schedules.jsx](<app/routes/app.report-schedules.jsx>).
+- Changed: [app/routes/app.reports.jsx](<app/routes/app.reports.jsx>).
+- Changed: [app/routes/app.security.jsx](<app/routes/app.security.jsx>).
+- Changed: [app/routes/app.segments.jsx](<app/routes/app.segments.jsx>).
+- Changed: [app/routes/app.settings.jsx](<app/routes/app.settings.jsx>).
+- Changed: [app/routes/app.team.jsx](<app/routes/app.team.jsx>).
+- Changed: [app/routes/app.template\_customize.jsx](<app/routes/app.template_customize.jsx>).
+- Changed: [app/styles/admin-navigation.css](<app/styles/admin-navigation.css>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Added: [app/styles/global.css](<app/styles/global.css>).
+- Changed: [app/styles/pricing.css](<app/styles/pricing.css>).
+- Changed: [app/styles/settings.css](<app/styles/settings.css>).
+- Changed: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Changed: [app/utils/launch-mode.js](<app/utils/launch-mode.js>).
+- Changed: [app/utils/roles.js](<app/utils/roles.js>).
+- Changed: [app/utils/wishlist-store.server.js](<app/utils/wishlist-store.server.js>).
+- Changed: [tests/admin-download-routes.test.mjs](<tests/admin-download-routes.test.mjs>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/admin-navigation.test.mjs](<tests/admin-navigation.test.mjs>).
+- Changed: [tests/billing-and-pages.test.mjs](<tests/billing-and-pages.test.mjs>).
+- Changed: [tests/experience-routes.test.mjs](<tests/experience-routes.test.mjs>).
+- Changed: [tests/recovery-provider-settings.test.mjs](<tests/recovery-provider-settings.test.mjs>).
+- Changed: [tests/reports.test.mjs](<tests/reports.test.mjs>).
+- Changed: [tests/sales-forecast.test.mjs](<tests/sales-forecast.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:b715aa0b96a14632cd00e6b09827116fc7ab4ee9 -->
 ### Push b715aa0: recorded 2026-12-02T06:43:02.989Z
 
