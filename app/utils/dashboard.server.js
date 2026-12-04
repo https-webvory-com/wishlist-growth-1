@@ -68,13 +68,11 @@ async function loadOverview(shop, { roadmapFeaturesEnabled, appSettings, totalWi
   const attention = [];
   if (!roadmapFeaturesEnabled) return { modules, attention };
 
-  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const weekAhead = new Date(now.getTime() + 7 * DAY);
-  const [campaigns, connections, creators, forecast, schedules, backInStock, lowStock] = await Promise.all([
+  const [campaigns, connections, creators, schedules, backInStock, lowStock] = await Promise.all([
     db.campaign.count({ where: { shop, active: true, provider: { not: "creator" } } }),
     db.adConnection.findMany({ where: { shop }, select: { provider: true, enabled: true, lastStatus: true, tokenExpiresAt: true } }),
     db.creator.count({ where: { shop, active: true } }),
-    db.forecastJob.findUnique({ where: { shop }, select: { status: true, windowEnd: true } }),
     db.reportSchedule.findMany({ where: { shop }, select: { enabled: true, lastStatus: true } }),
     db.wishlistEvent.count({ where: { shop, eventType: "back_in_stock", createdAt: { gte: new Date(now.getTime() - 7 * DAY) } } }),
     db.wishlistItem.count({ where: { wishlist: { shop }, lastInventoryCount: { gt: 0, lte: 3 } } }),
@@ -95,11 +93,6 @@ async function loadOverview(shop, { roadmapFeaturesEnabled, appSettings, totalWi
   if (expiring.length) attention.push({ tone: "warning", text: `${providerNames(expiring)} sign-in expires within 7 days.`, href: "/app/advertising", action: "Reconnect" });
 
   modules.push({ id: "creators", title: "Creators & affiliates", href: "/app/creators", value: `${creators} active`, status: creators ? ["good", "Active"] : ["neutral", "None yet"], hint: "Curated lists and commission bookkeeping" });
-
-  const forecastFresh = forecast?.status === "completed" && new Date(forecast.windowEnd).getTime() === today.getTime();
-  const forecastStatus = !forecast ? ["neutral", "Not generated"] : forecastFresh ? ["good", "Ready"] : forecast.status === "failed" ? ["critical", "Failed"] : ["queued", "running"].includes(forecast.status) ? ["neutral", "Running"] : ["warning", "Out of date"];
-  modules.push({ id: "forecasts", title: "Sales forecast", href: "/app/forecasts", value: forecastFresh ? "Updated today" : forecast ? "Needs a new run" : "Not generated yet", status: forecastStatus, hint: "Next 7 days of orders and stock cover" });
-  if (forecast?.status === "failed") attention.push({ tone: "critical", text: "The last sales forecast failed.", href: "/app/forecasts", action: "Run again" });
 
   const enabledSchedules = schedules.filter(row => row.enabled).length, failedSchedules = schedules.filter(row => row.lastStatus === "failed").length;
   modules.push({ id: "schedules", title: "Scheduled reports", href: "/app/report-schedules", value: `${enabledSchedules} on`, status: failedSchedules ? ["critical", `${failedSchedules} failed`] : enabledSchedules ? ["good", "Running"] : ["neutral", "None on"], hint: "Report links sent to your team with Shopify Flow" });

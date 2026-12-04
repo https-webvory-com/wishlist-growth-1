@@ -1,4 +1,6 @@
-/* ── Section Layout: Fixed/Sticky Left Panel + Scrollable Right Content ── */
+/* ── Section layout: pages of the current category as tabs above the content ──
+   Shopify's own app menu picks the category (Reports, Settings…); these tabs pick the
+   page inside it. One pattern for every category, full width for the content. */
 .admin-section-layout {
   min-height: 100vh;
   background: #f6f6f7;
@@ -6,137 +8,177 @@
   font-family: var(--wg-font, 'Jost', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
 }
 
-.admin-section-panel {
-  position: fixed;
+.admin-tabs {
+  /* Stays at the top while the page scrolls. 48px tall: anything else sticky on a page
+     (the Appearance live preview) sits below it. */
+  position: sticky;
   top: 0;
-  left: 0;
-  bottom: 0;
-  width: 220px;
-  background: #ffffff;
-  border-right: 1px solid #e2e8f0;
-  padding: 20px 12px 24px;
-  box-sizing: border-box;
-  overflow-y: auto;
-  z-index: 20;
+  z-index: 30;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid #e2e8f0;
 }
 
-.admin-section-panel__title {
-  margin: 0 0 12px;
-  padding: 0 12px;
-  font-size: 11.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #64748b;
-}
-
-.admin-section-panel__nav {
+.admin-tabs__inner {
   display: flex;
-  flex-direction: column;
+  align-items: stretch;
   gap: 4px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 32px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.admin-section-panel__link {
-  display: flex;
+.admin-tabs__inner::-webkit-scrollbar { display: none; }
+
+.admin-tabs__link {
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 38px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  color: #475569;
-  font-size: 13.5px;
-  font-weight: 500;
-  line-height: 1.35;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.admin-section-panel__link::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: #cbd5e1;
   flex-shrink: 0;
+  min-height: 48px;
+  padding: 0 14px;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color 0.15s ease, background 0.15s ease;
 }
 
-.admin-section-panel__link:hover {
-  background: #f1f5f9;
+.admin-tabs__link::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+  transition: background 0.15s ease;
+}
+
+.admin-tabs__link:hover {
   color: #0f172a;
+  background: #f8fafc;
 }
 
-.admin-section-panel__link[aria-current="page"] {
-  background: rgba(79, 70, 229, 0.1);
-  color: #4f46e5;
+.admin-tabs__link[aria-current="page"] {
+  color: #4338ca;
   font-weight: 600;
 }
 
-.admin-section-panel__link[aria-current="page"]::before {
-  background: #4f46e5;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18);
-}
+.admin-tabs__link[aria-current="page"]::after { background: #4f46e5; }
 
-.admin-section-panel__link:focus-visible {
+.admin-tabs__link:focus-visible {
   outline: 2px solid #4f46e5;
-  outline-offset: 2px;
+  outline-offset: -2px;
+  border-radius: 6px;
 }
 
 .admin-section-content {
-  margin-left: 220px;
   min-width: 0;
   box-sizing: border-box;
 }
 
-.admin-section-layout--single .admin-section-panel-slot {
-  display: none;
+@media (max-width: 860px) {
+  .admin-tabs__inner { padding: 0 12px; }
+  .admin-tabs__link { min-height: 44px; padding: 0 12px; font-size: 13.5px; }
 }
 
-.admin-section-layout--single .admin-section-content {
-  margin-left: 0;
+@media (prefers-reduced-motion: reduce) {
+  .admin-tabs__link,
+  .admin-tabs__link::after { transition: none; }
+}
+
+/* Page loading skeleton: shown by app/routes/app.jsx while another admin page loads. */
+.app-page-skeleton {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 32px;
+}
+
+.app-skel-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.app-skel {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e8ecf2 0%, #f5f7fa 45%, #e8ecf2 90%);
+  background-size: 200% 100%;
+  animation: appSkelShimmer 1.3s ease-in-out infinite;
+  max-width: 100%;
+}
+
+.app-skel-pill { border-radius: 999px; }
+.app-skel-thumb { border-radius: 8px; flex-shrink: 0; }
+
+@keyframes appSkelShimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+.app-skel-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.app-skel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.app-skel-toolbar {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+}
+
+.app-skel-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.app-skel-grid .app-skel-card { margin-bottom: 20px; }
+
+.app-skel-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0;
+  border-top: 1px solid #f1f5f9;
+}
+
+.app-skel-row-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }
 
 @media (max-width: 860px) {
-  .admin-section-panel {
-    position: static;
-    width: 100%;
-    border-right: none;
-    border-bottom: 1px solid #e2e8f0;
-    padding: 12px 16px;
-  }
+  .app-page-skeleton { padding: 16px; }
+  .app-skel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
-  .admin-section-panel__title {
-    padding: 0;
-    margin-bottom: 8px;
-  }
-
-  .admin-section-panel__nav {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-
-  .admin-section-panel__link {
-    min-height: 36px;
-    padding: 6px 12px;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    background: #ffffff;
-    font-size: 13px;
-  }
-
-  .admin-section-panel__link::before {
-    display: none;
-  }
-
-  .admin-section-panel__link[aria-current="page"] {
-    background: #4f46e5;
-    border-color: #4f46e5;
-    color: #ffffff;
-  }
-
-  .admin-section-content {
-    margin-left: 0;
-    width: 100%;
-  }
+@media (prefers-reduced-motion: reduce) {
+  .app-skel { animation: none; }
 }

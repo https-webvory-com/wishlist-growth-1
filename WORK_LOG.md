@@ -93,8 +93,8 @@ separate delivery paths; see the deployment section before publishing.
 
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
-| Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; client links within the active category; Dashboard (`/app`) first, Intent insights and Sales forecasts under Reports, Plans & billing (`/app/pricing`) under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
-| Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx` (dashboard), `app/routes/app.pricing.jsx` | Parent reads stored plan; pricing checks Shopify live; `/app?charge_id=...` billing returns are forwarded to `/app/pricing`; `webhooks.app.subscriptions_update.jsx` synchronizes subscription changes | Backend release; compare billing states, measure admin LCP and loader timings |
+| Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; the pages of the active category show as tabs above the page (`admin-tabs`; no left sidebar since 2026-12-04); Dashboard (`/app`) first; Reports menu has only Wishlist reports and Campaigns - Collections and Customer value open from Wishlist reports, Profit & ROI from Campaigns, and they highlight that parent (`PARENT_PAGES`, `menuPath`); Intent insights and Sales forecasts were removed; Scheduled reports and Plans & billing (`/app/pricing`) under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
+| Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx` (dashboard), `app/routes/app.pricing.jsx` | Parent reads stored plan; while another admin page loads, the layout shows a grey page skeleton (`PageSkeleton`, after 150 ms) and highlights the opening page; pricing checks Shopify live; `/app?charge_id=...` billing returns are forwarded to `/app/pricing`; `webhooks.app.subscriptions_update.jsx` synchronizes subscription changes | Backend release; compare billing states, measure admin LCP and loader timings |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
 | Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/pricing.css` | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
@@ -104,7 +104,7 @@ separate delivery paths; see the deployment section before publishing.
 | Dashboard (`/app`): headline numbers, trend chart, shopper journey, top products, recent activity, "Needs your attention", App overview and loading skeleton | `app/routes/app.analytics.jsx` (page), `app/utils/dashboard.server.js` (what each number counts), `app/routes/app.dashboard-data.jsx` (sends the numbers to the page), `app/styles/analytics.css` | The same route's loader calculates values; dates use consistent UTC text until hydration, then browser-local formatting | Backend release; compare figures, reload and refresh across time zones |
 | Enable a store for roadmap features or roll it back | `app/utils/launch-mode.js`, `app/utils/rollout.server.js`, `extensions/theme-extension/assets/roadmap-loader.js` | Authenticated shop allowlist, admin/proxy access, recovery enrollment and scoped worker; `wishlist-roadmap.liquid` loads storefront assets once | Set `APP_ROADMAP_SHOPS` only after migrations/backend/extension release and provider checks; keep cleanup worker for pending audience erasure |
 | Unique wishlist-owner conversion cohorts and activity retention | `app/utils/cohorts.js`, `app/utils/reports.js`, `app/routes/app.reports.jsx` | Same-variant ordered 14-day funnel, complete UTC day retention, bounded source events; CSV/Excel and Flow schedule links | Apply cohort_event_window index migration before backend release; test duplicate, pending, refunded, unknown and oversized windows |
-| Product/customer intent/inventory reports and CSV/Excel downloads | `app/routes/app.reports.jsx`, `app/utils/reports.js`, `app/utils/spreadsheet.server.js` | Existing analytics stylesheet; reports use event counts and separate currency totals | Backend release; controlled events, export safety, reporting windows, empty states |
+| Product/customer intent/inventory reports and CSV/Excel downloads | `app/routes/app.reports.jsx`, `app/utils/reports.js`, `app/utils/spreadsheet.server.js`, `app/styles/analytics.css` (`rp-` classes) | Four tabs (Overview, Products, Shoppers, Restock); dashboard cards/chart/funnel classes; product names and photos from saved snapshots; event counts and separate currency totals | Backend release; controlled events, export safety, reporting windows, empty states |
 | Current collection revenue/conversion reports | `app/routes/app.collection-reports.jsx`, `app/utils/collection-reports.server.js` | Authenticated Shopify product collection membership, exact report amounts, bounded pagination and incomplete export blocking | Backend release; Shopify read_products, overlapping/deleted products, current-vs-historical membership, mobile table scrolling |
 | Historical customer value and repeat purchasing | `app/routes/app.customer-value.jsx`, `app/utils/customer-value.server.js` | Live Shopify amountSpent/numberOfOrders, shop-scoped wishlist owners and recorded paid values | Backend release, no migration; read_customers, exact currency arithmetic, unavailable values, protected keyset pagination, page-only exports |
 | Campaign links and assisted-purchase attribution | `app/routes/app.campaigns.jsx`, `api.campaign.jsx`, `app/utils/campaigns.server.js`, `campaigns.js` | Campaign/Touch models, campaign.js theme asset, cart markers, signed order create/reconciliation, consent and privacy | Migrate/release backend/theme; eligible browser consent, exact owner/shop/date checks, refunds, missing/mixed proof, source-label disclosure |
@@ -113,8 +113,8 @@ separate delivery paths; see the deployment section before publishing.
 | Team roles and current staff verification | `app/routes/app.team.jsx`, `app/utils/access.server.js`, `app/utils/roles.js`, `app/shopify.server.js` | TeamMember; operator-verified owner bootstrap; never use offline installer identity | Migrate/release; verify owner staff ID, last-owner protection and role boundaries |
 | Audit history and data retention | `app/routes/app.audit.jsx`, `app/routes/app.security.jsx`, `app/utils/retention.server.js` | AuditEntry/DataPolicy, parent activity timestamps, automatic jobs | Migrate/release; opt-in retention, preserve quota/financial events, test deletion boundaries |
 | Cross-store portfolio | `app/routes/app.organization.jsx`, `app/utils/workspace.server.js` | Same verified staff identity, reporting role, installed session and unexpired proof in each store | Migrate/release; authenticate each store; isolation and expiry |
-| Order-based sales, revenue potential and seven-day stock coverage | `app/routes/app.forecasts.jsx`, `app/utils/sales-forecast.js`, `app/utils/sales-forecast.server.js`, `app/utils/forecast-jobs.server.js` | Explicit Shopify history, resumable job/series/order keys, temporal holdout, currency separation, live tracked stock; `reports.read` | Apply background_forecasts migration; backend/worker release; complete 56-day order permissions, rollover/load/forward evaluation; see `integrations/forecasting/README.md` |
-| Evaluated intent model and save-demand estimates | `app/routes/app.insights.jsx`, `app/utils/intent-model.js` | Bounded shop events, temporal holdout, baseline/quality gates | Backend release; cold starts, leakage and quality rejection; never label save estimates sales forecasts |
+| Sales forecasts (removed 2026-12-04) | Code deleted; leftover `ForecastJob`/`ForecastSeries`/`ForecastOrderSeen` rows are cleared by `scripts/scheduled-jobs.mjs` 7 days after request and on uninstall/erasure (`app/utils/privacy.server.js`) | Prisma models and migrations kept (schema is never released from designer) | Restore from git history before 2026-12-04 if ever needed |
+| Intent insights (removed 2026-12-04) | Code deleted (`app.insights.jsx`, `intent-model.js`) | No database tables of its own | Restore from git history before 2026-12-04 if ever needed |
 | Scheduled report links and automatic jobs | `app/routes/app.report-schedules.jsx`, `app/utils/report-schedules.server.js`, `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | ReportSchedule, internal.jobs route, wishlist-report-ready Flow extension, Docker start command | Migrate/release backend/extensions; publish staff Flow workflow; verify actual delivery |
 | Mobile drawer, launcher, sticky controls, custom CSS | `app/routes/app.experience.jsx`, `extensions/theme-extension/assets/experience.js`, `experience.css` | New Customization fields and theme embed/page blocks | Migrate, release backend and theme extension; desktop/mobile browser checks |
 | Recovery sequence, provider, credentials, and queue | `app/routes/app.recovery.jsx`, `app/utils/recovery.server.js`, `email.server.js`, `brevo-config.server.js`, `recovery-schedule.js` | `RecoveryJob`, `EmailPreference`, Settings, `internal.recovery.jsx`, `scripts/run-recovery.mjs` | Migrate/release backend; configure worker and provider; verify consent, suppression, unsubscribe, and actual test inbox delivery |
@@ -143,7 +143,7 @@ separate delivery paths; see the deployment section before publishing.
 | Automatic three-day recovery offers | `app/routes/app.offers.jsx`, `app/utils/recovery-offers.server.js`, `app/utils/recovery.server.js` | RecoveryOffer reservations, optional discount scopes, consent, daily cap/customer cooldown, provider templates | Apply recovery_offers migration; publish optional scope/Flow fields; merchant grants access and opts in; test customer/variant restriction and redemption |
 | Creator collections and affiliate earnings | `app/routes/app.creators.jsx`, `app/utils/affiliates.server.js`, `app/routes/api.creator-earnings.jsx` | Creator approval, public SavedList, campaign proof term/variant snapshots, order/refund reconciliation, external-payment bookkeeping and privacy | Apply creator_affiliates migration; backend/theme release; test consent/self-purchases/refunds/holds, financial roles and signed creator access; no bank transfers are performed |
 | Cross-store registered campaign creation | `app/utils/workspace-campaigns.server.js`, `app/routes/app.organization.jsx` | Per-store staff proof and marketing role, campaign operation uniqueness, shop transaction locks and audits | Apply workspace_campaign_operations migration; fresh authorized access to each store; test expiry, partial outcomes and duplicate retries |
-| Saved-demand stock coverage and review suggestions | `app/utils/reports.js`, `app/routes/app.reports.jsx` | Last inventory snapshot and current saved variants; not projected sales or purchase orders | Backend release; unknown/negative/sufficient stock and CSV/Excel columns |
+| Saved-demand stock coverage and review suggestions | `app/utils/reports.js`, `app/routes/app.reports.jsx` | Last inventory snapshot and current saved variants; a variant Shopify still sells at 0 stock (snapshot `available`) counts as unknown stock, not sold out; not projected sales or purchase orders | Backend release; unknown/negative/sufficient/untracked stock and CSV/Excel columns |
 | How conversion/top-product statistics are calculated | Loader in `app/routes/app.analytics.jsx` | `Analytics` model and purchase/add event writers | Backend release; create controlled test events |
 | Attributed order amounts and currency totals | `app/utils/revenue.server.js`, `app/routes/webhooks.order_create.jsx`, `app/routes/app.analytics.jsx` | Nullable quantity/currency/revenue fields in `Analytics`; `20261027000000_purchase_revenue` migration | Migrate before backend release; check discounted multi-line orders, retries, currencies, and historical exclusions |
 | Paid/refunded/cancelled item values | `app/utils/order-reconciliation.server.js`, `app/routes/webhooks.orders_updated.jsx`, `app/utils/revenue.server.js` | Analytics net/refund/status fields, OrderReconciliation guard, create handler, both Shopify app TOMLs | Migrate then release backend and webhook configuration; test partial refunds, stale/conflicting snapshots, currency changes, and privacy cleanup |
@@ -427,6 +427,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js`, `app/styles/ad-campaigns.css` | Confirmed lifecycle changes, pause-first budgets, read-only provider report parsing and responsive control forms |
 | `app/utils/campaign-review.js`, `tests/campaign-review.test.mjs` | Exact merchant-target traffic cost review; fresh matching cached reports/status, sample thresholds and incomplete-operation/currency/schedule guards; no provider call or automatic budget changes |
 | `app/components/EmptyState.js`, `app/components/CustomSelect.js`, `app/components/CustomDateTime.js` | Shared admin design pieces: icon empty-state card with optional link, styled accessible dropdown and date/time picker used by report, campaign, creator, recovery and schedule screens |
+| `app/components/ReportKit.js` | Shared building blocks for the report pages (Collections, Campaign links, Profit & ROI, Customer value, Scheduled reports): page header, period buttons with loading skeleton, headline cards, card, downloads, notes, status chip, meter bar, sortable column header and money/date formatting. Plain `createElement` (no JSX) so every test loader can import it. Styles: the "Other report pages" block in `app/styles/analytics.css` |
 | `app/components/AdminDownload.js`, `app/utils/admin-download.js`, `tests/admin-download.test.mjs`, `tests/preview-admin-download.mjs` | Reusable authenticated admin downloads, allowlisted resource endpoints, attachment/type/size checks, bounded fetch, blob cleanup, visible failures and a synthetic browser verification server |
 | `app/routes/app.reports.download.jsx`, `app.collection-reports.download.jsx`, `app.customer-value.download.jsx`, `app.campaigns.download.jsx`, `app.campaign-profit.download.jsx`, `app.segments.download.jsx`, `app.agency.download.jsx`, `app.data-requests.download.jsx` | Component-free file endpoints delegating to their existing authenticated, shop/role-scoped page loaders; privacy exports remain in the original-app rollout |
 | `tests/admin-download-routes.test.mjs` | Real React Router request-handler integration verifies file-only resource responses, missing privacy IDs, all eight aliases, CSV/XLSX payloads, role isolation and rollout-off privacy access |
@@ -461,16 +462,13 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/campaigns.server.js`, `campaigns.js`, `app/routes/app.campaigns.jsx`, `api.campaign.jsx` | Source-label configuration, registered campaign links, seven-day consent-gated owner proofs and assisted-purchase reports |
 | `extensions/theme-extension/assets/campaign.js` | Browser Shopify analytics+marketing permission checks, bounded-wait proof retrieval and consent withdrawal revocation; never sets consent |
 | `app/utils/access.server.js`, `roles.js`, `app/routes/app.team.jsx` | Verified-current-staff role enforcement and protected owner/admin management |
-| `app/utils/admin-navigation.js` | Seven-category admin navigation catalogue, existing role/plan/rollout visibility, active category and sidebar destination selection; does not grant server access |
+| `app/utils/admin-navigation.js` | Seven-category admin navigation catalogue, existing role/plan/rollout visibility, active category and sidebar destination selection, parent page for pages opened from inside another page (`menuPath`); does not grant server access |
 | `app/utils/launch-mode.js` | Original-app route allowlist and current roadmap visibility setting |
 | `app/utils/retention.server.js`, `app/routes/app.security.jsx`, `app.audit.jsx` | Bounded opt-in data cleanup, policy management and paginated administrative audit history |
 | `app/utils/workspace.server.js`, `app/routes/app.organization.jsx` | Read-only cross-store summaries with short-lived per-store verified proof |
 | `app/utils/recommendations.js`, `app/routes/api.recommendations.jsx` | Signed-shop aggregate saved-together/similarity suggestions with a minimum three-peer threshold |
-| `app/utils/sales-forecast.js`, `app/utils/sales-forecast.server.js`, `app/routes/app.forecasts.jsx` | Complete bounded Shopify history, evaluated next-week sales/subtotals and live tracked-stock coverage; admin navigation/roles own access |
-| `app/utils/forecast-jobs.server.js`, `prisma/migrations/20261130050000_background_forecasts/migration.sql` | Leased resumable order/line pages, atomic aggregates/cursors, generation/cancel/erasure protection, completed-result pagination |
-| `tests/forecast-jobs.test.mjs`, `tests/forecast-scheduler.test.mjs`, `tests/helpers/forecast-job-fixture.mjs` | Synthetic large-history, race/retry/privacy/cursor tests, scheduler selection and in-memory worker fixture |
-| `tests/sales-forecast.test.mjs`, `tests/preview-sales-forecast.mjs`, `integrations/forecasting/README.md` | Synthetic history/quality/permissions/render checks, local browser fixture and forecasting assumptions/setup |
-| `app/utils/intent-model.js`, `app/routes/app.insights.jsx` | Evaluated experimental logistic propensity model and backtested save-event demand estimates |
+| `prisma/migrations/20261130050000_background_forecasts/migration.sql` | Tables of the removed Sales forecasts feature; kept so existing databases stay consistent, rows are cleaned up automatically |
+| `tests/forecast-scheduler.test.mjs` | Scheduled worker dispatch through the private installed-shop gate; checks no forecast work is dispatched and old forecast jobs are cleared |
 | `app/utils/segments.js`, `app/routes/app.segments.jsx` | Seven explicit app-intent audience definitions and bounded, formula-safe ID exports |
 | `app/utils/gifts.server.js` | Paid registry quantity reconciliation, refund uncertainty and timestamp/replay guards |
 | `app/utils/report-schedules.server.js`, `app/routes/app.report-schedules.jsx` | Protected staff report links, validated schedules and leased Flow dispatch |
@@ -484,14 +482,14 @@ the uninstall handler deletes the store's saved app records.
 | `extensions/theme-extension/assets/roadmap-loader.js`, `extensions/theme-extension/snippets/wishlist-roadmap.liquid` | Server-approved optional asset loader shared by embed/page, duplicate guard and native newsletter template |
 | `app/utils/cohorts.js`, `tests/cohorts.test.mjs` | Owner conversion/retention aggregation, export definitions and boundary/identity/financial tests |
 | `prisma/migrations/20261130010000_cohort_event_window/migration.sql` | Shop/date/id index for bounded chronological Analytics scans; no data rewrite |
-| `app/utils/reports.js` | Shared report window/row/CSV routines and server-invoked shop-scoped report aggregation |
+| `app/utils/reports.js` | Shared report window/row/CSV routines and server-invoked shop-scoped report aggregation; `reportCatalog` (names/photos), `dailyTrend` (chart from already-loaded events) and `previousTotals` (period before) for the Reports screen |
 | `app/utils/spreadsheet.server.js` | OOXML Excel export with exact values stored as non-executable text |
 | `app/utils/saved-lists.server.js` | Validates named-list actions, enforces ownership/limits, and rotates sharing tokens |
 | `app/utils/recovery-schedule.js` | Pure 1/24/72/168-hour reminder schedule |
 | `app/utils/recovery.server.js` | Leased reminder processing, consent checks, purchase/opt-out suppression, retries, and provider selection |
 | `app/utils/email.server.js` | Brevo direct email transport and plain-text recovery messages |
 | `app/utils/brevo-config.server.js` | Optional ignored local env loading and exact-shop credential fallback; credentials never go to the storefront |
-| `app/routes/app.reports.jsx` | Authenticated Reports admin screen and CSV/XLSX downloads |
+| `app/routes/app.reports.jsx` | Authenticated Reports admin screen (Overview, Products, Shoppers and Restock tabs, loading skeleton on period change) and CSV/XLSX downloads |
 | `app/routes/app.experience.jsx` | Authenticated storefront experience controls |
 | `app/routes/app.recovery.jsx` | Authenticated recovery configuration, connection-presence indicators, queue counts, manual processing |
 | `app/routes/api.lists.jsx` | Signed storefront list management and public token read endpoints |
@@ -552,7 +550,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | --- | --- |
 | `app/styles/pricing.css` | Pricing admin screen styles |
 | `app/styles/analytics.css` | Analytics and customer admin screen styles |
-| `app/styles/admin-navigation.css` | Responsive category page links, active/focus states and 44px touch targets in the shared admin layout |
+| `app/styles/admin-navigation.css` | Category page tabs above the content (`admin-tabs`), active/focus states, horizontal scroll on narrow screens; page loading skeleton (`app-skel` classes) |
 | `app/styles/settings.css` | Integration and email-template admin screen styles |
 | `extensions/theme-extension/shopify.extension.toml` | Registers the theme app extension |
 | `extensions/theme-extension/blocks/wishlist_in_products.liquid` | App embed that renders the original heart injection snippet; roadmap assets are currently omitted |
@@ -609,7 +607,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `workspace-campaigns.test.mjs` | Writer-only authorization, foreign targets, expiry during processing, idempotent retries and explicit per-store failures |
 | `recovery-offers.test.mjs` | Opt-in/permission/limit/job guards, scoped discount inputs, code retry/crash reuse, expiry and malformed/rejected provider handling |
 | `affiliates.test.mjs`, `creator-access.test.mjs` | Commission precision/snapshots/refunds/self-exclusion/replays, payment confirmation/balance/holds/retry reuse, signed creator privacy and management/payment role boundaries |
-| `recommendations.test.mjs`, `intent-model.test.mjs`, `segments.test.mjs` | Aggregate suppression, experimental model gates/leakage and explicit audience membership |
+| `recommendations.test.mjs`, `segments.test.mjs` | Aggregate suppression and explicit audience membership |
 | `report-schedules.test.mjs`, `gifts.test.mjs`, `guest-capture.test.mjs` | Schedule dispatch/auth/lifecycle, registry paid/refund uncertainty, native consent and per-shop opt-in capture |
 | `helpers/render-admin.mjs` | Shared actual-route SSR renderer for regression assertions and local preview |
 | `admin-navigation.test.mjs` | All existing destinations remain reachable, permission-safe category entry points, roadmap/plan filtering, direct-page matching and rendered accessible category navigation |
@@ -6889,5 +6887,299 @@ Checks run: `readPeriod` checked for no period, 7, 30, 90, all, an unknown value
 custom range and a reversed custom range (correct period and start date for each). eslint
 clean, typecheck passed, `npm test` 740/740 passed, `npm run build` passed. Not released yet.
 
+Released later the same day as `main` commit `792100c` (only the three app/test files plus this
+entry; local schema and toml files left out; checks in a clean `origin/main` worktree: eslint
+clean, typecheck passed, 740/740 tests, build passed). GitHub Actions "Deploy Wishlist" run
+47306068985 completed with success (2026-12-04 09:23 UTC). Not yet checked inside the
+installed store's admin.
+
 Still open (backend, needs a decision): an `Analytics(shop, eventType, createdAt)` index
 (migration), and counting the chart's days in SQL (different for PostgreSQL and SQLite).
+
+## 2026-12-04: Reports page redesign (local, designer branch)
+
+Problem: the Wishlist reports page (`/app/reports`) showed raw product and variant IDs
+instead of names, plain number boxes, three funnel percentages without a chart, long
+methodology paragraphs and a CSV/Excel pair on every table. It was hard to read for
+non-technical staff. It also marked every saved variant with a recorded stock of 0 as
+"Review restocking", including variants Shopify keeps selling at 0 (inventory not tracked,
+or "continue selling when out of stock"). In the local demo store that was 85 of 85 saved
+products; with the fix, 21.
+
+After (admin frontend):
+- Header and period buttons like the Dashboard (7D, 30D, 90D, 1 Year). The clicked period
+  is selected at once and a grey skeleton replaces the numbers until the new period loads.
+- Four tabs. Overview: four cards (views, saves, add to carts, purchases) with a small
+  trend line and the change against the period before; "Activity by day" line chart with
+  hover tooltip, show/hide legend and "View as table"; conversion funnel bars; a compact
+  "Shopper journey" (each shopper counted once) with "Came back later" day 1/7/30 rates.
+  Products: one table with product photo and name, search, click-to-sort columns, a
+  saved-to-bought bar and paid value; 25 rows at a time. Shoppers: a donut of the four
+  groups (Bought, Ready to buy, Big savers, Just saving) that filters the table; shoppers
+  appear by wishlist number only. Restock: one table of saved products against last
+  recorded stock with status filter pills (Stock at 0, Running low, Stock not tracked,
+  Enough stock), then a size and colour chart with the out-of-stock part in red.
+- Explanations moved into "?" tooltips and "How is this counted?" sections; the data cutoff
+  is in "How these numbers are counted". Downloads are unchanged (same files and links).
+- Kept simple on request: no summary sentence card, no repeated rate list, no product bar
+  chart, no restock alert cards.
+- Light interaction feedback on request: the selected period button has no coloured shadow,
+  the active tab and hovered cards use a faint shadow, and a mouse click leaves no focus ring
+  (keyboard focus still shows one). Scoped to the Reports page; the Dashboard is unchanged.
+
+Backend (`app/utils/reports.js`, `app/routes/app.reports.jsx` loader):
+- Stock rule: a saved variant whose last recorded stock is 0 or less but whose snapshot says
+  it can still be bought (`variantItem.available`, kept current by the product webhooks and
+  alerts) now counts as unknown stock ("Check inventory") instead of sold out. This also
+  changes the Inventory and Variant option CSV/Excel downloads for those variants.
+- New display-only fields: `catalog` (name, variant, photo from saved snapshots), `trend`
+  (events per UTC day from the events already loaded for cohorts; hidden when the period
+  has more than 20,000 events) and `previous` (event totals for the period of the same
+  length before, one extra grouped query on the screen only; downloads skip it and a
+  failure only hides the comparison).
+- No storefront, customer-account extension, database schema, migration, environment or
+  external-service change.
+
+Files: `app/routes/app.reports.jsx`, `app/utils/reports.js`, `app/styles/analytics.css`
+(Reports block, `rp-` classes, reuses the Dashboard card, chart, funnel and skeleton
+classes), `tests/reports.test.mjs` (stock rule, catalog, daily chart, previous period,
+hidden chart for oversized periods), `tests/admin-markup.test.mjs` (new headings).
+
+Checks run: palette check of the shopper-group colours (all checks pass; contrast warning
+covered by visible labels and the table). Rendered every tab and the loading state with
+the local demo database and reviewed screenshots (report load about 80-280 ms locally).
+eslint clean, typecheck passed, `npm test` 743/743 passed, `npm run build` passed. Not
+committed or released yet.
+
+Limitations: the first open of the page still waits for the whole report (no skeleton on
+first load; the period-change skeleton does not cover a failed request). Shopper names are
+not shown here by design. Stock is the last recorded snapshot, not live inventory.
+
+## 2026-12-04: loading skeleton for every admin page (local, designer branch)
+
+Problem: when staff opened an admin page (for example Reports from the side panel), the
+old page stayed on screen, or the area stayed empty, until the new page's data arrived.
+Nothing showed that the page was loading.
+
+After (admin frontend, shared layout `app/routes/app.jsx`): while another admin page is
+loading, a grey shimmer skeleton (title, toolbar, four cards and a list) replaces the page
+content and the side panel highlights the page that is opening. The skeleton appears only
+after 150 ms, so quick pages do not flash it. It covers every page under `/app` opened
+from inside the app (side panel links and the Shopify app menu). It does not show for
+filter or period changes on the same page; pages keep their own behaviour there (the
+Dashboard and Reports show their own skeletons).
+
+Not covered: the very first load of the app or a browser refresh. The server sends the
+whole page at once there, and Shopify admin shows its own loading bar. Showing a skeleton
+there needs the Dashboard approach per page (page first, data fetched afterwards).
+
+No backend, storefront, customer-account extension, database, migration, environment or
+external-service change.
+
+Files: `app/routes/app.jsx` (`useNavigation`, `PageSkeleton`), `app/styles/admin-navigation.css`
+(skeleton styles; the stylesheet already loads on every admin page).
+
+Checks run: rendered the layout in the "opening /app/reports" state and reviewed the
+screenshot (skeleton shown instead of the old page; Wishlist reports highlighted). eslint
+clean, `npm test` 743/743 passed. The 150 ms delay and the switch back to the page run in
+the browser only and were not covered by an automated test.
+
+## 2026-12-04: simpler report pages - Collections, Campaigns, Profit, Customer value, Schedules, Insights, Forecasts (local, designer branch)
+
+Problem: the report pages under Wishlist reports used long technical tables (raw IDs,
+model error scores, "Unavailable" in many cells), a different layout on every page and
+long method text at the top. Staff had to read a lot before seeing the answer.
+
+After (admin frontend only): every page now uses the same layout as the Dashboard and
+Wishlist reports - a short title and one-line explanation, the period buttons where the
+page has a period, 2-4 headline cards, one main table and a closed "How ... works" note
+at the bottom that keeps all the earlier method and limitation text.
+
+- Collections: headline cards (collections with activity, most saved, best at turning
+  saves into sales); table with search (when more than 8), click-to-sort columns, small
+  bars for saves and saved-to-bought rate, "Show more".
+- Campaign links: cards for visits, purchases and paid value; a short "New campaign link"
+  form (marketing staff only) with friendly source names; each link has a Copy button;
+  Active/Paused chips and Pause/Resume. Link to Profit & ROI in the header.
+- Profit & ROI: campaign/period/currency picker in one bar; cards for paid revenue, total
+  costs, net profit (green when it paid for itself, red when not) and ROI; cost form with
+  plain-language labels and hints. Every hidden field, the "complete" checkbox and the
+  source/revision checks are unchanged. Reviewed periods are clickable pills.
+- Customer value: cards for customers on the page, lifetime spend and repeat buyers;
+  sortable table; each customer ID opens the customer in Shopify admin (ID only, no name
+  or email is loaded or shown). Export and pagination unchanged.
+- Scheduled reports: warning at the top when Shopify Flow is off (the "turn on" box is
+  then disabled); readable report names and repeat text; status chips (On / last sent OK,
+  Paused, Last send failed, Stopped after failures); Delete asks for confirmation.
+- Intent insights: product names and pictures instead of product IDs; cards for saves in
+  the last 14 days (with change), most saved product and rising products; All / Rising /
+  New / Falling filter; the purchase-likelihood section explains in plain words when it
+  is not active yet. Model accuracy numbers moved into the note.
+- Sales forecast: action buttons in the header; background job status chip; cards for
+  expected sales per currency, items that may run out and orders used; the main table
+  shows items that may run out first (sorted by shortage) with a switch to all items.
+  Method and accuracy per currency moved into the note.
+
+Backend effect: one addition only - the Intent insights loader makes one extra bounded
+query (latest wishlist-item snapshot per product for at most 500 product IDs already on
+the page) to show names and pictures; a failure there falls back to "Product <id>". No
+other loader, action, export, permission or calculation changed. No storefront,
+customer-account extension, database schema, migration, environment or external-service
+change.
+
+Files: `app/components/ReportKit.js` (new), `app/routes/app.collection-reports.jsx`,
+`app/routes/app.campaigns.jsx`, `app/routes/app.campaign-profit.jsx`,
+`app/routes/app.customer-value.jsx`, `app/routes/app.report-schedules.jsx`,
+`app/routes/app.insights.jsx`, `app/routes/app.forecasts.jsx`, `app/styles/analytics.css`
+(new "Other report pages" block), tests `tests/admin-markup.test.mjs` (page class),
+`tests/admin-client-navigation.test.mjs` (new link labels "Check profit and ROI ->" and
+"7 days to Nov 30, 2026 - USD" reviewed-period pills), `tests/customer-value.test.mjs`
+(router mock now includes `Form`, used by the shared kit).
+
+Checks run: rendered all seven pages with synthetic fixtures (Insights with its real
+loader on the local demo database: 30 products, all 30 named, loader 74-95 ms) and
+reviewed the screenshots; fixed what they showed (provider names in the source dropdown,
+long values in headline cards, link styles, card heights). `npm run lint`,
+`npm run typecheck`, `npm test` 743/743 passed, `npm run build` passed. Not checked: the
+pages inside the installed store's admin, real Shopify data on Collections/Customer
+value/Forecasts, the Copy button and confirm dialog in a real browser.
+
+Follow-up (same day, after designer feedback "numbers too big, large revenue will break"):
+headline card numbers on these report pages are smaller (1.6rem) and shrink by length -
+up to 9 characters normal, 10-16 characters 1.35rem, longer values 1.1rem on at most two
+lines; one-line values never overflow the card (cut with "..." and the full value on
+hover). Checked with a screenshot of Campaign links at $1,285,272.40 + EUR 92,040.50 at
+1300px and 800px wide. Files: `app/components/ReportKit.js` (`valueSize`),
+`app/styles/analytics.css`.
+
+## 2026-12-04: Reports menu cut down to what a wishlist app needs (local, designer branch)
+
+Problem: the Reports menu had 8 pages (Wishlist reports, Collections, Campaign
+attribution, Profit & ROI, Customer value, Scheduled reports, Intent insights, Sales
+forecasts). That is far more than a Shopify wishlist app normally offers, and two of
+them are not about wishlists at all (Sales forecasts reads every store order and runs a
+background job; Intent insights is an experimental model). The designer asked to keep
+only what a wishlist app needs and manage the rest.
+
+After (admin frontend):
+- Reports menu: **Wishlist reports** and **Campaigns** only.
+- Collections: opened from Wishlist reports -> Products ("By collection ->"); has
+  "<- Wishlist reports" back link.
+- Customer value: opened from Wishlist reports -> Shoppers ("Lifetime spend ->"); has a
+  back link.
+- Profit & ROI: opened from Campaigns ("Check profit and ROI ->"), as before.
+- While one of these pages is open, the side panel keeps Reports open and highlights its
+  parent (Wishlist reports or Campaigns).
+- Scheduled reports moved to the Settings menu (it is a delivery setting, not a report).
+- Intent insights and Sales forecasts: removed from the menu and from every link. Their
+  pages still open by direct URL (and would highlight Wishlist reports); nothing was
+  deleted, so they can come back without code recovery.
+- Dashboard: the "Sales forecast" status card and its "forecast failed" alert are
+  removed; the summary no longer reads the forecast job table.
+
+Backend: `app/utils/dashboard.server.js` drops the `forecastJob` read. No other loader,
+action, permission, export, scheduled job or data changed. The forecast worker still
+only runs jobs someone queued, so with no link nothing new is queued. No storefront,
+customer-account extension, database, migration, environment or external-service change.
+
+Files: `app/utils/admin-navigation.js` (Reports pages, `PARENT_PAGES`, `menuPath`),
+`app/routes/app.jsx` (side panel highlight uses `menuPath`), `app/utils/dashboard.server.js`,
+`app/routes/app.reports.jsx` (two links), `app/routes/app.collection-reports.jsx` and
+`app/routes/app.customer-value.jsx` (back links), `tests/admin-navigation.test.mjs`
+(24 menu pages; Reports = Wishlist reports + Campaigns; Scheduled reports under Settings;
+child pages map to their parent; layout on `/app/forecasts` highlights Wishlist reports
+and shows no Sales forecasts / Intent insights link).
+
+Checks run: `npm run lint`, `npm run typecheck`, `npm test` 743/743 passed, `npm run
+build` passed; screenshot of Wishlist reports -> Products with the new "By collection"
+link on the demo database. Not checked: the side panel inside the installed store's
+admin, and staff roles other than those covered by the navigation tests.
+
+## 2026-12-04: Intent insights and Sales forecasts deleted; steady Copy and Pause buttons (local, designer branch)
+
+Problem: after the Reports menu was cut down, Intent insights and Sales forecasts were
+still in the code (reachable by URL, with a background forecast worker). The designer
+decided the app should follow what a wishlist app needs and asked to delete what is not
+needed. Separately, pressing Copy on a campaign link, or Pause/Resume, moved the row,
+because "Copied" and "Resume" are wider than "Copy" and "Pause".
+
+After:
+- Admin frontend: `/app/insights` and `/app/forecasts` no longer exist (404). The menu,
+  Dashboard and links already had no entry for them. The Dashboard "Planning & reports"
+  group shows only Scheduled reports.
+- Backend: the private job route `internal/jobs` no longer accepts the `forecasts` task
+  (400), and `scripts/scheduled-jobs.mjs` no longer looks for queued forecast jobs. It
+  still deletes forecast jobs 7 days after they were requested, so leftover rows (which
+  hold order IDs) disappear within a week. Uninstall and customer-erasure cleanup of
+  forecast rows (`app/utils/privacy.server.js`) and the customer data export field for an
+  in-progress forecast are unchanged.
+- Database: no change. The `ForecastJob`, `ForecastSeries` and `ForecastOrderSeen`
+  tables stay (dropping them would need a migration; `prisma/schema.prisma` is never
+  released from designer). No migration or environment change.
+- Demo seed: `scripts/seed-demo.mjs` no longer creates a demo forecast (it still wipes
+  old demo forecast rows on reset).
+- Copy / Pause: the Copy button is a fixed 84 px for "Copy" and "Copied", every link box
+  is 300 px wide, Pause/Resume (and Pause/Turn on/Retry on Scheduled reports) keep an
+  88 px minimum, and status chips in report tables keep a 64 px minimum. Clicking no
+  longer moves the row.
+- Storefront, customer-account extension and external services: no change.
+
+Deleted files: `app/routes/app.forecasts.jsx`, `app/routes/app.insights.jsx`,
+`app/utils/forecast-jobs.server.js`, `app/utils/sales-forecast.js`,
+`app/utils/sales-forecast.server.js`, `app/utils/intent-model.js`,
+`integrations/forecasting/README.md`, `tests/forecast-jobs.test.mjs`,
+`tests/sales-forecast.test.mjs`, `tests/intent-model.test.mjs`,
+`tests/helpers/forecast-job-fixture.mjs`, `tests/preview-sales-forecast.mjs`.
+Changed: `app/routes/internal.jobs.jsx`, `scripts/scheduled-jobs.mjs`,
+`app/routes/app.analytics.jsx` (module icon/group), `app/utils/roles.js` (path rule),
+`app/utils/admin-navigation.js` (parent map), `scripts/seed-demo.mjs`,
+`app/routes/app.campaigns.jsx`, `app/routes/app.report-schedules.jsx`,
+`app/styles/analytics.css`; tests `tests/internal-jobs.test.mjs` (`forecasts` is now an
+unknown task), `tests/forecast-scheduler.test.mjs` (no forecast dispatch; cleanup still
+runs), `tests/admin-markup.test.mjs`, `tests/preview-roadmap.mjs`,
+`tests/admin-navigation.test.mjs` (category checks use `/app/collection-reports`).
+
+Checks run: `npm run lint` and `npm run typecheck` clean, `npm test` 707/707 passed (743
+before; the 36 removed tests belonged to the deleted features), `npm run build` passed;
+screenshots of Campaign links with one row in the "Copied" state and with Pause and
+Resume rows show equal widths. Not checked: the installed store, and a real run of the
+scheduled worker after the change.
+
+Also: the Shopify title bar now matches the menu names - "Campaigns" (was "Campaign
+Attribution"), "Profit & ROI" (was "Campaign profit") and "Collections" (was "Collection
+Reports") - in `app.campaigns.jsx`, `app.campaign-profit.jsx`, `app.collection-reports.jsx`.
+`npm test` 707/707 passed after the rename.
+
+## 2026-12-04: category pages as tabs above the page instead of a left sidebar (local, designer branch)
+
+Problem: after Reports was cut to two pages, the left sidebar used about 220 px of width
+for two links and made the pages look empty. The designer asked for the setup that
+causes the least confusion.
+
+After (admin frontend, every category): Shopify's own app menu still picks the category
+(Dashboard, Reports, Customers, Marketing, Storefront, Workspace, Settings). The pages
+inside that category are now a row of tabs at the top of the page (underline on the
+open page), and the page content uses the full width. Same pattern in every category;
+on narrow screens the tab row scrolls sideways. Pages opened from inside another page
+(Collections, Customer value, Profit & ROI) underline their parent tab. The tab row is
+sticky (stays at the top while scrolling, layer 30 so dropdowns and popups still open
+above it); the Appearance live preview, which is also sticky, now stops 72 px from the
+top so it sits below the tabs (`app/routes/app.customization.jsx`). Categories
+with one page show no tab row (as before with the sidebar). The Wishlist reports page
+title now reads "Wishlist reports" (was "Performance Reports") to match its tab.
+
+No backend, storefront, customer-account extension, database, migration, environment
+or external-service change.
+
+Files: `app/routes/app.jsx` (`admin-tabs` nav replaces the `admin-section-panel` aside;
+same `aria-label="<Category> pages"` and `aria-current="page"`),
+`app/styles/admin-navigation.css` (sidebar styles replaced by tab styles; skeleton
+styles unchanged), `app/routes/app.reports.jsx` (title), `app/routes/app.customization.jsx`
+(live preview offset).
+
+Checks run: rendered the layout for `/app/campaign-profit` (Campaigns underlined) and
+`/app/reports` (Wishlist reports underlined) around the page previews and reviewed the
+screenshots. `npm run lint`, `npm run typecheck`, `npm test` 707/707, `npm run build`
+passed. Not checked: the tab row inside the installed store's admin, the sticky tab row
+while scrolling (headless screenshots cannot scroll), the Appearance page and categories
+with 5-6 pages (Marketing, Settings) on a phone.

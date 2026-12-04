@@ -266,11 +266,11 @@ DashboardLoadError.propTypes = { onRetry: PropTypes.func.isRequired };
 
 const ACTIVITY_TEXT = { ADD: "saved", REMOVE: "removed", ADD_TO_CART: "added to cart", PURCHASE: "bought" };
 const ACTIVITY_FILTERS = [["all", "All"], ["ADD", "Saved"], ["ADD_TO_CART", "Cart"], ["PURCHASE", "Bought"], ["REMOVE", "Removed"]];
-const MODULE_ICONS = { storefront: "store", customers: "users", integrations: "plug", recovery: "mail", campaigns: "link", advertising: "megaphone", creators: "star", forecasts: "chart", schedules: "calendar", stock: "box" };
+const MODULE_ICONS = { storefront: "store", customers: "users", integrations: "plug", recovery: "mail", campaigns: "link", advertising: "megaphone", creators: "star", schedules: "calendar", stock: "box" };
 const MODULE_GROUPS = [
   ["Store & shoppers", ["storefront", "customers", "stock"]],
   ["Marketing", ["integrations", "recovery", "campaigns", "advertising", "creators"]],
-  ["Planning & reports", ["forecasts", "schedules"]],
+  ["Planning & reports", ["schedules"]],
 ];
 
 export default function Analytics() {

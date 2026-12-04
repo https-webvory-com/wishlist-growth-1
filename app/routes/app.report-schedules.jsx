@@ -8,6 +8,7 @@ import styles from "../styles/analytics.css?url";
 import { CustomSelect } from "../components/CustomSelect.js";
 import { CustomDateTime } from "../components/CustomDateTime.js";
 import { EmptyState } from "../components/EmptyState.js";
+import { Card, Notes, ReportHeader, StatusChip, formatDay } from "../components/ReportKit";
 export const links = () => [{ rel: "stylesheet", href: styles }];
 export async function loader({ request }) {
   const { session } = await authenticate.admin(request);
@@ -40,33 +41,74 @@ export async function action({ request }) {
 }
 export default function ReportSchedules() {
   const { schedules, flowEnabled, nextDefault } = useLoaderData(); const result = useActionData();
-  return <s-page inlineSize="large" heading="Scheduled Reports"><div className="analytics-dashboard"><div className="dashboard-header"><h1 className="dashboard-title">Report Delivery</h1><p className="dashboard-subtitle">Schedule secure report links for your team using Shopify Flow.</p></div>
-    {result?.success && <s-banner tone="success">Report schedule saved.</s-banner>}{result?.error && <s-banner tone="critical">{result.error}</s-banner>}
-    <details className="report-methodology">
-      <summary>Shopify Flow setup instructions</summary>
-      <p>In Shopify Flow, trigger on <strong>Wishlist report ready</strong> and send an internal email containing <code>reportUrl</code>. Staff with app access can open the link to export CSV or Excel. {flowEnabled ? "Shopify Flow is enabled." : "Enable Shopify Flow in Settings or Recovery first."}</p>
-      <p>Publish a Flow workflow with the Wishlist report ready trigger and Send internal email to fixed staff recipients. Include the reportUrl variable in the message. Links open the report page for the scheduled period. Staff then choose Export CSV or Export Excel. Shopify authentication and app permissions are required; customer exports are not attached to the event.</p>
-      <p>The link fixes the activity window end time. Financial and inventory snapshots reflect the latest recorded state when opened.</p>
-    </details>
-    <div className="report-section-card">
-      <h2>Create schedule</h2>
-      <Form method="post">
-        <input type="hidden" name="intent" value="create" />
-        <div className="report-form-grid">
-          {[["report", "Report", [["products", "Product performance"], ["customers", "Customer intent"], ["inventory", "Inventory demand"], ["options", "Size/color options"], ["collections", "Collection performance"], ["campaigns", "Campaign attribution"], ["cohorts", "Owner cohorts and retention"]]], ["format", "Format", [["csv", "CSV"], ["xlsx", "Excel"]]], ["days", "Reporting window", [["7", "7 days"], ["30", "30 days"], ["90", "90 days"], ["365", "365 days"]]], ["intervalDays", "Repeat", [["1", "Every day"], ["7", "Every 7 days"], ["30", "Every 30 days"]]]].map(([name, label, options]) => <div className="report-field" key={name}><label className="report-filter-label" htmlFor={`schedule-${name}`}>{label}</label><CustomSelect id={`schedule-${name}`} name={name} options={options.map(([value, text]) => ({ value, label: text }))} /></div>)}
-          <div className="report-field"><label className="report-filter-label" htmlFor="schedule-first">First run (UTC)</label><CustomDateTime id="schedule-first" name="nextRunAt" defaultValue={nextDefault} /></div>
-        </div>
-        <p style={{ marginBottom: "12px" }}><label><input type="checkbox" name="enabled" /> Enable schedule</label></p>
-        <button type="submit" className="report-btn report-btn--primary">Create schedule</button>
-      </Form>
-    </div>
-    <div className="table-card">
-      <div className="card-title-bar"><h2 className="panel-title">Active &amp; paused schedules</h2></div>
-      {!schedules.length ? <EmptyState icon="calendar" title="No report schedules yet" description="Create a schedule above to send automated report links to your team via Shopify Flow." /> : (
-        <div className="table-responsive"><table className="luxury-table"><thead><tr><th>Report</th><th>Format</th><th>Repeat</th><th>Next run (UTC)</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-          {schedules.map(row => <tr key={row.id}><td>{row.report}</td><td>{row.format.toUpperCase()}</td><td>Every {row.intervalDays}d</td><td>{new Date(row.nextRunAt).toISOString().slice(0, 16).replace("T", " ")}</td><td>{row.enabled ? "Enabled" : "Paused"} ({row.lastStatus})</td><td><div className="report-filter-form"><Form method="post"><input type="hidden" name="intent" value="toggle" /><input type="hidden" name="id" value={row.id} /><input type="hidden" name="enabled" value={row.enabled ? "false" : "true"} /><button type="submit" className="report-btn">{row.enabled ? "Pause" : "Enable / retry"}</button></Form><Form method="post"><input type="hidden" name="intent" value="remove" /><input type="hidden" name="id" value={row.id} /><button type="submit" className="report-btn">Delete</button></Form></div></td></tr>)}
-        </tbody></table></div>
-      )}
-    </div>
-  </div></s-page>;
+  const active = schedules.filter(row => row.enabled).length;
+  return (
+    <s-page inlineSize="large" heading="Scheduled Reports">
+      <div className="analytics-dashboard rp-page">
+        <ReportHeader title="Scheduled reports" subtitle="Send your team a link to a fresh report on a regular day, through Shopify Flow." />
+        {result?.success && <s-banner tone="success">Report schedule saved.</s-banner>}
+        {result?.error && <s-banner tone="critical">{result.error}</s-banner>}
+        {!flowEnabled && <s-banner tone="warning">Shopify Flow is off, so schedules can be created but not turned on. Enable Shopify Flow in Settings or Recovery first.</s-banner>}
+
+        <Card title="New schedule" sub="Pick a report and how often it should go out. You can pause or delete it later.">
+          <Form method="post">
+            <input type="hidden" name="intent" value="create" />
+            <div className="report-form-grid">
+              {SCHEDULE_FIELDS.map(([name, label, options]) => <div className="report-field" key={name}><label className="report-filter-label" htmlFor={`schedule-${name}`}>{label}</label><CustomSelect id={`schedule-${name}`} name={name} options={options.map(([value, text]) => ({ value, label: text }))} /></div>)}
+              <div className="report-field"><label className="report-filter-label" htmlFor="schedule-first">First run (UTC)</label><CustomDateTime id="schedule-first" name="nextRunAt" defaultValue={nextDefault} /></div>
+            </div>
+            <label className="rp-confirm"><input type="checkbox" name="enabled" defaultChecked={flowEnabled} disabled={!flowEnabled} /> <span>Turn it on now{flowEnabled ? "" : " (needs Shopify Flow)"}</span></label>
+            <button type="submit" className="report-btn report-btn--primary">Create schedule</button>
+          </Form>
+        </Card>
+
+        <Card title="Your schedules" sub={schedules.length ? `${active} on, ${schedules.length - active} paused · up to 12` : null}>
+          {!schedules.length ? <EmptyState icon="calendar" title="No report schedules yet" description="Create a schedule above to send automated report links to your team via Shopify Flow." /> : (
+            <div className="table-responsive">
+              <table className="luxury-table rp-table">
+                <thead><tr><th>Report</th><th>Repeats</th><th>Next run</th><th>Status</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+                <tbody>
+                  {schedules.map(row => {
+                    const status = scheduleStatus(row);
+                    return (
+                      <tr key={row.id}>
+                        <td><span className="rp-product-text"><span className="rp-product-title">{REPORT_NAMES[row.report] || row.report}</span><span className="rp-product-variant">{String(row.format).toUpperCase() === "XLSX" ? "Excel" : "CSV"} · last {row.days} days</span></span></td>
+                        <td>{REPEAT_NAMES[row.intervalDays] || `Every ${row.intervalDays} days`}</td>
+                        <td>{formatDay(new Date(row.nextRunAt).toISOString(), true)}</td>
+                        <td><StatusChip tone={status.tone}>{status.label}</StatusChip></td>
+                        <td>
+                          <div className="rp-row-actions">
+                            <Form method="post"><input type="hidden" name="intent" value="toggle" /><input type="hidden" name="id" value={row.id} /><input type="hidden" name="enabled" value={row.enabled ? "false" : "true"} /><button type="submit" className="report-btn rp-toggle-btn">{row.enabled ? "Pause" : row.lastStatus === "failed" ? "Retry" : "Turn on"}</button></Form>
+                            <Form method="post" onSubmit={event => { if (!window.confirm("Delete this schedule?")) event.preventDefault(); }}><input type="hidden" name="intent" value="remove" /><input type="hidden" name="id" value={row.id} /><button type="submit" className="report-btn rp-btn-danger">Delete</button></Form>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+
+        <Notes summary="How to set it up in Shopify Flow">
+          <p>In Shopify Flow, trigger on <strong>Wishlist report ready</strong> and send an internal email containing <code>reportUrl</code>. Staff with app access can open the link to export CSV or Excel. {flowEnabled ? "Shopify Flow is enabled." : "Enable Shopify Flow in Settings or Recovery first."}</p>
+          <p>Publish a Flow workflow with the Wishlist report ready trigger and Send internal email to fixed staff recipients. Include the reportUrl variable in the message. Links open the report page for the scheduled period. Staff then choose Export CSV or Export Excel. Shopify authentication and app permissions are required; customer exports are not attached to the event.</p>
+          <p>The link fixes the activity window end time. Financial and inventory snapshots reflect the latest recorded state when opened.</p>
+        </Notes>
+      </div>
+    </s-page>
+  );
+}
+
+const REPORT_OPTIONS = [["products", "Product performance"], ["customers", "Customer intent"], ["inventory", "Inventory demand"], ["options", "Size/color options"], ["collections", "Collection performance"], ["campaigns", "Campaign attribution"], ["cohorts", "Owner cohorts and retention"]];
+const REPORT_NAMES = Object.fromEntries(REPORT_OPTIONS);
+const REPEAT_NAMES = { 1: "Every day", 7: "Every week", 30: "Every 30 days" };
+const SCHEDULE_FIELDS = [["report", "Report", REPORT_OPTIONS], ["format", "Format", [["csv", "CSV"], ["xlsx", "Excel"]]], ["days", "Reporting window", [["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["365", "Last 12 months"]]], ["intervalDays", "Repeat", [["1", "Every day"], ["7", "Every week"], ["30", "Every 30 days"]]]];
+
+function scheduleStatus(row) {
+  if (row.lastStatus === "failed") return { tone: "critical", label: row.enabled ? "Last send failed" : "Stopped after failures" };
+  if (!row.enabled) return { tone: "neutral", label: "Paused" };
+  if (row.lastStatus === "accepted") return { tone: "good", label: "On · last sent OK" };
+  return { tone: "good", label: "On · not sent yet" };
 }

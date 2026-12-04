@@ -7,13 +7,7 @@ const groups = [
   ] },
   { id: "reports", label: "Reports", pages: [
     page("/app/reports", "Wishlist reports", { roadmap: true }),
-    page("/app/collection-reports", "Collections", { roadmap: true }),
-    page("/app/campaigns", "Campaign attribution", { roadmap: true }),
-    page("/app/campaign-profit", "Profit & ROI", { roadmap: true }),
-    page("/app/customer-value", "Customer value", { roadmap: true }),
-    page("/app/report-schedules", "Scheduled reports", { roadmap: true }),
-    page("/app/insights", "Intent insights", { roadmap: true }),
-    page("/app/forecasts", "Sales forecasts", { roadmap: true }),
+    page("/app/campaigns", "Campaigns", { roadmap: true }),
   ] },
   { id: "customers", label: "Customers", pages: [
     page("/app/customers", "Customers"),
@@ -41,11 +35,27 @@ const groups = [
   { id: "settings", label: "Settings", pages: [
     page("/app/pricing", "Plans & billing", { plan: false }),
     page("/app/settings", "Integrations"),
+    page("/app/report-schedules", "Scheduled reports", { roadmap: true }),
     page("/app/connections", "POS & Hydrogen", { roadmap: true, plan: false }),
     page("/app/security", "Data retention", { roadmap: true, plan: false }),
     page("/app/audit", "Audit history", { roadmap: true, plan: false }),
   ] },
 ];
+
+// Pages opened from inside another page instead of the menu. They keep that page's
+// category and highlight it in the side panel.
+const PARENT_PAGES = {
+  "/app/collection-reports": "/app/reports",
+  "/app/customer-value": "/app/reports",
+  "/app/campaign-profit": "/app/campaigns",
+};
+
+export function menuPath(pathname) {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  if (path === "/app/cancel") return "/app/pricing";
+  if (path === "/app/analytics") return "/app";
+  return PARENT_PAGES[path] || path;
+}
 
 export function adminNavigation({ access, hasPlan, roadmapFeaturesEnabled }) {
   const role = access?.role || "legacy";
@@ -56,12 +66,12 @@ export function adminNavigation({ access, hasPlan, roadmapFeaturesEnabled }) {
 }
 
 export function activeAdminGroup(navigation, pathname) {
-  const path = pathname.replace(/\/+$/, "") || "/";
-  const href = path === "/app/cancel" ? "/app/pricing" : path === "/app/analytics" ? "/app" : path;
+  const href = menuPath(pathname);
   return navigation.find(group => group.pages.some(item => item.href === href)) || null;
 }
 
 export function adminGroupHref(group, pathname) {
   const path = pathname.replace(/\/+$/, "") || "/";
-  return group.pages.find(item => item.href === path)?.href || group.pages[0].href;
+  const inGroup = href => group.pages.some(item => item.href === href);
+  return inGroup(path) || inGroup(PARENT_PAGES[path]) ? path : group.pages[0].href;
 }

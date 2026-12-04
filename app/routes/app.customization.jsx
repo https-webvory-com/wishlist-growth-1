@@ -2283,7 +2283,7 @@ const PremiumStyles = () => (
     /* Live Preview Section Styles */
     .preview-sidebar {
       position: sticky;
-      top: 24px;
+      top: 72px; /* below the 48px category tabs */
       z-index: 10;
     }
     @media (max-width: 1024px) {

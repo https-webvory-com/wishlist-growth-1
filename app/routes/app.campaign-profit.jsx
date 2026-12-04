@@ -1,4 +1,3 @@
-import { AdminDownload } from "../components/AdminDownload";
 import { Form, Link, useActionData, useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
@@ -11,6 +10,7 @@ import styles from "../styles/analytics.css?url";
 import settingsStyles from "../styles/settings.css?url";
 import { CustomSelect } from "../components/CustomSelect.js";
 import { EmptyState } from "../components/EmptyState.js";
+import { Card, Downloads, Metrics, Notes, ReportHeader, formatCount, formatMoney } from "../components/ReportKit";
 export const links = () => [{ rel: "stylesheet", href: styles }, { rel: "stylesheet", href: settingsStyles }];
 
 export async function loader({ request }) {
@@ -54,60 +54,83 @@ export default function CampaignProfit() {
   const data = useLoaderData(), actionData = useActionData(), { report } = data;
   const query = new URLSearchParams({ campaignId: data.campaignId, currency: data.currency, days: String(data.days), asOf: data.asOf });
   const hasCampaigns = data.campaigns && data.campaigns.length > 0;
-  return <s-page inlineSize="large" heading="Campaign profit"><div className="analytics-dashboard"><div className="dashboard-header"><h1 className="dashboard-title">Campaign profit &amp; ROI</h1><p className="dashboard-subtitle">Compare campaign-attributed revenue against your product, fulfillment, and ad costs.</p></div>
-    {actionData?.success && <s-banner tone="success">Costs saved for this reporting period.</s-banner>}{actionData?.error && <s-banner tone="critical">{actionData.error}</s-banner>}
-    <details className="report-methodology">
-      <summary>How profit &amp; ROI are calculated</summary>
-      <p>Calculates net profit from consented campaign link purchases (after refunds) minus the costs you enter below. Shipping is excluded and currencies are kept separate; ROI = (Profit ÷ Investment) × 100.</p>
-      <p>This report uses consented app link attribution and merchant-entered costs. It does not establish incremental recovery, causal lift or audited business profit. Include all product, fulfillment, payment, tax, overhead and campaign costs relevant to these purchases. Tax-inclusive item value remains tax-inclusive; enter the applicable cost adjustment. Shipping revenue and unmarked purchases are excluded. Currency conversion is not performed. Later order/refund/privacy changes require a new cost review.</p>
-    </details>
-    {hasCampaigns && (
-      <div className="report-toolbar">
-        <Form method="get" key={`selection-${query}`} className="report-filter-form">
-          <label className="report-filter-label" htmlFor="profit-campaign">Campaign</label>
-          <div style={{ minWidth: "200px" }}><CustomSelect id="profit-campaign" name="campaignId" defaultValue={data.campaignId} options={data.campaigns.map(row => ({ value: row.id, label: row.name }))} /></div>
-          <label className="report-filter-label" htmlFor="profit-currency">Currency</label>
-          <input className="report-input" style={{ width: "76px" }} id="profit-currency" name="currency" defaultValue={data.currency} pattern="[A-Z]{3}" maxLength={3} required />
-          <label className="report-filter-label" htmlFor="profit-days">Period</label>
-          <div style={{ minWidth: "120px" }}><CustomSelect id="profit-days" name="days" defaultValue={String(data.days)} options={[7, 30, 90, 365].map(days => ({ value: String(days), label: `${days} days` }))} /></div>
-          <button type="submit" className="report-btn report-btn--primary">Load period</button>
-        </Form>
-        <p className="report-cutoff-note">Window: {formatUtcDate(data.from)} – {formatUtcDate(data.asOf)} (UTC) · <Link to={`?${query}`}>Keep this exact reporting period</Link></p>
-      </div>
-    )}
-    {!hasCampaigns && data.reviews?.length > 0 && (
-      <p className="report-cutoff-note" style={{ marginBottom: "12px" }}>Window: {formatUtcDate(data.from)} – {formatUtcDate(data.asOf)} (UTC) · <Link to={`?${query}`}>Keep this exact reporting period</Link></p>
-    )}
-    {data.reviews?.length > 0 && <div className="report-section-card"><h2>Recently reviewed periods</h2><ul style={{ margin: "8px 0", paddingLeft: "18px" }}>{data.reviews.map(row => <li key={row.id}><Link to={`?${new URLSearchParams({ campaignId: data.campaignId, currency: row.currency, days: String(row.days), asOf: row.asOf })}`}>{row.currency}, {row.days} days ending {row.asOf}</Link></li>)}</ul><p className="report-cutoff-note">Latest 30 cost reviews for this campaign. Purchase changes can require renewed review.</p></div>}
-    {!report ? (
-      <div className="report-section-card">
-        <EmptyState
-          icon="chart"
-          title="No campaigns to analyze yet"
-          description="Create a campaign tracking link first to measure profit and ROI."
-          action={{ label: "Create campaign link", to: "/app/campaigns" }}
-        />
-      </div>
-    ) : (
-      <div className="report-section-card">
-        <div className="card-title-bar" style={{ marginBottom: "14px" }}><h2 className="panel-title">{report.campaign.name}</h2>{report.result.available && <div className="report-export-actions"><AdminDownload className="report-export-btn" href={`?${query}&download=1`}>Export CSV</AdminDownload><AdminDownload className="report-export-btn" href={`?${query}&download=1&format=xlsx`}>Export Excel</AdminDownload></div>}</div>
-        {report.result.known && (
-          <div className="stats-grid" style={{ marginBottom: "16px" }}>
-            <div className="stat-card"><div className="stat-info"><span className="stat-label">Paid item revenue</span><span className="stat-value">{data.currency} {report.result.netRevenue}</span><span className="stat-delta">{report.result.purchases} purchases</span></div></div>
-            {report.result.available && <>
-              <div className="stat-card"><div className="stat-info"><span className="stat-label">Total costs</span><span className="stat-value">{data.currency} {report.result.totalCosts}</span></div></div>
-              <div className="stat-card"><div className="stat-info"><span className="stat-label">Net profit</span><span className="stat-value">{data.currency} {report.result.profit}</span></div></div>
-              <div className="stat-card"><div className="stat-info"><span className="stat-label">ROI</span><span className="stat-value">{report.result.roi == null ? "—" : `${report.result.roi}%`}</span><span className="stat-delta">{report.result.roi == null ? "Zero investment" : `Reviewed ${formatUtcDate(report.costs.reviewedAt)}`}</span></div></div>
-            </>}
-          </div>
+  const result = report?.result;
+  const money = value => formatMoney(value, data.currency);
+  const profitTone = result?.available ? (Number(result.profit) >= 0 ? "good" : "bad") : null;
+
+  return (
+    <s-page inlineSize="large" heading="Profit &amp; ROI">
+      <div className="analytics-dashboard rp-page">
+        <ReportHeader title="Profit &amp; ROI" subtitle="Enter what a campaign cost, and see whether the wishlist purchases it brought in paid for it.">
+          <Link className="rp-head-link" to="/app/campaigns">← Campaign links</Link>
+        </ReportHeader>
+        {actionData?.success && <s-banner tone="success">Costs saved for this reporting period.</s-banner>}
+        {actionData?.error && <s-banner tone="critical">{actionData.error}</s-banner>}
+
+        {hasCampaigns && (
+          <Form method="get" key={`selection-${query}`} className="dash-toolbar rp-select-bar">
+            <div className="report-field"><label className="report-filter-label" htmlFor="profit-campaign">Campaign</label><div className="rp-select-wide"><CustomSelect id="profit-campaign" name="campaignId" defaultValue={data.campaignId} options={data.campaigns.map(row => ({ value: row.id, label: row.name }))} /></div></div>
+            <div className="report-field"><label className="report-filter-label" htmlFor="profit-days">Period</label><div className="rp-select-mid"><CustomSelect id="profit-days" name="days" defaultValue={String(data.days)} options={[7, 30, 90, 365].map(days => ({ value: String(days), label: days === 365 ? "Last 12 months" : `Last ${days} days` }))} /></div></div>
+            <div className="report-field"><label className="report-filter-label" htmlFor="profit-currency">Currency</label><input className="report-input rp-currency" id="profit-currency" name="currency" defaultValue={data.currency} pattern="[A-Z]{3}" maxLength={3} required /></div>
+            <button type="submit" className="report-btn report-btn--primary">Show</button>
+            <span className="period-caption rp-select-caption">{formatUtcDate(data.from)} – {formatUtcDate(data.asOf)} (UTC) · <Link to={`?${query}`}>Keep this exact period</Link></span>
+          </Form>
         )}
-        {!report.result.available && <p className="report-cutoff-note" style={{ marginBottom: "12px" }}>{report.result.reason}</p>}
-        {data.canManage && report.result.known && <Form key={`review-${query}-${report.costs?.revision || 0}`} method="post" action={`?${query}`} style={{ marginTop: "14px" }}><input type="hidden" name="intent" value="reviewCosts" />{Object.entries({ campaignId: data.campaignId, currency: data.currency, days: data.days, asOf: data.asOf, sourceFingerprint: report.result.fingerprint, revision: report.costs?.revision || 0 }).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-          <div className="report-form-grid">
-            {[["investment", "Ad & campaign spend"], ["goodsCosts", "Product & fulfillment costs"], ["otherCosts", "Fees, taxes & other costs"]].map(([name, label]) => <div className="report-field" key={name}><label className="report-filter-label" htmlFor={`profit-${name}`}>{label} ({data.currency})</label><input className="report-input" key={`${data.asOf}-${report.costs?.revision || 0}-${name}`} id={`profit-${name}`} name={name} defaultValue={report.costs?.[name] ?? ""} inputMode="decimal" required /></div>)}
-          </div>
-          <p style={{ marginBottom: "12px", fontSize: "13px", color: "#475569" }}><label style={{ display: "flex", alignItems: "flex-start", gap: "8px", cursor: "pointer" }}><input type="checkbox" name="completeCosts" required style={{ marginTop: "3px" }} /> <span>I confirm these costs are complete for the selected period and currency (enter 0 if none).</span></label></p><button type="submit" className="report-btn report-btn--primary">Save reviewed costs</button></Form>}
+        {!hasCampaigns && data.reviews?.length > 0 && (
+          <p className="report-cutoff-note">Window: {formatUtcDate(data.from)} – {formatUtcDate(data.asOf)} (UTC) · <Link to={`?${query}`}>Keep this exact reporting period</Link></p>
+        )}
+
+        {!report ? (
+          <section className="table-card rp-card">
+            <EmptyState icon="chart" title="No campaigns to analyze yet" description="Create a campaign tracking link first to measure profit and ROI." action={{ label: "Create campaign link", to: "/app/campaigns" }} />
+          </section>
+        ) : <>
+          {result.known && (
+            <Metrics items={[
+              { label: "Paid revenue", value: money(result.netRevenue), tone: "orders", hint: `${formatCount(result.purchases)} purchase${result.purchases === 1 ? "" : "s"} · after refunds`, explain: "Wishlist purchases that came through this campaign's link, after refunds." },
+              { label: "Total costs", value: result.available ? money(result.totalCosts) : "Not entered", tone: "carts", hint: result.available ? "From the costs you entered" : "Enter your costs below" },
+              { label: "Net profit", value: result.available ? money(result.profit) : "—", tone: "saves", hint: profitTone === "good" ? "The campaign paid for itself" : profitTone === "bad" ? "Costs were higher than revenue" : "Needs your costs", hintTone: profitTone },
+              { label: "ROI", value: result.available && result.roi != null ? `${result.roi}%` : "—", tone: "views", hint: result.available ? (result.roi == null ? "Zero investment" : `Costs reviewed ${formatUtcDate(report.costs.reviewedAt)}`) : "Profit ÷ ad spend", explain: "Return on investment: net profit divided by your ad and campaign spend, × 100." },
+            ]} />
+          )}
+          {!result.available && <p className="rp-note">{result.reason}</p>}
+
+          <Card title={report.campaign.name} sub={data.canManage && result.known ? "Enter every cost for this period. Use 0 for anything that does not apply." : null} actions={result.available ? <Downloads href={`?${query}&download=1`} /> : null}>
+            {data.canManage && result.known ? (
+              <Form key={`review-${query}-${report.costs?.revision || 0}`} method="post" action={`?${query}`}>
+                <input type="hidden" name="intent" value="reviewCosts" />
+                {Object.entries({ campaignId: data.campaignId, currency: data.currency, days: data.days, asOf: data.asOf, sourceFingerprint: report.result.fingerprint, revision: report.costs?.revision || 0 }).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+                <div className="rp-cost-grid">
+                  {[["investment", "Ad & campaign spend", "What you paid for the ads or emails"], ["goodsCosts", "Product & fulfillment costs", "Cost of the items sold, packing, delivery"], ["otherCosts", "Fees, taxes & other costs", "Payment fees, taxes, anything else"]].map(([name, label, hint]) => (
+                    <div className="report-field" key={name}>
+                      <label className="report-filter-label" htmlFor={`profit-${name}`}>{label} ({data.currency})</label>
+                      <input className="report-input" key={`${data.asOf}-${report.costs?.revision || 0}-${name}`} id={`profit-${name}`} name={name} defaultValue={report.costs?.[name] ?? ""} inputMode="decimal" placeholder="0.00" required />
+                      <span className="rp-field-hint">{hint}</span>
+                    </div>
+                  ))}
+                </div>
+                <label className="rp-confirm"><input type="checkbox" name="completeCosts" required /> <span>These costs are complete for this period and currency.</span></label>
+                <button type="submit" className="report-btn report-btn--primary">Save costs</button>
+              </Form>
+            ) : (
+              <p className="rp-muted">{result.known ? "Only staff with marketing access can enter costs." : "Costs can be entered once this campaign has purchases with known values in this period."}</p>
+            )}
+          </Card>
+        </>}
+
+        {data.reviews?.length > 0 && (
+          <Card title="Periods you already reviewed" sub="Open one to see its saved costs. Later order or refund changes can need a new review.">
+            <div className="rp-pills">
+              {data.reviews.map(row => <Link key={row.id} className="rp-pill" to={`?${new URLSearchParams({ campaignId: data.campaignId, currency: row.currency, days: String(row.days), asOf: row.asOf })}`}>{`${row.days} days to ${formatUtcDate(row.asOf)} · ${row.currency}`}</Link>)}
+            </div>
+          </Card>
+        )}
+
+        <Notes summary="How profit &amp; ROI are calculated">
+          <p>Calculates net profit from consented campaign link purchases (after refunds) minus the costs you enter below. Shipping is excluded and currencies are kept separate; ROI = (Profit ÷ Investment) × 100.</p>
+          <p>This report uses consented app link attribution and merchant-entered costs. It does not establish incremental recovery, causal lift or audited business profit. Include all product, fulfillment, payment, tax, overhead and campaign costs relevant to these purchases. Tax-inclusive item value remains tax-inclusive; enter the applicable cost adjustment. Shipping revenue and unmarked purchases are excluded. Currency conversion is not performed. Later order/refund/privacy changes require a new cost review.</p>
+        </Notes>
       </div>
-    )}
-  </div></s-page>;
+    </s-page>
+  );
 }
