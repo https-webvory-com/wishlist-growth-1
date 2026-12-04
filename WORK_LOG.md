@@ -6804,3 +6804,31 @@ colorblind separation; contrast below 3:1 for two colors, so the chart ships wit
 legend, tooltip and table view). Not yet checked: the screen in the Shopify admin, and
 the real Shopify variant/currency query (the local check used a stubbed response). Not
 committed or deployed.
+
+## 2026-12-04: dashboard redesign released (observed deploy)
+
+Released the dashboard redesign from the designer branch to `main` as commit `92e2d7b`
+("Release dashboard redesign from designer branch"). Only these files came from
+`designer`: `app/routes/app.analytics.jsx`, `app/routes/app.dashboard-data.jsx`,
+`app/utils/dashboard.server.js`, `app/utils/dashboard-period.js`, `app/styles/analytics.css`,
+`app/styles/settings.css`, `package.json` (`seed:demo` script), `scripts/seed-demo.mjs`,
+`tests/admin-markup.test.mjs`, `tests/helpers/render-admin.mjs`, `WORK_LOG.md`. The local
+SQLite `prisma/schema.prisma` and local `shopify.app.toml` / `shopify.web.toml` were left
+out. No migration, environment or Shopify configuration change.
+
+Checks before push (clean worktree of `origin/main` plus those files): eslint clean,
+typecheck passed, `npm test` 740/740 passed, `npm run build` passed.
+
+Deployment: GitHub Actions "Deploy Wishlist" run 47292969044 for `92e2d7b` completed with
+success (2026-12-04 07:56 UTC).
+
+Live checks (from outside the Shopify admin, https://wishlistgrowth.webvory.com):
+`/auth/login` returns 200; `/app` and `/app/dashboard-data` return 410 without a Shopify
+session, as expected for admin-only pages. The live route manifest lists
+`routes/app.dashboard-data`, and the live dashboard browser bundle contains the new
+"At a glance", loading-skeleton and custom-range code and no database or plan-limit code.
+
+Not yet verified: the dashboard inside the installed store's Shopify admin (real numbers,
+skeleton, period and custom range, and that App Bridge authorizes the
+`/app/dashboard-data` request). Until someone opens it there, treat the admin view as
+unverified.
