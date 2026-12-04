@@ -918,6 +918,47 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:9e56d18c8eb4c47e6f72749c18fc9072803cdabf -->
+### Push 9e56d18: recorded 2026-12-04T07:55:00.347Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/9e56d18c8eb4c47e6f72749c18fc9072803cdabf).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/36ae1194057092bb6e0d668e5c7e1a7b386a110c...9e56d18c8eb4c47e6f72749c18fc9072803cdabf).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [9e56d18](https://github.com/https-webvory-com/wishlist-growth-1/commit/9e56d18c8eb4c47e6f72749c18fc9072803cdabf) Merge remote-tracking branch 'origin/designer' into designer
+- [cd79160](https://github.com/https-webvory-com/wishlist-growth-1/commit/cd7916028259abdbcb590d867b9e7cf6da87927e) Redesign dashboard with whole-app overview, custom range and loading skeleton
+- [0451bc3](https://github.com/https-webvory-com/wishlist-growth-1/commit/0451bc3592d558fd46414c3168e188412eab4630) Merge remote-tracking branch 'origin/main' into designer
+- [f047e8c](https://github.com/https-webvory-com/wishlist-growth-1/commit/f047e8c5da9ce71cf32fb522c7defc4cec846ea9) Designer work in progress before merging main
+- [11e63fe](https://github.com/https-webvory-com/wishlist-growth-1/commit/11e63fe829841b05af3a8c12cbec63e1086ddebf) docs: record admin redesign release \[skip ci\]
+- [5f20d28](https://github.com/https-webvory-com/wishlist-growth-1/commit/5f20d28c5fd4a8858af7517883aa00480e00f570) docs: record latest push in project guide
+- [31082ed](https://github.com/https-webvory-com/wishlist-growth-1/commit/31082ed0507412da2e58e11ea27b1c757dcf2597) docs: record latest push in project guide
+- [668ffb2](https://github.com/https-webvory-com/wishlist-growth-1/commit/668ffb2873584035470542f9c67e15b85d3cfb35) updated code
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Added: [app/routes/app.dashboard-data.jsx](<app/routes/app.dashboard-data.jsx>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Changed: [app/styles/settings.css](<app/styles/settings.css>).
+- Added: [app/utils/dashboard-period.js](<app/utils/dashboard-period.js>).
+- Added: [app/utils/dashboard.server.js](<app/utils/dashboard.server.js>).
+- Changed: [package.json](<package.json>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Added: [scripts/seed-demo.mjs](<scripts/seed-demo.mjs>).
+- Changed: [shopify.app.toml](<shopify.app.toml>).
+- Changed: [shopify.web.toml](<shopify.web.toml>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:36ae1194057092bb6e0d668e5c7e1a7b386a110c -->
 ### Push 36ae119: recorded 2026-12-04T05:57:50.771Z
 
