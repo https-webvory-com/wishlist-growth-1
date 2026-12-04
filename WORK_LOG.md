@@ -7412,3 +7412,28 @@ Checks run: `npm run lint`, `npm run typecheck`, `npm test` 700/700 (14 creator 
 removed with the code), `npm run build` passed; demo seed re-run on the local SQLite
 database. Not checked: live stores' data for creator rows (relies on the designer's
 confirmation); the storefront button until the theme extension is redeployed.
+
+## 2026-12-04: Customers redesign and Creators removal released (observed deploy)
+
+Released the two designer entries above (Customers page redesign with Segments merged
+in; Creators removed completely). Designer commit `0baf517`; released to `main` as
+`cbfead8` ("Customers page redesign, Segments merged in, Creators removed") from a clean
+worktree of `origin/main` with only the 29 changed/added/deleted application, test,
+script and theme-extension files plus the new `WORK_LOG.md` sections. The local SQLite
+`prisma/schema.prisma` and local `shopify.app.toml` / `shopify.web.toml` were left out.
+No migration, environment or Shopify configuration change.
+
+Checks before push (release worktree, fresh `npm ci` and `prisma generate`): eslint
+clean, typecheck passed, `npm test` 700/700 passed, `npm run build` passed.
+
+Deployment: GitHub Actions "Deploy Wishlist" run 47326420355 for `cbfead8` completed with
+success (2026-12-04 11:37 UTC).
+
+Live checks (from outside the Shopify admin, https://wishlistgrowth.webvory.com):
+`/auth/login` 200; `/app/customers` and `/app/customers/download` 410 without a Shopify
+session (routes exist); `/app/creators` and `/app/segments` 404 (removed, as intended).
+
+Not yet done or verified: the Customers page inside the installed store's admin with
+real customers (list, groups, search, panel, export). The storefront "My creator
+earnings" button disappears only after the theme extension is redeployed with
+`shopify app deploy`; until then it shows an empty list from the stub endpoint.
