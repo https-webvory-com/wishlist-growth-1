@@ -918,6 +918,58 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:0baf517b2808c90b5674544802831e9bf3c22b17 -->
+### Push 0baf517: recorded 2026-12-04T11:32:36.141Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/0baf517b2808c90b5674544802831e9bf3c22b17).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/3d1d97cc04d14716836305e1fe63ea5733739581...0baf517b2808c90b5674544802831e9bf3c22b17).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [0baf517](https://github.com/https-webvory-com/wishlist-growth-1/commit/0baf517b2808c90b5674544802831e9bf3c22b17) Customers page redesign, Segments merged in, Creators removed
+- [55d6882](https://github.com/https-webvory-com/wishlist-growth-1/commit/55d68820c4cb366503ecbc7be787938857450d51) docs: record Reports simplification release \[skip ci\]
+- [ad6be68](https://github.com/https-webvory-com/wishlist-growth-1/commit/ad6be68c612a68cc7399bdb84239dc53868e56e4) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/api.creator-earnings.jsx](<app/routes/api.creator-earnings.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Deleted: app/routes/app.creators.jsx (file no longer exists).
+- Added: [app/routes/app.customers.download.jsx](<app/routes/app.customers.download.jsx>).
+- Changed: [app/routes/app.customers.jsx](<app/routes/app.customers.jsx>).
+- Deleted: app/routes/app.segments.download.jsx (file no longer exists).
+- Deleted: app/routes/app.segments.jsx (file no longer exists).
+- Changed: [app/routes/webhooks.order\_create.jsx](<app/routes/webhooks.order_create.jsx>).
+- Changed: [app/routes/webhooks.orders\_updated.jsx](<app/routes/webhooks.orders_updated.jsx>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Changed: [app/utils/admin-download.js](<app/utils/admin-download.js>).
+- Changed: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Deleted: app/utils/affiliates.server.js (file no longer exists).
+- Changed: [app/utils/campaigns.js](<app/utils/campaigns.js>).
+- Added: [app/utils/customers.server.js](<app/utils/customers.server.js>).
+- Changed: [app/utils/dashboard.server.js](<app/utils/dashboard.server.js>).
+- Changed: [app/utils/roles.js](<app/utils/roles.js>).
+- Changed: [extensions/theme-extension/assets/experience.js](<extensions/theme-extension/assets/experience.js>).
+- Changed: [scripts/seed-demo.mjs](<scripts/seed-demo.mjs>).
+- Changed: [tests/admin-client-navigation.test.mjs](<tests/admin-client-navigation.test.mjs>).
+- Changed: [tests/admin-download-routes.test.mjs](<tests/admin-download-routes.test.mjs>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/admin-navigation.test.mjs](<tests/admin-navigation.test.mjs>).
+- Deleted: tests/affiliates.test.mjs (file no longer exists).
+- Deleted: tests/creator-access.test.mjs (file no longer exists).
+- Added: [tests/customers.test.mjs](<tests/customers.test.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+- Changed: [tests/order-reconciliation.test.mjs](<tests/order-reconciliation.test.mjs>).
+- Changed: [tests/preview-roadmap.mjs](<tests/preview-roadmap.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:3d1d97cc04d14716836305e1fe63ea5733739581 -->
 ### Push 3d1d97c: recorded 2026-12-04T11:00:00.291Z
 
