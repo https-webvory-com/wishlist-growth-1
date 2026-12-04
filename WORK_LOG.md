@@ -918,6 +918,39 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:92e2d7ba1e534a4e3244203bceb9f24e2a307851 -->
+### Push 92e2d7b: recorded 2026-12-04T07:54:21.147Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/92e2d7ba1e534a4e3244203bceb9f24e2a307851).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/36ae1194057092bb6e0d668e5c7e1a7b386a110c...92e2d7ba1e534a4e3244203bceb9f24e2a307851).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [92e2d7b](https://github.com/https-webvory-com/wishlist-growth-1/commit/92e2d7ba1e534a4e3244203bceb9f24e2a307851) Release dashboard redesign from designer branch
+- [11e63fe](https://github.com/https-webvory-com/wishlist-growth-1/commit/11e63fe829841b05af3a8c12cbec63e1086ddebf) docs: record admin redesign release \[skip ci\]
+- [5f20d28](https://github.com/https-webvory-com/wishlist-growth-1/commit/5f20d28c5fd4a8858af7517883aa00480e00f570) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Added: [app/routes/app.dashboard-data.jsx](<app/routes/app.dashboard-data.jsx>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Changed: [app/styles/settings.css](<app/styles/settings.css>).
+- Added: [app/utils/dashboard-period.js](<app/utils/dashboard-period.js>).
+- Added: [app/utils/dashboard.server.js](<app/utils/dashboard.server.js>).
+- Changed: [package.json](<package.json>).
+- Added: [scripts/seed-demo.mjs](<scripts/seed-demo.mjs>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:36ae1194057092bb6e0d668e5c7e1a7b386a110c -->
 ### Push 36ae119: recorded 2026-12-04T05:57:50.771Z
 
