@@ -103,7 +103,7 @@ test("baseline analytics hides roadmap revenue totals", async () => {
     topProducts: [], recentActivity: [], limitStatus: { used: 2, type: "lifetime", limit: 500 },
     revenue: { totals: [{ currency: "USD", amount: "12.34" }, { currency: "EUR", amount: "5" }], unpricedPurchases: 3 },
   });
-  assert.match(html, /Performance Insights/);
+  assert.match(html, /Wishlist Dashboard/);
   assert.match(html, /Total Wishlists/);
   assert.doesNotMatch(html, /Wishlist attributed order value|USD 12.34|EUR 5/);
 });
@@ -145,12 +145,12 @@ test("baseline analytics hides roadmap reconciliation totals", async () => {
     stats: { totalWishlists: 1, guestSessions: 0, conversion: 50 }, topProducts: [], recentActivity: [], limitStatus: { used: 2, type: "lifetime", limit: 500 },
     revenue: { totals: [{ currency: "USD", amount: "18" }], unpricedPurchases: 0, reconciled: [{ currency: "USD", amount: "9" }], unreconciledPurchases: 2 },
   });
-  assert.match(html, /Performance Insights/); assert.doesNotMatch(html, /USD 18|USD 9|Paid item value after recorded refunds|purchase events need reconciliation/);
+  assert.match(html, /Wishlist Dashboard/); assert.doesNotMatch(html, /USD 18|USD 9|Paid item value after recorded refunds|purchase events need reconciliation/);
 });
 
 test("new admin screens reuse the existing design classes and named controls", async () => {
   const reports = await renderRoute("app.reports", { ...summarizeReports([], [], 30), days: 30 });
-  assert.match(reports, /class="analytics-dashboard"/); assert.match(reports, /class="luxury-table"/); assert.match(reports, /id="report-days"/); assert.match(reports, /Export CSV/); assert.match(reports, /No activity in this period/);
+  assert.match(reports, /class="analytics-dashboard"/); assert.match(reports, /aria-label="Reporting period"/); assert.match(reports, /name="days" value="30" class="period-seg-btn is-active"/); assert.match(reports, /aria-label="Report section filter"/); assert.match(reports, /Conversion funnel/);
   const experience = await renderRoute("app.experience", {});
   assert.match(experience, /class="settings-dashboard-container"/); assert.match(experience, /id="wishlist-custom-css"/); assert.match(experience, /name="floatingLauncher"/);
   const recovery = await renderRoute("app.recovery", { enabled: false, connected: false, jobs: [] });
@@ -169,18 +169,18 @@ test("team, retention and schedule forms retain the settings layout and labelled
 
 test("audit, workspace and insights render honest empty states using dashboard tables", async () => {
   for (const [route, data, empty] of [
-    ["app.audit", { entries: [], page: 1, action: "", hasNext: false }, "No audit records match"],
-    ["app.organization", { stores: [] }, "No verified installed stores"],
+    ["app.audit", { entries: [], page: 1, action: "", hasNext: false }, "No audit records found"],
+    ["app.organization", { stores: [] }, "No linked stores available"],
     ["app.segments", { segment: "wishlist", rows: [], total: 0, truncated: false, counts: {} }, "No wishlists match"],
     ["app.insights", { demand: [], model: { available: false, reason: "Insufficient history" }, truncated: false }, "Insufficient history"],
-  ]) { const html = await renderRoute(route, data); assert.match(html, /class="analytics-dashboard"/); assert.match(html, /class="luxury-table"/); assert.ok(html.includes(empty)); }
+  ]) { const html = await renderRoute(route, data); assert.match(html, /class="analytics-dashboard"/); assert.match(html, /class="empty-state"/); assert.ok(html.includes(empty)); }
 });
 
 test("collection and campaign reports retain dashboard styling and expose attribution limitations", async () => {
   const collections = await renderRoute("app.collection-reports", { days: 30, collections: [], incomplete: true, mapped: 1, requested: 2 });
-  assert.match(collections, /class="analytics-dashboard"/); assert.match(collections, /id="collection-days"/); assert.match(collections, /Export is disabled/); assert.doesNotMatch(collections, /class="quick-link-btn"/);
+  assert.match(collections, /class="analytics-dashboard"/); assert.match(collections, /aria-label="Reporting period"/); assert.match(collections, /Export is disabled/); assert.doesNotMatch(collections, /class="quick-link-btn"/);
   const campaigns = await renderRoute("app.campaigns", { days: 30, campaigns: [], shop: "fixture.myshopify.com", canManage: true });
-  assert.match(campaigns, /class="luxury-table"/); assert.match(campaigns, /id="campaign-name"/); assert.match(campaigns, /id="campaign-provider"/); assert.match(campaigns, /seven-day proof/); assert.match(campaigns, /not ad-platform verified revenue/);
+  assert.match(campaigns, /class="empty-state"/); assert.match(campaigns, /id="campaign-name"/); assert.match(campaigns, /id="campaign-provider"/); assert.match(campaigns, /seven-day proof/); assert.match(campaigns, /not ad-platform verified revenue/);
   const analyst = await renderRoute("app.campaigns", { days: 30, campaigns: [], shop: "fixture.myshopify.com", canManage: false });
   assert.doesNotMatch(analyst, /Create tracking link/);
 });
@@ -188,7 +188,7 @@ test("collection and campaign reports retain dashboard styling and expose attrib
 test("customer value screen distinguishes lifetime history, per-page export and unknown values", async () => {
   const data = { ...summarizeCustomerValue([], [], []), incomplete: false, after: "", hasNext: false };
   const html = await renderRoute("app.customer-value", data);
-  assert.match(html, /class="analytics-dashboard"/); assert.match(html, /class="luxury-table"/); assert.match(html, /Export this page CSV/); assert.match(html, /not predicted future customer value/); assert.match(html, /No signed-in wishlist customers/);
+  assert.match(html, /class="analytics-dashboard"/); assert.match(html, /class="empty-state"/); assert.match(html, /Export this page CSV/); assert.match(html, /not predicted future customer value/); assert.match(html, /No signed-in wishlist customers/);
   const unavailable = await renderRoute("app.customer-value", { ...data, incomplete: true });
   assert.match(unavailable, /Export is disabled/); assert.doesNotMatch(unavailable, /Export this page CSV/);
 });

@@ -9,7 +9,7 @@ test("Shopify recovery can be enabled without external credentials and does not 
   let saved;
   const api = await load("app/routes/app.recovery.jsx", {
     "react-router": { Form() {}, useActionData() {}, useLoaderData() {}, useNavigation() {} },
-    react: { useState() {} },
+    react: { createElement() {}, useEffect() {}, useId() {}, useRef() {}, useState() {} },
     "../styles/settings.css?url": { default: "settings.css" },
     [shopifyPath]: { authenticate: { admin: async () => ({ session: { shop: "a.myshopify.com" } }) } },
     [dbPath]: { default: { settings: { findUnique: async () => ({}), upsert: async query => { saved = query; } } } },

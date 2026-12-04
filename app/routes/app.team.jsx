@@ -4,6 +4,7 @@ import db from "../db.server";
 import { TEAM_ROLES, canRole } from "../utils/roles";
 import { withWishlistLock } from "../utils/wishlist-store.server";
 import styles from "../styles/settings.css?url";
+import { CustomSelect } from "../components/CustomSelect.js";
 export const links = () => [{ rel: "stylesheet", href: styles }];
 
 export async function loader({ request }) {
@@ -30,10 +31,10 @@ export async function action({ request }) {
 }
 export default function Team() {
   const { configured, members, access } = useLoaderData(); const result = useActionData();
-  return <s-page heading="Team Permissions"><div className="settings-dashboard-container"><div className="settings-header"><h1 className="settings-title">Team Access</h1><p className="settings-subtitle">Give each Shopify staff member the access they need.</p></div>
+  return <s-page inlineSize="large" heading="Team Permissions"><div className="settings-dashboard-container"><div className="settings-header"><h1 className="settings-title">Team Access</h1><p className="settings-subtitle">Give each Shopify staff member the access they need.</p></div>
     {result?.success && <s-banner tone="success">Team access saved.</s-banner>}
     {!configured ? <s-section heading="Owner setup required"><p>App roles are not enabled yet. Existing Shopify app access continues to apply.</p><p>Ask the app administrator to verify and configure the store owner. That owner then opens this app once to activate role enforcement. The first visitor is never automatically assigned ownership.</p><p>Your authenticated Shopify staff ID: {access?.staffId || "Unavailable"}.</p></s-section> : <>
-    <s-section heading="Add or update a member"><Form method="post"><input type="hidden" name="intent" value="save" /><div className="premium-field-wrapper"><label className="input-label" htmlFor="team-staff">Shopify staff ID</label><input className="premium-settings-input" id="team-staff" name="staffId" inputMode="numeric" pattern="[0-9]+" required /></div><div className="premium-field-wrapper"><label className="input-label" htmlFor="team-role">App role</label><select className="premium-settings-input" id="team-role" name="role">{TEAM_ROLES.filter(role => access.role === "owner" || !["owner", "admin"].includes(role)).map(role => <option key={role}>{role}</option>)}</select></div><s-button type="submit" variant="primary">Save role</s-button></Form><p>Marketing: reports and appearance/automation settings. Analyst: reports and audit logs. Support: customer details and privacy requests. Owners and administrators manage the app; only owners manage administrator roles.</p></s-section>
+    <s-section heading="Add or update a member"><Form method="post"><input type="hidden" name="intent" value="save" /><div className="premium-field-wrapper"><label className="input-label" htmlFor="team-staff">Shopify staff ID</label><input className="premium-settings-input" id="team-staff" name="staffId" inputMode="numeric" pattern="[0-9]+" required /></div><div className="premium-field-wrapper"><label className="input-label" htmlFor="team-role">App role</label><CustomSelect id="team-role" name="role" options={TEAM_ROLES.filter(role => access.role === "owner" || !["owner", "admin"].includes(role))} /></div><s-button type="submit" variant="primary">Save role</s-button></Form><p>Marketing: reports and appearance/automation settings. Analyst: reports and audit logs. Support: customer details and privacy requests. Owners and administrators manage the app; only owners manage administrator roles.</p></s-section>
     <s-section heading="Members">{members.map(member => <Form method="post" key={member.id}><input type="hidden" name="intent" value="remove" /><input type="hidden" name="staffId" value={member.staffId} /><p>Staff {member.staffId}: {member.role} <s-button type="submit">Remove access</s-button></p></Form>)}</s-section></>}
   </div></s-page>;
 }

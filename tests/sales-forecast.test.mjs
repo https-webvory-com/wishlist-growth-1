@@ -84,7 +84,7 @@ test("forecast page is permission-gated, explicit to run and explains model and 
   assert.equal(permissionForPath("/app/forecasts"), "reports.read"); assert.equal(canRole("support", permissionForPath("/app/forecasts")), false);
   let calls = 0;
   const route = await load("app/routes/app.forecasts.jsx", {
-    "react/jsx-runtime": { jsx() {}, jsxs() {} }, "react-router": { Form() {}, useLoaderData() {}, redirect() {} }, "../styles/analytics.css?url": { default: "analytics.css" },
+    "react/jsx-runtime": { jsx() {}, jsxs() {} }, "react-router": { Form() {}, Link() {}, useLoaderData() {}, redirect() {} }, "../styles/analytics.css?url": { default: "analytics.css" },
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => ({ admin: {}, session: { shop: "fixture.myshopify.com" } }) } },
     [path.join(root, "app/utils/forecast-jobs.server.js")]: { loadBackgroundForecast: async () => ({ job: null }), queueForecast() {}, cancelForecast() {} },
     [path.join(root, "app/utils/sales-forecast.server.js")]: { loadSalesForecast: () => { calls++; return { available: false }; } },

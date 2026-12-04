@@ -75,7 +75,7 @@ for (const mode of ["GET", "absent", "success", "cancel failure", "check failure
       await assert.rejects(api.action({ request }));
       assert.equal(calls.filter(([type]) => type === "plan").length, 0);
     } else {
-      assert.equal((await api.action({ request })).location, "/app");
+      assert.equal((await api.action({ request })).location, "/app/pricing");
       if (mode === "success") {
         assert.equal(calls[0][1].subscriptionId, "sub-1");
         assert.equal(calls[0][1].isTest, false);

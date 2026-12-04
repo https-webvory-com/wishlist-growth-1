@@ -32,7 +32,7 @@ test("resource URLs reject page data without an attachment and never cache priva
 test("the actual privacy export loader rejects a missing export ID at its resource URL", async () => {
   let authenticated = 0;
   const route = await load("app/routes/app.data-requests.jsx", {
-    "react-router": { useLoaderData() {} },
+    "react-router": { Link() {}, useLoaderData() {} }, "../styles/analytics.css?url": { default: "analytics.css" },
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => { authenticated++; return { session: { shop: "fixture.myshopify.com" } }; } } },
     [path.join(root, "app/db.server.js")]: { default: { dataRequest: {
       findMany: async ({ where }) => { assert.equal(where.shop, "fixture.myshopify.com"); return [{ id: "synthetic", requestId: "synthetic-export-id" }]; },
@@ -68,7 +68,7 @@ test("the framework returns every download as a resource attachment without rend
 
 test("resource routing preserves real report-loader CSV and Excel responses through the framework", async () => {
   const route = await load("app/routes/app.reports.jsx", {
-    "react-router": { Form() {}, useLoaderData() {} }, "../styles/analytics.css?url": { default: "analytics.css" },
+    "react-router": { Form() {}, Link() {}, useLoaderData() {} }, "../styles/analytics.css?url": { default: "analytics.css" },
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => ({ session: { shop: "fixture.myshopify.com" } }) } },
     [path.join(root, "app/db.server.js")]: { default: { analytics: { groupBy: async () => [], findMany: async () => [] }, wishlistItem: { groupBy: async () => [], findMany: async () => [] } } },
   }, { Buffer }, { transform: (source, filename) => filename.endsWith("app.reports.jsx") ? source.slice(0, source.indexOf("export default function")) : source });
