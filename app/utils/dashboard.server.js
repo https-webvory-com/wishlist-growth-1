@@ -10,6 +10,7 @@ import { AD_PROVIDER_LABELS } from "./ad-providers";
 import { DAY, TREND_LIMIT, utcDay, parseCustomRange } from "./dashboard-period";
 
 const PERIOD_DAYS = new Map([["7", 7], ["30", 30], ["90", 90]]);
+const DEFAULT_DAYS = "30";
 const FUNNEL_EVENTS = ["VIEW", "ADD", "ADD_TO_CART", "PURCHASE"];
 const ACTIVITY_EVENTS = ["ADD", "REMOVE", "ADD_TO_CART", "PURCHASE"];
 const TOP_PRODUCTS = 20;
@@ -112,11 +113,13 @@ async function loadOverview(shop, { roadmapFeaturesEnabled, appSettings, totalWi
 }
 
 // Which period the request asks for (?days=7|30|90|all, or days=custom&from=&to=).
+// No period, an unknown one or an unusable custom range shows the last 30 days: the
+// quickest to load. "All Time" counts every event ever recorded, so it is only on request.
 export function readPeriod(request, now) {
   const params = new URL(request.url).searchParams;
-  const rawDays = params.get("days") || "all";
+  const rawDays = params.get("days") || DEFAULT_DAYS;
   const custom = rawDays === "custom" ? parseCustomRange(params, now) : null;
-  const periodDays = custom ? custom.length : PERIOD_DAYS.get(rawDays) || null;
+  const periodDays = custom ? custom.length : rawDays === "all" ? null : PERIOD_DAYS.get(rawDays) || PERIOD_DAYS.get(DEFAULT_DAYS);
   const days = custom ? "custom" : periodDays ? String(periodDays) : "all";
   const since = custom ? custom.since : periodDays ? new Date(now.getTime() - periodDays * DAY) : null;
   const until = custom ? custom.until : null;

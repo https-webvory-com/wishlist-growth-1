@@ -307,9 +307,10 @@ test("dashboard accepts a custom date range and rejects unusable ranges", async 
   assert.match(html, /Apply/);
   assert.doesNotMatch(html, /That date range could not be used/);
 
-  const bad = await renderRoute("app.analytics", { ...data, days: "all", range: null, previous: null, customError: true });
+  const bad = await renderRoute("app.analytics", { ...data, days: "30", range: null, customError: true });
   assert.match(bad, /That date range could not be used/);
-  assert.match(bad, /All time · everything recorded so far/);
+  assert.match(bad, /Last 30 days · compared with the 30 days before/);
+  assert.match(bad, /the last 30 days are shown/);
 });
 
 test("dashboard shows the header and a loading skeleton until its numbers arrive", async () => {
