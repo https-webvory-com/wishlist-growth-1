@@ -7244,3 +7244,30 @@ screenshots. `npm run lint`, `npm run typecheck`, `npm test` 707/707, `npm run b
 passed. Not checked: the tab row inside the installed store's admin, the sticky tab row
 while scrolling (headless screenshots cannot scroll), the Appearance page and categories
 with 5-6 pages (Marketing, Settings) on a phone.
+
+## 2026-12-04: Reports simplification released (observed deploy)
+
+Released everything from the 2026-12-04 designer entries above that had not been live:
+Wishlist reports redesign, page loading skeleton, lighter click shadows, the report page
+redesign (ReportKit), smaller headline numbers, the two-page Reports menu, the deletion
+of Intent insights and Sales forecasts, steady Copy/Pause widths and the sticky category
+tabs. Designer commit `05ae528`; released to `main` as `551e933` ("Simplify Reports to
+what a wishlist app needs") from a clean worktree of `origin/main` with only the 39
+changed/deleted application and test files plus the new `WORK_LOG.md` sections. The local
+SQLite `prisma/schema.prisma` and local `shopify.app.toml` / `shopify.web.toml` were left
+out. No migration, environment or Shopify configuration change.
+
+Checks before push (release worktree, fresh `npm ci` and `prisma generate`): eslint
+clean, typecheck passed, `npm test` 707/707 passed, `npm run build` passed.
+
+Deployment: GitHub Actions "Deploy Wishlist" run 47321424738 for `551e933` completed with
+success (2026-12-04 11:05 UTC).
+
+Live checks (from outside the Shopify admin, https://wishlistgrowth.webvory.com):
+`/auth/login` returns 200; `/app/reports` returns 410 without a Shopify session (admin
+page exists); `/app/forecasts` returns 404 (route removed, as intended).
+
+Not yet verified: the pages inside the installed store's Shopify admin (tabs, Reports
+data, Campaigns copy/pause, Collections and Customer value with real Shopify data,
+Appearance preview below the sticky tabs). Until someone opens them there, treat the
+admin view as unverified.
