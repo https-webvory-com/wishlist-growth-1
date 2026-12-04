@@ -6554,3 +6554,14 @@ product/customer tables appear after a section button is pressed.
 Checks run locally on the release copy: `npm run lint` clean; `npm run typecheck` passed;
 `npm test` 736/736 passed; `npm run build` succeeded. Not yet observed: push, deployment
 run, and installed-store look. These will be recorded after they are seen.
+
+### Observed release
+
+Commit 36ae119 was pushed to `main`.
+[Deploy Wishlist run 47277676310](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/47277676310)
+completed successfully: validation (lint, typecheck, tests), image build/push and EC2
+deployment each reported success. Afterwards `https://wishlistgrowth.webvory.com/`
+returned 302 to `/app`, `/auth/login` returned 200, and the served page loaded the new
+`global.css` asset and the Jost font. The redesigned screens inside the installed
+Shopify admin have not yet been checked; that check remains open. This follow-up
+changes documentation only (checked with git diff --check).
