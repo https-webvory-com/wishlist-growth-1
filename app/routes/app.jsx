@@ -39,19 +39,51 @@ export default function App() {
   const { pathname } = useLocation();
   const navigation = adminNavigation({ access, hasPlan, roadmapFeaturesEnabled });
   const activeGroup = activeAdminGroup(navigation, pathname);
+  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
+  const hasSectionPanel = Boolean(activeGroup && activeGroup.pages.length > 1);
 
   return (
     <AppProvider embedded apiKey={apiKey}>
       <s-app-nav>
         <s-link href="/app" rel="home">Home</s-link>
-        {navigation.map(group => <s-link key={group.id} href={adminGroupHref(group, pathname)}>{group.label}</s-link>)}
+        {navigation.map((group) => (
+          <s-link key={group.id} href={adminGroupHref(group, pathname)}>{group.label}</s-link>
+        ))}
       </s-app-nav>
-      {access?.configured && access.role === "unassigned" && <s-banner tone="info">Ask the app owner to assign a role to Shopify staff ID {access.staffId || "unavailable"}.</s-banner>}
-      {activeGroup && activeGroup.pages.length > 1 && <nav className="admin-category-nav" aria-label={`${activeGroup.label} pages`}>
-        <p className="admin-category-nav__label">{activeGroup.label}</p>
-        <div className="admin-category-nav__links">{activeGroup.pages.map(item => <Link key={item.href} className="admin-category-nav__link" to={item.href} aria-current={pathname.replace(/\/+$/, "") === item.href || item.href === "/app" && pathname === "/app/cancel" ? "page" : undefined}>{item.label}</Link>)}</div>
-      </nav>}
-      <Outlet />
+
+      {access?.configured && access.role === "unassigned" && (
+        <s-banner tone="info">Ask the app owner to assign a role to Shopify staff ID {access.staffId || "unavailable"}.</s-banner>
+      )}
+
+      <div className={hasSectionPanel ? "admin-section-layout" : "admin-section-layout admin-section-layout--single"}>
+        <div className="admin-section-panel-slot">
+          {hasSectionPanel && (
+            <aside className="admin-section-panel" aria-label={`${activeGroup.label} navigation`}>
+              <p className="admin-section-panel__title">{activeGroup.label}</p>
+              <nav className="admin-section-panel__nav" aria-label={`${activeGroup.label} pages`}>
+                {activeGroup.pages.map((item) => {
+                  const isCurrent =
+                    normalizedPath === item.href ||
+                    (item.href === "/app/pricing" && normalizedPath === "/app/cancel") ||
+                    (item.href === "/app" && normalizedPath === "/app/analytics");
+                  return (
+                    <Link
+                      key={item.href}
+                      className="admin-section-panel__link"
+                      to={item.href}
+                      aria-current={isCurrent ? "page" : undefined}
+                    >{item.label}</Link>
+                  );
+                })}
+              </nav>
+            </aside>
+          )}
+        </div>
+
+        <div className="admin-section-content">
+          <Outlet />
+        </div>
+      </div>
     </AppProvider>
   );
 }

@@ -174,7 +174,7 @@ export default function TemplateCustomize() {
   );
 
   return (
-    <s-page heading="Email Template Customize">
+    <s-page inlineSize="large" heading="Email Template Customize">
       <div className="settings-dashboard-container">
         {/* Header Section */}
         <div className="settings-header">

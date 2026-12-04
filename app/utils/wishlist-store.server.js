@@ -1,8 +1,31 @@
 import db from "../db.server";
 import { recoverySchedule } from "./recovery-schedule.js";
 
+const sqliteQueues = new Map();
+
+function isSqliteDatabase() {
+  const url = typeof process !== "undefined" ? process.env?.DATABASE_URL || "" : "";
+  return url.startsWith("file:");
+}
+
+function serializeShopInProcess(shop, fn) {
+  const previous = sqliteQueues.get(shop) || Promise.resolve();
+  const current = previous.catch(() => {}).then(fn);
+  const cleanup = current.finally(() => {
+    if (sqliteQueues.get(shop) === cleanup) sqliteQueues.delete(shop);
+  });
+  sqliteQueues.set(shop, cleanup);
+  return current;
+}
+
 // Serialize per shop across processes, including usage checks and guest merges.
 export function withWishlistLock(shop, operation) {
+  if (isSqliteDatabase()) {
+    // SQLite lacks pg_advisory_xact_lock/::casts; serialize per shop in-process inside a bounded transaction.
+    return serializeShopInProcess(shop, () =>
+      db.$transaction(async tx => operation(tx), { maxWait: 10000, timeout: 15000 }),
+    );
+  }
   return db.$transaction(async tx => {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${shop})::bigint)::text`;
     return operation(tx);

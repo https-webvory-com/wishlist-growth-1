@@ -2,10 +2,8 @@ import { canRole, permissionForPath } from "./roles.js";
 
 const page = (href, label, options = {}) => ({ href, label, plan: true, roadmap: false, ...options });
 const groups = [
-  { id: "overview", label: "Overview", pages: [
-    page("/app/analytics", "Dashboard"),
-    page("/app/insights", "Intent insights", { roadmap: true }),
-    page("/app/forecasts", "Sales forecasts", { roadmap: true }),
+  { id: "overview", label: "Dashboard", pages: [
+    page("/app", "Dashboard"),
   ] },
   { id: "reports", label: "Reports", pages: [
     page("/app/reports", "Wishlist reports", { roadmap: true }),
@@ -14,6 +12,8 @@ const groups = [
     page("/app/campaign-profit", "Profit & ROI", { roadmap: true }),
     page("/app/customer-value", "Customer value", { roadmap: true }),
     page("/app/report-schedules", "Scheduled reports", { roadmap: true }),
+    page("/app/insights", "Intent insights", { roadmap: true }),
+    page("/app/forecasts", "Sales forecasts", { roadmap: true }),
   ] },
   { id: "customers", label: "Customers", pages: [
     page("/app/customers", "Customers"),
@@ -39,11 +39,11 @@ const groups = [
     page("/app/team", "Team", { roadmap: true, plan: false, unconfigured: true }),
   ] },
   { id: "settings", label: "Settings", pages: [
+    page("/app/pricing", "Plans & billing", { plan: false }),
     page("/app/settings", "Integrations"),
     page("/app/connections", "POS & Hydrogen", { roadmap: true, plan: false }),
     page("/app/security", "Data retention", { roadmap: true, plan: false }),
     page("/app/audit", "Audit history", { roadmap: true, plan: false }),
-    page("/app", "Plans & billing", { plan: false }),
   ] },
 ];
 
@@ -57,7 +57,7 @@ export function adminNavigation({ access, hasPlan, roadmapFeaturesEnabled }) {
 
 export function activeAdminGroup(navigation, pathname) {
   const path = pathname.replace(/\/+$/, "") || "/";
-  const href = path === "/app/cancel" ? "/app" : path;
+  const href = path === "/app/cancel" ? "/app/pricing" : path === "/app/analytics" ? "/app" : path;
   return navigation.find(group => group.pages.some(item => item.href === href)) || null;
 }
 

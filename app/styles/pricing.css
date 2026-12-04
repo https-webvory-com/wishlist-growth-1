@@ -41,7 +41,7 @@
   background: rgba(243, 244, 246, 0.8);
   border: 1px solid rgba(229, 231, 235, 0.8);
   padding: 6px;
-  border-radius: 9999px;
+  border-radius: 8px;
   display: inline-flex;
   position: relative;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
@@ -50,9 +50,9 @@
 
 .toggle-btn {
   padding: 10px 28px;
-  border-radius: 9999px;
+  border-radius: 8px;
   border: none;
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Jost', sans-serif;
   font-weight: 600;
   font-size: 0.95rem;
   cursor: pointer;
@@ -78,7 +78,7 @@
   font-size: 0.75rem;
   font-weight: 700;
   padding: 2px 10px;
-  border-radius: 9999px;
+  border-radius: 6px;
   margin-left: 4px;
   box-shadow: 0 2px 8px rgba(244, 63, 94, 0.3);
 }
@@ -121,7 +121,7 @@
   max-width: 350px;
   background: #ffffff;
   border: 1px solid rgba(229, 231, 235, 0.7);
-  border-radius: 18px;
+  border-radius: 12px;
   padding: 20px 14px;
   display: flex;
   flex-direction: column;
@@ -131,21 +131,20 @@
 }
 
 .luxury-card:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
-  border-color: rgba(99, 102, 241, 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+  border-color: rgba(99, 102, 241, 0.28);
 }
 
 /* Active & Featured Premium Card styles */
 .luxury-card.current-active {
   border: 2px solid #10b981;
-  box-shadow: 0 12px 35px rgba(16, 185, 129, 0.12);
-  transform: translateY(-12px);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.08);
 }
 
 .luxury-card.current-active:hover {
-  transform: translateY(-18px);
-  box-shadow: 0 20px 45px rgba(16, 185, 129, 0.2);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.12);
 }
 
 .luxury-card.featured-card {
@@ -153,12 +152,12 @@
   background-image: linear-gradient(white, white), linear-gradient(135deg, #6366f1, #a855f7);
   background-origin: border-box;
   background-clip: padding-box, border-box;
-  box-shadow: 0 12px 35px rgba(139, 92, 246, 0.12);
+  box-shadow: 0 4px 14px rgba(139, 92, 246, 0.08);
 }
 
 .luxury-card.featured-card:hover {
-  box-shadow: 0 4px 10px rgba(139, 92, 246, 0.2);
-  transform: translateY(-8px);
+  box-shadow: 0 6px 16px rgba(139, 92, 246, 0.12);
+  transform: translateY(-2px);
 }
 
 /* Badges */
@@ -170,7 +169,7 @@
   background: #10b981;
   color: white;
   padding: 6px 18px;
-  border-radius: 9999px;
+  border-radius: 6px;
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -182,7 +181,7 @@
   background: linear-gradient(135deg, #6366f1, #a855f7);
   color: white;
   padding: 4px 12px;
-  border-radius: 9999px;
+  border-radius: 6px;
   font-size: 0.75rem;
   font-weight: 600;
   box-shadow: 0 2px 8px rgba(99, 102, 241, 0.2);
@@ -256,7 +255,7 @@
   background: #f3f4f6;
   color: #374151;
   padding: 6px 14px;
-  border-radius: 9999px;
+  border-radius: 6px;
   font-size: 0.825rem;
   font-weight: 600;
 }
@@ -323,8 +322,8 @@
 .luxury-btn {
   width: 100%;
   padding: 12px 24px;
-  border-radius: 9999px;
-  font-family: 'Outfit', sans-serif;
+  border-radius: 8px;
+  font-family: 'Jost', sans-serif;
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;

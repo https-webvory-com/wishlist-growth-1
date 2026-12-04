@@ -388,7 +388,7 @@ export default function Customization() {
   };
 
   return (
-    <s-page heading="Customization Settings" >
+    <s-page inlineSize="large" heading="Customization Settings" >
       <PremiumStyles />
       
       <div className="customizer-main-wrap">
@@ -1568,8 +1568,6 @@ const TagsField = ({ label, name, value, onChange }) => {
 
 const PremiumStyles = () => (
   <style dangerouslySetInnerHTML={{__html: `
-        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,300..900;1,300..900&display=swap');
-
         /* Override Shopify Polaris default width limits for Visual Customizer */
         s-page,
         .Polaris-Page,
@@ -1591,10 +1589,10 @@ const PremiumStyles = () => (
           --luxury-text: #1e293b;
           --luxury-muted: #64748b;
           --luxury-border: rgba(226, 232, 240, 0.8);
-          --luxury-shadow: 0 4px 20px rgba(0, 0, 0, 0.02);
-          --luxury-shadow-hover: 0 10px 30px rgba(79, 70, 229, 0.08);
-          --luxury-font-display: 'Playfair Display', serif;
-          --luxury-font-sans: 'Outfit', sans-serif;
+          --luxury-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+          --luxury-shadow-hover: 0 4px 12px rgba(15, 23, 42, 0.06);
+          --luxury-font-display: 'Jost', sans-serif;
+          --luxury-font-sans: 'Jost', sans-serif;
         }
 
         /* Layout Reset & Banner */

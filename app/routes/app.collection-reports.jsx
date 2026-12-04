@@ -1,4 +1,5 @@
 import { AdminDownload } from "../components/AdminDownload";
+import { EmptyState } from "../components/EmptyState.js";
 import { Form, useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
@@ -23,10 +24,30 @@ export async function loader({ request }) {
 export default function CollectionReports() {
   const report = useLoaderData(), [head, ...rows] = reportRows(report, "collections");
   const exportQuery = new URLSearchParams({ days: String(report.days), download: "collections", ...(report.asOf ? { asOf: report.asOf } : {}) });
-  return <s-page heading="Collection Reports"><div className="analytics-dashboard"><div className="dashboard-header"><h1 className="dashboard-title">Collection Performance</h1><p className="dashboard-subtitle">Compare wishlist activity and observed item values across collections.</p></div>
-    <Form method="get"><label htmlFor="collection-days">Reporting period</label> <select id="collection-days" name="days" defaultValue={report.days}>{[7, 30, 90, 365].map(days => <option key={days} value={days}>{days} days</option>)}</select> <s-button type="submit">Apply</s-button></Form>
-    <s-banner tone="info">Products are grouped by their current Shopify collection membership, not their collection when an event happened. A product in several collections contributes to each; collection totals must not be added together. Conversion compares purchase/add event counts, not unique shoppers. Paid values use the latest recorded refunds and cancellations. Currencies remain separate.</s-banner>
+  return <s-page inlineSize="large" heading="Collection Reports"><div className="analytics-dashboard"><div className="dashboard-header"><h1 className="dashboard-title">Collection Performance</h1><p className="dashboard-subtitle">Compare wishlist activity and observed item values across collections.</p></div>
+    <div className="report-toolbar">
+      <Form method="get" className="report-filter-form">
+        <span className="report-filter-label">Reporting period</span>
+        <div className="period-segmented" role="group" aria-label="Reporting period">
+          {[7, 30, 90, 365].map((days) => (
+            <button
+              key={days}
+              type="submit"
+              name="days"
+              value={String(days)}
+              className={`period-seg-btn${Number(report.days) === days ? " is-active" : ""}`}
+            >
+              {days}D
+            </button>
+          ))}
+        </div>
+      </Form>
+    </div>
+    <details className="report-methodology">
+      <summary>How collection attribution works</summary>
+      <p>Products are grouped by their current Shopify collections (a product in multiple collections appears in each, so collection totals shouldn't be summed). Paid values reflect refunds and cancellations, with currencies shown separately.</p>
+    </details>
     {report.incomplete && <s-banner tone="warning">Collection data is incomplete. Mapped {report.mapped} of {report.requested} products; membership pages may also be partial. Export is disabled. Try again or use a shorter period.</s-banner>}
-    <div className="table-card"><div className="card-title-bar"><h2 className="panel-title">Collection activity and revenue</h2>{!report.incomplete && <><AdminDownload className="quick-link-btn" href={`?${exportQuery}`}>Export CSV</AdminDownload><AdminDownload className="quick-link-btn" href={`?${exportQuery}&format=xlsx`}>Export Excel</AdminDownload></>}</div><div className="table-responsive"><table className="luxury-table"><thead><tr>{head.map(text => <th key={text}>{text}</th>)}</tr></thead><tbody>{rows.slice(0, 100).map((row, index) => <tr key={index}>{row.map((value, cell) => <td key={cell}>{String(value ?? "")}</td>)}</tr>)}</tbody></table></div>{!rows.length && <div className="empty-state">No collection activity in this period.</div>}{rows.length > 100 && <p>Showing 100 rows. Export for all mapped rows.</p>}</div>
+    <div className="table-card"><div className="card-title-bar"><h2 className="panel-title">Collection activity and revenue</h2>{!report.incomplete && <div className="report-export-actions"><AdminDownload className="report-export-btn" href={`?${exportQuery}`}>Export CSV</AdminDownload><AdminDownload className="report-export-btn" href={`?${exportQuery}&format=xlsx`}>Export Excel</AdminDownload></div>}</div>{rows.length > 0 ? <div className="table-responsive"><table className="luxury-table"><thead><tr>{head.map(text => <th key={text}>{text}</th>)}</tr></thead><tbody>{rows.slice(0, 100).map((row, index) => <tr key={index}>{row.map((value, cell) => <td key={cell}>{String(value ?? "")}</td>)}</tr>)}</tbody></table></div> : <EmptyState icon="folder" title="No collection activity in this period" description="Collection metrics will appear once shoppers view or save products in your Shopify collections." />}{rows.length > 100 && <p className="report-cutoff-note" style={{ marginTop: "10px" }}>Showing 100 rows. Export for all mapped rows.</p>}</div>
   </div></s-page>;
 }

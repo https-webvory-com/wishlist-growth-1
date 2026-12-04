@@ -10,7 +10,8 @@ export function canRole(role, permission) {
   return Object.hasOwn(permissions, role) && permissions[role].includes(permission);
 }
 export function permissionForPath(path, method = "GET") {
-  if (path === "/app" || path === "/app/") return method === "GET" ? "pricing.read" : "billing.manage";
+  if (path === "/app/pricing" || path === "/app/pricing/") return method === "GET" ? "pricing.read" : "billing.manage";
+  if (path === "/app" || path === "/app/") return method === "GET" ? "reports.read" : "billing.manage";
   if (/^\/app\/ad-campaigns(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
   if (/^\/app\/campaigns(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
   if (/^\/app\/campaign-profit(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
