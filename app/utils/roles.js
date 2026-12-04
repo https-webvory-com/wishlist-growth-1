@@ -17,7 +17,6 @@ export function permissionForPath(path, method = "GET") {
   if (/^\/app\/campaign-profit(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
   if (/^\/app\/advertising(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
   if (/^\/app\/agency(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
-  if (/^\/app\/creators(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
   if (/^\/app\/organization(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
   if (/^\/app\/(analytics|reports|collection-reports|customer-value|organization|segments)(\/|$)/.test(path)) return "reports.read";
   if (/^\/app\/(customers|data-requests)(\/|$)/.test(path)) return "customers.read";

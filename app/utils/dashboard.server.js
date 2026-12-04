@@ -69,10 +69,9 @@ async function loadOverview(shop, { roadmapFeaturesEnabled, appSettings, totalWi
   if (!roadmapFeaturesEnabled) return { modules, attention };
 
   const weekAhead = new Date(now.getTime() + 7 * DAY);
-  const [campaigns, connections, creators, schedules, backInStock, lowStock] = await Promise.all([
+  const [campaigns, connections, schedules, backInStock, lowStock] = await Promise.all([
     db.campaign.count({ where: { shop, active: true, provider: { not: "creator" } } }),
     db.adConnection.findMany({ where: { shop }, select: { provider: true, enabled: true, lastStatus: true, tokenExpiresAt: true } }),
-    db.creator.count({ where: { shop, active: true } }),
     db.reportSchedule.findMany({ where: { shop }, select: { enabled: true, lastStatus: true } }),
     db.wishlistEvent.count({ where: { shop, eventType: "back_in_stock", createdAt: { gte: new Date(now.getTime() - 7 * DAY) } } }),
     db.wishlistItem.count({ where: { wishlist: { shop }, lastInventoryCount: { gt: 0, lte: 3 } } }),
@@ -91,8 +90,6 @@ async function loadOverview(shop, { roadmapFeaturesEnabled, appSettings, totalWi
   if (failing.length) attention.push({ tone: "critical", text: `${providerNames(failing)} audience sync failed.`, href: "/app/advertising", action: "Check connection" });
   if (expired.length) attention.push({ tone: "critical", text: `${providerNames(expired)} sign-in has expired.`, href: "/app/advertising", action: "Reconnect" });
   if (expiring.length) attention.push({ tone: "warning", text: `${providerNames(expiring)} sign-in expires within 7 days.`, href: "/app/advertising", action: "Reconnect" });
-
-  modules.push({ id: "creators", title: "Creators & affiliates", href: "/app/creators", value: `${creators} active`, status: creators ? ["good", "Active"] : ["neutral", "None yet"], hint: "Curated lists and commission bookkeeping" });
 
   const enabledSchedules = schedules.filter(row => row.enabled).length, failedSchedules = schedules.filter(row => row.lastStatus === "failed").length;
   modules.push({ id: "schedules", title: "Scheduled reports", href: "/app/report-schedules", value: `${enabledSchedules} on`, status: failedSchedules ? ["critical", `${failedSchedules} failed`] : enabledSchedules ? ["good", "Running"] : ["neutral", "None on"], hint: "Report links sent to your team with Shopify Flow" });

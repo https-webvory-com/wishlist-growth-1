@@ -11,7 +11,6 @@ test("roadmap page navigation uses the real client router while downloads retain
     ["app.customer-value", { rows: [], spendTotals: [], incomplete: false, after: "opaque", hasNext: true, next: "next/page?&" }, ["First page", "Next 50 wishlist owners"]],
     ["app.audit", { entries: [], page: 2, action: "forecast_requested", hasNext: true }, ["Previous", "Next"]],
     ["app.analytics", { stats: { totalWishlists: 0, guestSessions: 0, conversion: 0 }, topProducts: [], recentActivity: [], revenue: { totals: [] }, limitStatus: { isExceeded: true, planName: "Free", used: 500, limit: 500, type: "lifetime" } }, ["Upgrade Plan"]],
-    ["app.creators", { creators: [{ id: "creator1", publicName: "Synthetic creator", active: false, balances: [] }], lists: [], canManage: true, canPay: true, operationId: "synthetic" }, ["Start a new payment record"]],
   ];
   for (const [route, data, labels] of cases) {
     const html = await renderAdmin(route, data, null, { clientLinks: true });

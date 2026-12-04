@@ -1,708 +1,207 @@
+/* global process */
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
-import { useLoaderData, useNavigate, useSubmit, useNavigation } from "react-router";
-import { useState, useEffect } from "react";
+import { Form, Link, useLoaderData, useNavigate, useNavigation } from "react-router";
+import { useEffect, useState } from "react";
+import PropTypes from "prop-types";
 import styles from "../styles/analytics.css?url";
 import { EmptyState } from "../components/EmptyState.js";
-import { GET_CUSTOMERS, GET_CUSTOMERS_BY_IDS, SEARCH_CUSTOMERS } from "../graphQl/query";
+import { AdminDownload } from "../components/AdminDownload";
+import { Card, Metrics, Notes, ReportHeader, StatusChip, formatCount, formatDay, formatMoney } from "../components/ReportKit";
 import db from "../db.server";
+import { loadCustomers } from "../utils/customers.server";
+import { roadmapEnabledForShop } from "../utils/launch-mode";
+import { csv } from "../utils/reports";
 
 export const links = () => [{ rel: "stylesheet", href: styles }];
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
-  const shop = session.shop;
-
-  const url = new URL(request.url);
-  const cursor = url.searchParams.get("cursor");
-  const direction = url.searchParams.get("direction");
-  const search = url.searchParams.get("search")?.trim();
-
-  // 1. Fetch wishlists from DB that have a customerId and their items & analytics
-  const wishlists = await db.wishlist.findMany({
-    where: { 
-      shop: shop,
-      customerId: { not: null }
-    },
-    include: {
-      items: true,
-      analytics: {
-        where: { eventType: 'PURCHASE' }
-      }
-    }
-  });
-
-  // Fetch real-time variant prices from Shopify to bypass localized saved prices
-  const variantIds = new Set();
-  wishlists.forEach(wl => {
-    wl.items.forEach(item => {
-      if (item.variantId) variantIds.add(`gid://shopify/ProductVariant/${item.variantId}`);
-    });
-  });
-
-  const variantPrices = {};
-  if (variantIds.size > 0) {
-    const idsArray = Array.from(variantIds);
-    for (let i = 0; i < idsArray.length; i += 100) {
-      const chunk = idsArray.slice(i, i + 100);
-      try {
-        const response = await admin.graphql(`
-          query getVariantPrices($ids: [ID!]!) {
-            nodes(ids: $ids) {
-              ... on ProductVariant {
-                id
-                price
-              }
-            }
-          }
-        `, { variables: { ids: chunk } });
-        const json = await response.json();
-        if (json.data?.nodes) {
-          json.data.nodes.forEach(node => {
-            if (node && node.id) {
-              const rawId = node.id.split('/').pop();
-              variantPrices[rawId] = node.price;
-            }
-          });
-        }
-      } catch (err) {
-        console.error("Failed to fetch real variant prices:", err);
-      }
-    }
+  const params = new URL(request.url).searchParams;
+  const report = await loadCustomers(db, admin, session.shop, params, { groupsEnabled: roadmapEnabledForShop(session.shop, process.env) });
+  if (report.download) {
+    return new Response(csv(report.download), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="wishlist-customers.csv"', "Cache-Control": "private, no-store" } });
   }
-
-  // 2. Aggregate data by customerId from DB
-  const dbCustomerStats = {};
-  let totalWishlists = 0;
-  let purchasedFromWishlist = 0;
-
-  wishlists.forEach(wl => {
-    totalWishlists += wl.items.length;
-    purchasedFromWishlist += wl.analytics.length;
-
-    // Ensure we only use the raw numeric ID, as Shopify might return full GIDs in the DB
-    const rawCustomerId = String(wl.customerId).replace("gid://shopify/Customer/", "");
-
-    if (!dbCustomerStats[rawCustomerId]) {
-      dbCustomerStats[rawCustomerId] = {
-        wishlistCount: 0,
-        purchased: 0,
-        items: [],
-        purchases: []
-      };
-    }
-    dbCustomerStats[rawCustomerId].wishlistCount += wl.items.length;
-    dbCustomerStats[rawCustomerId].purchased += wl.analytics.length;
-    dbCustomerStats[rawCustomerId].items.push(...wl.items.map(item => ({
-      ...item,
-      realPrice: variantPrices[item.variantId] || null
-    })));
-    wl.analytics.forEach(analytic => {
-       const matchedItem = wl.items.find(i => i.variantId === analytic.variantId);
-       dbCustomerStats[rawCustomerId].purchases.push({
-          ...analytic,
-          variantItem: matchedItem ? matchedItem.variantItem : null,
-          realPrice: variantPrices[analytic.variantId] || null
-       });
-    });
-  });
-
-  // 3. Fetch customers from Shopify Admin
-  let shopifyCustomers = [];
-  let pageInfo = { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null };
-  const isCountSearch = search && !isNaN(Number(search));
-  let graphqlErrors = null;
-
-  let shopCurrency = 'USD';
-  try {
-    const shopResponse = await admin.graphql(`
-      query {
-        shop {
-          currencyCode
-        }
-      }
-    `);
-    const shopJson = await shopResponse.json();
-    if (shopJson.data?.shop?.currencyCode) {
-      shopCurrency = shopJson.data.shop.currencyCode;
-    }
-  } catch (e) {
-    console.error("Error fetching shop currency", e);
-  }
-
-  try {
-    if (isCountSearch) {
-      // Number Search: check local DB counts, then fetch specific IDs
-      const searchNum = Number(search);
-      const matchingIds = Object.keys(dbCustomerStats).filter(
-        id => dbCustomerStats[id].wishlistCount === searchNum || dbCustomerStats[id].purchased === searchNum
-      );
-
-      if (matchingIds.length > 0) {
-        // Fetch up to 50 matching customers
-        const idsToFetch = matchingIds.slice(0, 50).map(id => `gid://shopify/Customer/${id}`);
-        const response = await admin.graphql(GET_CUSTOMERS_BY_IDS, { variables: { ids: idsToFetch } });
-        const json = await response.json();
-        
-        if (json.data && json.data.nodes) {
-          shopifyCustomers = json.data.nodes.map(node => {
-            if (!node) return null;
-            const rawId = node.id.split('/').pop();
-            return {
-              id: rawId,
-              name: `${node.firstName || ''} ${node.lastName || ''}`.trim() || 'Unknown Customer',
-              email: node.defaultEmailAddress?.emailAddress || 'No email',
-              wishlistCount: 0,
-              purchased: 0
-            };
-          }).filter(Boolean);
-        }
-      }
-    } else {
-      // Normal Query / Empty: Pass to standard Shopify GET_CUSTOMERS or SEARCH_CUSTOMERS
-      const variables = {};
-      
-      if (direction === "prev" && cursor) {
-        variables.last = 10;
-        variables.before = cursor;
-      } else if (direction === "next" && cursor) {
-        variables.first = 10;
-        variables.after = cursor;
-      } else {
-        variables.first = 10; // Default first page
-      }
-
-      let response;
-      if (search) {
-        variables.query = search;
-        response = await admin.graphql(SEARCH_CUSTOMERS, { variables });
-      } else {
-        response = await admin.graphql(GET_CUSTOMERS, { variables });
-      }
-
-      const json = await response.json();
-      
-      if (json.errors) {
-        console.error("GraphQL Errors:", json.errors);
-        graphqlErrors = json.errors;
-      }
-      
-      if (json.data && json.data.customers) {
-        pageInfo = json.data.customers.pageInfo;
-        shopifyCustomers = json.data.customers.edges.map(edge => {
-          const node = edge.node;
-          const rawId = node.id.split('/').pop();
-          return {
-            id: rawId,
-            name: `${node.firstName || ''} ${node.lastName || ''}`.trim() || 'Unknown Customer',
-            email: node.defaultEmailAddress?.emailAddress || 'No email',
-            wishlistCount: 0,
-            purchased: 0
-          };
-        });
-      }
-    }
-  } catch (e) {
-    console.error("Error fetching customers from Shopify API", e);
-    graphqlErrors = [{ message: e.message }];
-  }
-
-  const finalCustomers = shopifyCustomers.map(customer => {
-    const stats = dbCustomerStats[customer.id];
-    if (stats) {
-      return {
-        ...customer,
-        wishlistCount: stats.wishlistCount,
-        purchased: stats.purchased,
-        items: stats.items,
-        purchases: stats.purchases || []
-      };
-    }
-    return customer;
-  });
-
-  finalCustomers.sort((a, b) => b.wishlistCount - a.wishlistCount);
-
-  return ({
-    totalWishlists,
-    purchasedFromWishlist,
-    customers: finalCustomers,
-    pageInfo,
-    searchQuery: search || "",
-    shopCurrency,
-    debug: {
-      dbCustomerStats,
-      graphqlErrors,
-      isCountSearch
-    }
-  });
+  return report;
 };
 
-export default function CustomersGrowth() { 
-  const {
-    totalWishlists,
-    purchasedFromWishlist,
-    customers,
-    pageInfo,
-    searchQuery,
-    shopCurrency,
-    debug
-  } = useLoaderData();
-
-  
-  const navigate = useNavigate();
-  const submit = useSubmit();
+export default function Customers() {
+  const data = useLoaderData();
   const navigation = useNavigation();
-  const isSearching = navigation.state === "loading" || navigation.state === "submitting";
-  const [searchValue, setSearchValue] = useState(searchQuery);
-  const [selectedCustomer, setSelectedCustomer] = useState(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalPage, setModalPage] = useState(1);
-  const [activeTab, setActiveTab] = useState('wishlist');
-
-  const closeModal = () => {
-    setIsModalOpen(false);
-    setSelectedCustomer(null);
-    setModalPage(1);
+  const loading = navigation.state === "loading" && navigation.location?.pathname === "/app/customers";
+  const link = (changes = {}) => {
+    const next = { search: data.search, group: data.group, sort: data.sort, page: String(data.page), ...changes };
+    const params = new URLSearchParams(Object.entries(next).filter(([key, value]) => value && !(key === "group" && value === "all") && !(key === "sort" && value === "saved") && !(key === "page" && value === "1")));
+    return `?${params}`;
   };
-
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      if (searchValue !== searchQuery) {
-        submit({ search: searchValue });
-      }
-    }, 500);
-    return () => clearTimeout(timeoutId);
-  }, [searchValue, submit, searchQuery]);
-
-  const handleNext = () => {
-    if (pageInfo.hasNextPage) {
-      navigate(`?cursor=${pageInfo.endCursor}&direction=next${searchQuery ? `&search=${searchQuery}` : ''}`);
-    }
-  };
-
-  const handlePrev = () => {
-    if (pageInfo.hasPreviousPage) {
-      navigate(`?cursor=${pageInfo.startCursor}&direction=prev${searchQuery ? `&search=${searchQuery}` : ''}`);
-    }
-  };
+  const exportHref = `?${new URLSearchParams({ download: "csv", ...(data.group !== "all" ? { group: data.group } : {}), ...(data.search ? { search: data.search } : {}) })}`;
+  const groupLabel = Object.fromEntries((data.groups || []).map(group => [group.key, group.label]));
 
   return (
-    <s-page inlineSize="large" heading="Customers Growth">
-      <div className="analytics-dashboard">
-        <div className="dashboard-header">
-          <h1 className="dashboard-title">Customers Overview</h1>
-          <p className="dashboard-subtitle">
-            Monitor customer wishlists and their purchases from saved items.
-          </p>
-        </div>
+    <s-page inlineSize="large" heading="Customers">
+      <div className="analytics-dashboard rp-page">
+        <ReportHeader title="Customers" subtitle="Signed-in shoppers with a wishlist: what they saved, what they bought, and who is ready to buy." />
+        {data.truncated && <s-banner tone="warning">Your store has more wishlists than this page reads at once, so counts may be incomplete and export is turned off.</s-banner>}
+        {data.contactsUnavailable && <s-banner tone="warning">Shopify did not return customer names right now. Customer IDs are shown instead; refresh to try again.</s-banner>}
 
-        {/* 4-Card Swym-style KPI Strip */}
-        <div
-          className="stats-grid"
-          style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}
-        >
-          <div className="stat-card stat-card--tone-0">
-            <div className="stat-icon-wrapper">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-              </svg>
-            </div>
-            <div className="stat-info">
-              <span className="stat-label">Customers Listed</span>
-              <span className="stat-value">{customers.length}</span>
-              <span className="stat-delta">On this page</span>
-            </div>
-          </div>
+        <Metrics items={[
+          { label: "Customers with a wishlist", value: formatCount(data.totals.customers), tone: "wishlists", explain: "Signed-in shoppers who have saved at least one item. Guests are not included." },
+          { label: "Items saved", value: formatCount(data.totals.saved), tone: "saves", hint: data.totals.customers ? `${(data.totals.saved / data.totals.customers).toFixed(1)} per customer` : null },
+          { label: "Bought from wishlist", value: formatCount(data.totals.buyers), tone: "orders", hint: data.totals.customers ? `${Math.round(data.totals.buyers / data.totals.customers * 100)}% of these customers` : null, explain: "Customers who bought at least one item they had saved." },
+          ...(data.groupsEnabled ? [{ label: "Ready to buy", value: formatCount(data.totals.readyToBuy), tone: "carts", hint: "3+ saved items or added to cart", explain: "Customers with 3 or more saved items, or a saved item they added to cart, in the last 90 days." }] : []),
+        ]} />
 
-          <div className="stat-card stat-card--tone-2">
-            <div className="stat-icon-wrapper">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-              </svg>
+        <Card title="Your wishlist customers" sub={data.groupsEnabled ? "Pick a group, search, or click a customer to see what they saved." : "Search, or click a customer to see what they saved."} actions={data.groupsEnabled && !data.truncated && data.total > 0 ? <AdminDownload className="report-export-btn" href={exportHref}>Export CSV</AdminDownload> : null}>
+          {data.groups.length > 0 && (
+            <div className="rp-pills" role="group" aria-label="Customer groups">
+              {data.groups.map(group => (
+                <Link key={group.key} className={`rp-pill${data.group === group.key ? " is-active" : ""}`} aria-current={data.group === group.key ? "true" : undefined} title={group.hint} to={link({ group: group.key, page: "1" })} preventScrollReset>
+                  {`${group.label} `}<span>{formatCount(data.counts[group.key])}</span>
+                </Link>
+              ))}
             </div>
-            <div className="stat-info">
-              <span className="stat-label">Saved Items</span>
-              <span className="stat-value">{totalWishlists}</span>
-              <span className="stat-delta">Total saved items</span>
-            </div>
-          </div>
-
-          <div className="stat-card stat-card--tone-3">
-            <div className="stat-icon-wrapper">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-                <line x1="3" y1="6" x2="21" y2="6" />
-                <path d="M16 10a4 4 0 0 1-8 0" />
-              </svg>
-            </div>
-            <div className="stat-info">
-              <span className="stat-label">Purchased</span>
-              <span className="stat-value">{purchasedFromWishlist}</span>
-              <span className="stat-delta">Attributed orders</span>
-            </div>
-          </div>
-
-          <div className="stat-card stat-card--tone-1">
-            <div className="stat-icon-wrapper">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
-                <polyline points="17 6 23 6 23 12" />
-              </svg>
-            </div>
-            <div className="stat-info">
-              <span className="stat-label">Conversion Rate</span>
-              <span className="stat-value">
-                {totalWishlists > 0 ? `${Math.round((purchasedFromWishlist / totalWishlists) * 100)}%` : "0%"}
-              </span>
-              <span className="stat-delta">Save-to-purchase</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Customer Data Table */}
-        <div
-          className="dashboard-layout"
-          style={{ display: "block", marginTop: "24px" }}
-        >
-          <div className="main-content-panel" style={{ width: "100%" }}>
-            <div className="table-card">
-              <div className="card-title-bar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h2 className="panel-title">Customer Wishlist Details</h2>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <input
-                    type="text"
-                    name="search"
-                    placeholder="Search name, email, or count..."
-                    value={searchValue}
-                    onChange={(e) => setSearchValue(e.target.value)}
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: '8px',
-                      border: '1px solid #ddd',
-                      fontSize: '14px',
-                      width: '260px'
-                    }}
-                  />
-                </div>
-              </div>
-              <div className="table-responsive">
-                <table className="luxury-table">
-                  <thead>
-                    <tr>
-                      <th style={{ textAlign: "left" }}>Customer</th>
-                      <th style={{ textAlign: "left" }}>Email</th>
-                      <th style={{ textAlign: "center" }}>Wishlisted Items</th>
-                      <th style={{ textAlign: "center" }}>Purchases</th>
-                      <th style={{ textAlign: "center" }}>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {isSearching ? (
-                      <tr>
-                        <td colSpan="5" style={{ textAlign: 'center', padding: '64px 20px', color: '#777' }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
-                            <div style={{
-                              width: '32px',
-                              height: '32px',
-                              border: '3px solid #f3f3f3',
-                              borderTop: '3px solid #333',
-                              borderRadius: '50%',
-                              animation: 'spin 1s linear infinite'
-                            }} />
-                            <style>{`@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`}</style>
-                            <span style={{ fontSize: '15px', fontWeight: '500' }}>Loading customers...</span>
-                          </div>
-                        </td>
-                      </tr>
-                    ) : customers.length > 0 ? (
-                      customers.map((customer) => (
-                      <tr key={customer.id}>
-                        <td>
-                          <span className="product-title" style={{ fontWeight: "500" }}>
-                            {customer.name}
-                          </span>
-                        </td>
-                        <td>
-                          <span style={{ fontSize: '14px', color: '#666' }}>
-                            {customer.email}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: "center" }}>
-                          <span className="count-badge">
-                            {customer.wishlistCount}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: "center" }}>
-                          <span
-                            className="count-badge"
-                            style={{
-                              background:
-                                customer.purchased > 0 ? "#e8f5e9" : "#f5f5f5",
-                              color:
-                                customer.purchased > 0 ? "#2e7d32" : "#757575",
-                              border: "none",
-                            }}
-                          >
-                            {customer.purchased}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: "center" }}>
-                          <button
-                            onClick={() => { setSelectedCustomer(customer); setIsModalOpen(true); }}
-                            style={{
-                              background: 'transparent',
-                              border: 'none',
-                              cursor: 'pointer',
-                              color: '#666',
-                              padding: '8px',
-                              borderRadius: '4px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center'
-                            }}
-                            title="View Details"
-                            onMouseEnter={(e) => { e.currentTarget.style.color = '#000'; e.currentTarget.style.background = '#f0f0f0'; }}
-                            onMouseLeave={(e) => { e.currentTarget.style.color = '#666'; e.currentTarget.style.background = 'transparent'; }}
-                          >
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                              <circle cx="12" cy="12" r="3"></circle>
-                            </svg>
-                          </button>
-                        </td>
-                      </tr>
-                    ))) : (
-                      <tr>
-                        <td colSpan="5" style={{ padding: 0 }}>
-                          {debug?.graphqlErrors 
-                            ? <div className="empty-state"><span style={{color: 'red'}}>Error: {JSON.stringify(debug.graphqlErrors)}</span></div>
-                            : <EmptyState icon="users" title="No customers found" description="No customers match your search yet, or no signed-in wishlists have been created." />}
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-                <div style={{ display: 'flex', justifyContent: 'center', padding: '24px 0', borderTop: '1px solid #e8e8e8' }}>
-                  <div style={{ 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    background: '#EAEAEA', 
-                    borderRadius: '16px', 
-                    padding: '4px 6px',
-                    gap: '4px'
-                  }}>
-                    <button 
-                      onClick={handlePrev}
-                      disabled={!pageInfo.hasPreviousPage}
-                      style={{ 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        justifyContent: 'center', 
-                        width: '28px', 
-                        height: '24px', 
-                        border: 'none', 
-                        background: 'transparent', 
-                        cursor: !pageInfo.hasPreviousPage ? 'not-allowed' : 'pointer',
-                        opacity: !pageInfo.hasPreviousPage ? 0.4 : 1,
-                        color: '#444',
-                        padding: 0
-                      }}
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="15 18 9 12 15 6"></polyline>
-                      </svg>
-                    </button>
-                    <button 
-                      onClick={handleNext}
-                      disabled={!pageInfo.hasNextPage}
-                      style={{ 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        justifyContent: 'center', 
-                        width: '28px', 
-                        height: '24px', 
-                        border: 'none', 
-                        background: 'transparent', 
-                        cursor: !pageInfo.hasNextPage ? 'not-allowed' : 'pointer',
-                        opacity: !pageInfo.hasNextPage ? 0.4 : 1,
-                        color: '#444',
-                        padding: 0
-                      }}
-                    >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="9 18 15 12 9 6"></polyline>
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      
-      {/* Wishlist Items Modal */}
-      {isModalOpen && selectedCustomer && (
-        <dialog ref={node => { if (node && !node.open) node.showModal(); }} onCancel={closeModal} aria-label="Customer details" style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, 
-          width: '100vw', height: '100vh', maxWidth: 'none', maxHeight: 'none', margin: 0, border: 0,
-          backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 9999,
-          display: 'flex', alignItems: 'center', justifyContent: 'center'
-        }}>
-          <button type="button" aria-label="Close customer details" onClick={closeModal} style={{ position: "absolute", inset: 0, border: 0, background: "transparent" }} />
-          <div style={{
-            position: 'relative', backgroundColor: '#fff', borderRadius: '12px', padding: '24px',
-            width: '90%', maxWidth: '600px', maxHeight: '80vh', overflowY: 'auto',
-            boxShadow: '0 10px 25px rgba(0,0,0,0.2)'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '20px', fontWeight: '600', color: '#1a1a1a' }}>{selectedCustomer.name}&#39;s Details</h3>
-                <p style={{ margin: '4px 0 0 0', fontSize: '14px', color: '#666' }}>{selectedCustomer.wishlistCount} saved, {selectedCustomer.purchased} purchased</p>
-              </div>
-              <button onClick={closeModal} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '24px', color: '#888' }}>&times;</button>
-            </div>
-
-            <div style={{ display: 'flex', gap: '16px', marginBottom: '20px', borderBottom: '1px solid #eaeaea' }}>
-              <button 
-                onClick={() => { setActiveTab('wishlist'); setModalPage(1); }}
-                style={{ background: 'none', border: 'none', borderBottom: activeTab === 'wishlist' ? '2px solid #1a1a1a' : '2px solid transparent', padding: '8px 4px', cursor: 'pointer', fontWeight: activeTab === 'wishlist' ? '600' : '400', color: activeTab === 'wishlist' ? '#1a1a1a' : '#666' }}
-              >
-                Wishlisted Items ({selectedCustomer.wishlistCount})
-              </button>
-              <button 
-                onClick={() => { setActiveTab('purchases'); setModalPage(1); }}
-                style={{ background: 'none', border: 'none', borderBottom: activeTab === 'purchases' ? '2px solid #1a1a1a' : '2px solid transparent', padding: '8px 4px', cursor: 'pointer', fontWeight: activeTab === 'purchases' ? '600' : '400', color: activeTab === 'purchases' ? '#1a1a1a' : '#666' }}
-              >
-                Purchases ({selectedCustomer.purchased})
-              </button>
-            </div>
-
-            {activeTab === 'wishlist' ? (
-              selectedCustomer.items && selectedCustomer.items.length > 0 ? (
-                <>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    {selectedCustomer.items.slice((modalPage - 1) * 5, modalPage * 5).map((item, idx) => {
-                    let product = item.variantItem;
-                    if (typeof product === 'string') {
-                      try { product = JSON.parse(product); } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
-                    }
-                    return (
-                      <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px', border: '1px solid #eaeaea', borderRadius: '8px' }}>
-                        <div style={{ width: '64px', height: '64px', backgroundColor: '#f9f9f9', borderRadius: '6px', overflow: 'hidden', flexShrink: 0 }}>
-                          {product?.product_image || product?.featured_image || product?.image ? (
-                            <img src={product.product_image || product.featured_image || product.image} alt={product.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                          ) : (
-                            <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ccc', fontSize: '12px' }}>No img</div>
-                          )}
-                        </div>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontWeight: '500', fontSize: '15px', color: '#333' }}>{product?.product_title || product?.title || 'Unknown Product'}</div>
-                          {product?.title && product.title !== product.product_title && product.title !== 'Default Title' && (
-                            <div style={{ fontSize: '13px', color: '#777', marginTop: '2px' }}>{product.title}</div>
-                          )}
-                        </div>
-                        <div style={{ fontWeight: '600', fontSize: '15px', color: '#1a1a1a' }}>
-                           {product?.price || item.realPrice ? new Intl.NumberFormat(undefined, { style: 'currency', currency: shopCurrency || 'USD', currencyDisplay: 'narrowSymbol' }).format(item.realPrice ? Number(item.realPrice) : (Number(product.price) / 100)) : ''}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                {selectedCustomer.items.length > 5 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '20px', padding: '10px 0 0 0', borderTop: '1px solid #eee' }}>
-                    <button 
-                      onClick={() => setModalPage(p => Math.max(1, p - 1))}
-                      disabled={modalPage === 1}
-                      style={{ padding: '8px 16px', borderRadius: '6px', border: '1px solid #ddd', background: modalPage === 1 ? '#f5f5f5' : '#fff', cursor: modalPage === 1 ? 'not-allowed' : 'pointer', color: modalPage === 1 ? '#aaa' : '#333' }}
-                    >
-                      Previous
-                    </button>
-                    <span style={{ fontSize: '14px', color: '#555' }}>Page {modalPage} of {Math.ceil(selectedCustomer.items.length / 5)}</span>
-                    <button 
-                      onClick={() => setModalPage(p => Math.min(Math.ceil(selectedCustomer.items.length / 5), p + 1))}
-                      disabled={modalPage === Math.ceil(selectedCustomer.items.length / 5)}
-                      style={{ padding: '8px 16px', borderRadius: '6px', border: '1px solid #ddd', background: modalPage === Math.ceil(selectedCustomer.items.length / 5) ? '#f5f5f5' : '#fff', cursor: modalPage === Math.ceil(selectedCustomer.items.length / 5) ? 'not-allowed' : 'pointer', color: modalPage === Math.ceil(selectedCustomer.items.length / 5) ? '#aaa' : '#333' }}
-                    >
-                      Next
-                    </button>
-                  </div>
-                )}
-              </>
-            ) : (
-              <div style={{ textAlign: 'center', padding: '32px 0', color: '#888' }}>
-                No active wishlist items found.
-              </div>
-            )
-          ) : (
-            selectedCustomer.purchases && selectedCustomer.purchases.length > 0 ? (
-              <>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  {selectedCustomer.purchases.slice((modalPage - 1) * 5, modalPage * 5).map((item, idx) => {
-                    let product = item.variantItem;
-                    if (typeof product === 'string') {
-                      try { product = JSON.parse(product); } catch (e) { /* Optional theme integration or legacy data may be unavailable. */ }
-                    }
-                    return (
-                      <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px', border: '1px solid #eaeaea', borderRadius: '8px' }}>
-                        <div style={{ width: '64px', height: '64px', backgroundColor: '#f9f9f9', borderRadius: '6px', overflow: 'hidden', flexShrink: 0 }}>
-                          {product?.product_image || product?.featured_image || product?.image ? (
-                            <img src={product.product_image || product.featured_image || product.image} alt={product?.title || 'Product Image'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                          ) : (
-                            <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ccc', fontSize: '12px' }}>No img</div>
-                          )}
-                        </div>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontWeight: '500', fontSize: '15px', color: '#333' }}>{product?.product_title || product?.title || 'Unknown Product'}</div>
-                          {product?.title && product.title !== product.product_title && product.title !== 'Default Title' && (
-                            <div style={{ fontSize: '13px', color: '#777', marginTop: '2px' }}>{product.title}</div>
-                          )}
-                          <div style={{ fontSize: '12px', color: '#2e7d32', marginTop: '4px', display: 'inline-block', background: '#e8f5e9', padding: '2px 6px', borderRadius: '4px', fontWeight: '500' }}>Purchased from Wishlist</div>
-                        </div>
-                        <div style={{ fontWeight: '600', fontSize: '15px', color: '#1a1a1a' }}>
-                           {product?.price || item.realPrice ? new Intl.NumberFormat(undefined, { style: 'currency', currency: shopCurrency || 'USD', currencyDisplay: 'narrowSymbol' }).format(item.realPrice ? Number(item.realPrice) : (Number(product.price) / 100)) : ''}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                {selectedCustomer.purchases.length > 5 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '20px', padding: '10px 0 0 0', borderTop: '1px solid #eee' }}>
-                    <button 
-                      onClick={() => setModalPage(p => Math.max(1, p - 1))}
-                      disabled={modalPage === 1}
-                      style={{ padding: '8px 16px', borderRadius: '6px', border: '1px solid #ddd', background: modalPage === 1 ? '#f5f5f5' : '#fff', cursor: modalPage === 1 ? 'not-allowed' : 'pointer', color: modalPage === 1 ? '#aaa' : '#333' }}
-                    >
-                      Previous
-                    </button>
-                    <span style={{ fontSize: '14px', color: '#555' }}>Page {modalPage} of {Math.ceil(selectedCustomer.purchases.length / 5)}</span>
-                    <button 
-                      onClick={() => setModalPage(p => Math.min(Math.ceil(selectedCustomer.purchases.length / 5), p + 1))}
-                      disabled={modalPage === Math.ceil(selectedCustomer.purchases.length / 5)}
-                      style={{ padding: '8px 16px', borderRadius: '6px', border: '1px solid #ddd', background: modalPage === Math.ceil(selectedCustomer.purchases.length / 5) ? '#f5f5f5' : '#fff', cursor: modalPage === Math.ceil(selectedCustomer.purchases.length / 5) ? 'not-allowed' : 'pointer', color: modalPage === Math.ceil(selectedCustomer.purchases.length / 5) ? '#aaa' : '#333' }}
-                    >
-                      Next
-                    </button>
-                  </div>
-                )}
-              </>
-            ) : (
-              <div style={{ textAlign: 'center', padding: '32px 0', color: '#888' }}>
-                No purchases found from wishlist.
-              </div>
-            )
           )}
-          </div>
-        </dialog>
-      )}
+          <Form method="get" className="rp-table-tools" key={data.search}>
+            <label className="rp-search"><span className="visually-hidden">Search customers</span><input type="search" name="search" placeholder="Search by name, email or customer ID" defaultValue={data.search} /></label>
+            {data.group !== "all" && <input type="hidden" name="group" value={data.group} />}
+            {data.sort !== "saved" && <input type="hidden" name="sort" value={data.sort} />}
+            <button type="submit" className="report-btn">Search</button>
+            {data.search && <Link className="rp-clear" to={link({ search: "", page: "1" })}>Clear</Link>}
+            <span className="rp-muted">{formatCount(data.total)} customer{data.total === 1 ? "" : "s"}</span>
+          </Form>
+          {data.searchError && <p className="rp-note">Shopify search is not available right now. Try again in a moment.</p>}
+
+          {data.rows.length === 0 ? (
+            data.totals.customers === 0
+              ? <EmptyState icon="users" title="No wishlist customers yet" description="Signed-in shoppers appear here as soon as they save their first item." />
+              : <p className="rp-muted">No customers match{data.search ? ` “${data.search}”` : ""} in this group.</p>
+          ) : (
+            <div className={`table-responsive${loading ? " rp-loading" : ""}`} aria-busy={loading}>
+              <table className="luxury-table rp-table rp-click-table">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <SortLink label="Saved" column="saved" sort={data.sort} to={link({ sort: "saved", page: "1" })} />
+                    <SortLink label="Bought" column="bought" sort={data.sort} to={link({ sort: "bought", page: "1" })} />
+                    <SortLink label="Last active" column="recent" sort={data.sort} to={link({ sort: "recent", page: "1" })} />
+                    {data.groupsEnabled && <th>Group</th>}
+                    <th><span className="visually-hidden">Open</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.rows.map(row => (
+                    <tr key={row.customerId} className={data.customer === row.customerId ? "is-open" : undefined}>
+                      <td>
+                        <Link className="rp-customer-cell" to={link({ customer: row.customerId })} preventScrollReset>
+                          <span className="rp-avatar" aria-hidden="true">{initials(row.name, row.customerId)}</span>
+                          <span className="rp-product-text"><span className="rp-product-title">{row.name || `Customer #${row.customerId}`}</span><span className="rp-product-variant">{row.email || `ID ${row.customerId}`}</span></span>
+                        </Link>
+                      </td>
+                      <td><strong className="tone-saves">{formatCount(row.saved)}</strong></td>
+                      <td>{row.bought ? <strong>{formatCount(row.bought)}</strong> : <span className="rp-muted-inline">—</span>}</td>
+                      <td>{formatDay(row.lastActive)}</td>
+                      {data.groupsEnabled && <td>{mainGroup(row.groups) ? <StatusChip tone={GROUP_TONES[mainGroup(row.groups)]}>{groupLabel[mainGroup(row.groups)]}</StatusChip> : <span className="rp-muted-inline">—</span>}</td>}
+                      <td><Link className="rp-row-open" to={link({ customer: row.customerId })} preventScrollReset aria-label={`Open ${row.name || `customer ${row.customerId}`}`}>View →</Link></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {data.pages > 1 && (
+            <div className="report-pagination">
+              <span className="rp-muted">Page {data.page} of {data.pages}</span>
+              {data.page > 1 && <Link className="report-btn" to={link({ page: String(data.page - 1) })}>← Previous</Link>}
+              {data.page < data.pages && <Link className="report-btn" to={link({ page: String(data.page + 1) })}>Next →</Link>}
+            </div>
+          )}
+        </Card>
+
+        <Notes summary="How customers and groups are counted">
+          <p>Only signed-in shoppers with a wishlist are listed; guests have no Shopify customer record. Names and emails are read from Shopify for the customers on screen and are not stored by the app.</p>
+          <p>“Bought” counts wishlist items later bought (all time). Groups use the last 90 days of wishlist activity: Ready to buy = 3 or more saved items, or a saved item added to cart; Saved, not bought = saved items and no paid purchase; Active this week = activity in the last 7 days; Came back = active on 2 or more days; VIP = 3 or more paid purchases. A customer can be in several groups. The export lists customer IDs and counts, not names or emails.</p>
+        </Notes>
+      </div>
+      {data.detail && <CustomerDrawer detail={data.detail} closeTo={link({ customer: "" })} groupLabel={groupLabel} />}
     </s-page>
   );
 }
 
-export const headers = (headersArgs) => {
-  return boundary.headers(headersArgs);
-};
+const GROUP_ORDER = ["vip", "high-intent", "recent", "repeat", "without-purchase"];
+const GROUP_TONES = { vip: "good", "high-intent": "warning", recent: "neutral", repeat: "neutral", "without-purchase": "neutral" };
+const mainGroup = groups => GROUP_ORDER.find(key => groups.includes(key)) || null;
+
+function initials(name, id) {
+  const parts = String(name || "").split(/\s+/).filter(Boolean);
+  return parts.length ? parts.slice(0, 2).map(part => part[0].toUpperCase()).join("") : String(id).slice(-2);
+}
+
+function SortLink({ label, column, sort, to }) {
+  const active = sort === column;
+  return (
+    <th aria-sort={active ? "descending" : undefined}>
+      <Link className={`rp-sort${active ? " is-active" : ""}`} to={to} preventScrollReset>{label}<span aria-hidden="true">{active ? " ↓" : ""}</span></Link>
+    </th>
+  );
+}
+SortLink.propTypes = { label: PropTypes.string.isRequired, column: PropTypes.string.isRequired, sort: PropTypes.string.isRequired, to: PropTypes.string.isRequired };
+
+// Side panel with one customer's saved items and wishlist purchases.
+function CustomerDrawer({ detail, closeTo, groupLabel }) {
+  const navigate = useNavigate();
+  const [tab, setTab] = useState("saved");
+  useEffect(() => {
+    const onKey = event => { if (event.key === "Escape") navigate(closeTo, { preventScrollReset: true }); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navigate, closeTo]);
+  const list = tab === "saved" ? detail.items : detail.purchases;
+  return (
+    <div className="rp-drawer-layer">
+      <Link className="rp-drawer-backdrop" to={closeTo} preventScrollReset aria-label="Close customer details" tabIndex={-1} />
+      <aside className="rp-drawer" role="dialog" aria-modal="true" aria-labelledby="customer-drawer-title">
+        <div className="rp-drawer-head">
+          <span className="rp-avatar rp-avatar--lg" aria-hidden="true">{initials(detail.name, detail.customerId)}</span>
+          <div className="rp-drawer-who">
+            <h2 id="customer-drawer-title">{detail.name || `Customer #${detail.customerId}`}</h2>
+            <p>{detail.email || `Customer ID ${detail.customerId}`}</p>
+          </div>
+          <Link className="rp-drawer-close" to={closeTo} preventScrollReset aria-label="Close">×</Link>
+        </div>
+        {detail.summary && (
+          <div className="rp-drawer-stats">
+            <div><strong>{formatCount(detail.summary.saved)}</strong><span>Saved</span></div>
+            <div><strong>{formatCount(detail.summary.bought)}</strong><span>Bought</span></div>
+            <div><strong>{formatDay(detail.summary.lastActive)}</strong><span>Last active</span></div>
+          </div>
+        )}
+        {detail.summary?.groups?.some(key => groupLabel[key] && key !== "all") && (
+          <div className="rp-drawer-groups">{detail.summary.groups.filter(key => groupLabel[key]).map(key => <StatusChip key={key} tone={GROUP_TONES[key] || "neutral"}>{groupLabel[key]}</StatusChip>)}</div>
+        )}
+        <a className="report-btn rp-drawer-shopify" href={`shopify://admin/customers/${detail.customerId}`} target="_top">Open in Shopify</a>
+        <div className="rp-drawer-tabs" role="tablist">
+          {[["saved", "Saved items", detail.items.length], ["bought", "Bought", detail.purchases.length]].map(([key, label, count]) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} className={`rp-drawer-tab${tab === key ? " is-active" : ""}`} onClick={() => setTab(key)}>{label} <span>{count}</span></button>
+          ))}
+        </div>
+        <div className="rp-drawer-list" role="tabpanel">
+          {detail.missing && <p className="rp-muted">This customer no longer has a wishlist.</p>}
+          {!detail.missing && list.length === 0 && <p className="rp-muted">{tab === "saved" ? "Nothing saved right now." : "No wishlist purchases yet."}</p>}
+          {list.map((item, index) => (
+            <div className="rp-drawer-item" key={`${item.variantId}-${index}`}>
+              {item.image ? <img className="product-thumbnail" src={item.image} alt="" loading="lazy" width="44" height="44" /> : <span className="product-thumbnail product-thumbnail--empty" aria-hidden="true" />}
+              <span className="rp-product-text">
+                <span className={`rp-product-title${item.title ? "" : " is-unknown"}`}>{item.title || `Variant ${item.variantId}`}</span>
+                <span className="rp-product-variant">{[item.variant, tab === "saved" ? `Saved ${formatDay(item.savedAt)}` : `Bought ${formatDay(item.at)}`].filter(Boolean).join(" · ")}</span>
+              </span>
+              <span className="rp-drawer-price">{tab === "saved" ? (item.price != null ? formatMoney(item.price, detail.currency) : "") : (item.amount != null ? formatMoney(item.amount, item.currency) : "")}</span>
+            </div>
+          ))}
+        </div>
+      </aside>
+    </div>
+  );
+}
+CustomerDrawer.propTypes = { detail: PropTypes.object.isRequired, closeTo: PropTypes.string.isRequired, groupLabel: PropTypes.object.isRequired };
+
+export const headers = (headersArgs) => boundary.headers(headersArgs);

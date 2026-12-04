@@ -302,14 +302,6 @@
         });
       }).catch(() => { /* Optional push service must not block ordinary wishlist use. */ });
     }
-    if (customer.id) dialog.append(button("My creator earnings", async () => {
-      const data = await request("/creator-earnings");
-      document.getElementById("wg-creator-earnings")?.remove();
-      const section = element("section", null, { id: "wg-creator-earnings" }); section.append(element("h3", "My creator earnings"));
-      if (!data.creators.length) section.append(element("p", "No creator programs approved yet."));
-      for (const creator of data.creators) { section.append(element("h4", creator.publicName)); for (const balance of creator.balances) section.append(element("p", `${balance.currency}: known commission ${balance.earned}; external payments recorded ${balance.paid}; known balance ${balance.balance}${balance.held ? " — on hold for review" : ""}.`)); }
-      section.append(element("p", "Payments shown here are recorded by the merchant for transfers made outside this app. Refunds can change your balance.")); content.prepend(section);
-    }));
     if (guestCaptureEnabled && !customer.id) {
       dialog.append(button("Keep wishlist across devices", showGuestCapture));
       document.addEventListener("wishlist:saved", () => {

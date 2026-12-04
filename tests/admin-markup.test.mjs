@@ -172,7 +172,6 @@ test("audit, workspace and segments render honest empty states using dashboard t
   for (const [route, data, empty] of [
     ["app.audit", { entries: [], page: 1, action: "", hasNext: false }, "No audit records found"],
     ["app.organization", { stores: [] }, "No linked stores available"],
-    ["app.segments", { segment: "wishlist", rows: [], total: 0, truncated: false, counts: {} }, "No wishlists match"],
   ]) { const html = await renderRoute(route, data); assert.match(html, /class="analytics-dashboard(?: rp-page)?"/); assert.match(html, /class="empty-state"/); assert.ok(html.includes(empty)); }
 });
 
@@ -236,13 +235,6 @@ test("brand and agency screens reuse settings styles and distinguish domain proo
   assert.match(brand, /class="settings-dashboard-container"/); assert.match(brand, /hosting operator must configure routing and HTTPS/); assert.match(brand, /for="brand-domain"/);
   const agency = await renderRoute("app.agency", { rows: [], writable: ["fixture.myshopify.com"], canBill: false });
   assert.match(agency, /class="settings-dashboard-container"/); assert.match(agency, /do not grant store access/); assert.doesNotMatch(agency, /name="fee"/);
-});
-
-test("creator screens explain external payment bookkeeping and hide financial mutations from analysts", async () => {
-  const html = await renderRoute("app.creators", { creators: [], lists: [], canManage: false, canPay: false, operationId: "fixture" });
-  assert.match(html, /does not transfer funds/); assert.match(html, /No creator programs approved/); assert.doesNotMatch(html, /Approve collection/); assert.doesNotMatch(html, /Record external payment/);
-  const manager = await renderRoute("app.creators", { creators: [], lists: [], canManage: true, canPay: true, operationId: "fixture" });
-  assert.match(manager, /for="creator-name"/); assert.match(manager, /for="creator-list"/); assert.match(manager, /for="creator-rate"/);
 });
 
 test("dashboard explains activity in plain language and shows the whole-app overview", async () => {

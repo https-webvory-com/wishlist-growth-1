@@ -11,13 +11,11 @@ const groups = [
   ] },
   { id: "customers", label: "Customers", pages: [
     page("/app/customers", "Customers"),
-    page("/app/creators", "Creator collections", { roadmap: true }),
     page("/app/data-requests", "Data requests", { plan: false }),
   ] },
   { id: "marketing", label: "Marketing", pages: [
     page("/app/recovery", "Recovery", { roadmap: true }),
     page("/app/offers", "Recovery offers", { roadmap: true }),
-    page("/app/segments", "Segments", { roadmap: true }),
     page("/app/advertising", "Ad audiences", { roadmap: true }),
     page("/app/ad-campaigns", "Ad campaigns", { roadmap: true }),
     page("/app/template_customize", "Email templates"),

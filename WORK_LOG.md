@@ -109,7 +109,7 @@ separate delivery paths; see the deployment section before publishing.
 | Historical customer value and repeat purchasing | `app/routes/app.customer-value.jsx`, `app/utils/customer-value.server.js` | Live Shopify amountSpent/numberOfOrders, shop-scoped wishlist owners and recorded paid values | Backend release, no migration; read_customers, exact currency arithmetic, unavailable values, protected keyset pagination, page-only exports |
 | Campaign links and assisted-purchase attribution | `app/routes/app.campaigns.jsx`, `api.campaign.jsx`, `app/utils/campaigns.server.js`, `campaigns.js` | Campaign/Touch models, campaign.js theme asset, cart markers, signed order create/reconciliation, consent and privacy | Migrate/release backend/theme; eligible browser consent, exact owner/shop/date checks, refunds, missing/mixed proof, source-label disclosure |
 | Reviewed campaign costs, observed contribution and ROI | `app/routes/app.campaign-profit.jsx`, `app/utils/campaign-profit.server.js` | CampaignCostReview, exact UTC/currency selection, current purchase fingerprint/revision, CSV/XLSX and recent reviewed periods; marketing writes and reporting reads | Apply campaign_cost_reviews migration and release backend; verify stale refunds, privacy changes, cost completeness and separate currency windows; not causal lift |
-| Audience definitions and sample/export limits | `app/routes/app.segments.jsx`, `app/utils/segments.js` | Current item counts, 90-day app events, role/audit wrapper; membership is not consent | Backend release; paid/unknown outcomes, UTC days, shop isolation, truncated-export rejection |
+| Shopper groups (Ready to buy, Saved not bought, Active this week, Came back, VIP) | `app/utils/segments.js` (rules), `app/utils/customers.server.js` (filter/export on the Customers page) | Current item counts, 90-day app events; the old Segments page (`app.segments.jsx`) was merged into Customers on 2026-12-04; membership is not consent | Backend release; paid/unknown outcomes, UTC days, shop isolation, truncated-export rejection |
 | Team roles and current staff verification | `app/routes/app.team.jsx`, `app/utils/access.server.js`, `app/utils/roles.js`, `app/shopify.server.js` | TeamMember; operator-verified owner bootstrap; never use offline installer identity | Migrate/release; verify owner staff ID, last-owner protection and role boundaries |
 | Audit history and data retention | `app/routes/app.audit.jsx`, `app/routes/app.security.jsx`, `app/utils/retention.server.js` | AuditEntry/DataPolicy, parent activity timestamps, automatic jobs | Migrate/release; opt-in retention, preserve quota/financial events, test deletion boundaries |
 | Cross-store portfolio | `app/routes/app.organization.jsx`, `app/utils/workspace.server.js` | Same verified staff identity, reporting role, installed session and unexpired proof in each store | Migrate/release; authenticate each store; isolation and expiry |
@@ -129,8 +129,8 @@ separate delivery paths; see the deployment section before publishing.
 | Meta creative, publication, lifecycle and reports | `app/routes/app.ad-campaigns.jsx`, `app/utils/ad-campaigns.server.js`, `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js`, `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js` | Explicit spending/budget confirmation, revision checks, pause-first budget updates, provider report snapshots; `app/styles/ad-campaigns.css` | Apply meta_campaign_drafts and meta_campaign_controls migrations; configure approved Meta/Page assets; release and verify provider; see `integrations/advertising/CAMPAIGNS.md` |
 | Choose or upload Meta campaign images | `app/utils/meta-campaign-assets.server.js`, `app/routes/app.ad-campaigns.jsx` | Exact connected-account library pages, rights-confirmed PNG/JPEG uploads, streamed body limit, identifier-only audit; `tests/meta-campaign-assets.test.mjs` | Backend release only, no migration; verify real Meta permissions/upload and library results before claiming provider compatibility |
 | Review Meta traffic cost against a merchant target | `app/utils/campaign-review.js`, `app/routes/app.ad-campaigns.jsx` | Cached report/status freshness, exact cost-per-click comparison, CTR/CPM, minimum samples and unresolved-control checks; `tests/campaign-review.test.mjs` | Backend/admin release only; no migration/provider writes; not an automatic bidder, purchase profitability or causal lift |
-| Download admin CSV, Excel or privacy JSON without losing authentication | `app/components/AdminDownload.js`, `app/utils/admin-download.js`, eight `app/routes/app.*.download.jsx` resource routes | Reports, collections, customer value, campaign reports/profit, segments, agency and data requests; `tests/admin-download.test.mjs`, `tests/preview-admin-download.mjs` | Backend/admin release only; authenticated same-origin fetch, validated attachment/type, 25 MiB limit, 45-second timeout and visible retry errors; verify installed downloads |
-| Preserve embedded authentication during roadmap page navigation | Internal `Link` controls in `app.analytics.jsx`, `app.creators.jsx`, `app.organization.jsx`, `app.agency.jsx`, `app.campaigns.jsx`, `app.campaign-profit.jsx`, `app.customer-value.jsx`, `app.audit.jsx` | `tests/admin-client-navigation.test.mjs`, `tests/helpers/render-admin.mjs`; downloads use their separate authenticated fetch component | Backend/admin release; test same-page workspace reset, saved report periods and customer/audit pagination inside Shopify |
+| Download admin CSV, Excel or privacy JSON without losing authentication | `app/components/AdminDownload.js`, `app/utils/admin-download.js`, eight `app/routes/app.*.download.jsx` resource routes | Reports, collections, customer value, campaign reports/profit, customers (replaced segments 2026-12-04), agency and data requests; `tests/admin-download.test.mjs`, `tests/preview-admin-download.mjs` | Backend/admin release only; authenticated same-origin fetch, validated attachment/type, 25 MiB limit, 45-second timeout and visible retry errors; verify installed downloads |
+| Preserve embedded authentication during roadmap page navigation | Internal `Link` controls in `app.analytics.jsx`, `app.organization.jsx`, `app.agency.jsx`, `app.campaigns.jsx`, `app.campaign-profit.jsx`, `app.customer-value.jsx`, `app.audit.jsx` | `tests/admin-client-navigation.test.mjs`, `tests/helpers/render-admin.mjs`; downloads use their separate authenticated fetch component | Backend/admin release; test same-page workspace reset, saved report periods and customer/audit pagination inside Shopify |
 | Inspect release prerequisites without running jobs | `scripts/check-release-readiness.mjs` | Migration ledger, exact-store offline session/scopes, rollout/worker configuration and non-secret integration flags; `tests/release-readiness.test.mjs` | Run with `--shop` inside configured app environment; output never establishes live provider/device behavior |
 | Activate the designated verification store | `.github/workflows/activate-wishlist-verification.yml`, `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py` | Fixed store only; migration/installation and inactive-automation preflight; preserve other stores/settings; private atomic env update and container rollback; serialized with backend deploy | Deploy helpers first, then dispatch activation; recovery/guest messaging, reports, retention, audience sync and unresolved campaigns must be off before activation; inspect live result afterward |
 | Stop Meta campaigns after rollback or uninstall | `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js`, `app/utils/ad-campaign-guard.server.js` | `app/utils/privacy.server.js`, `app/utils/access.server.js`, `app/routes/internal.jobs.jsx`, `scripts/scheduled-jobs.mjs` | Verify stop-only worker, credential expiry/operator review and connection-change restrictions; no live stop was performed |
@@ -141,14 +141,14 @@ separate delivery paths; see the deployment section before publishing.
 | Verified guest email recovery without account sign-in | `app/utils/guest-recovery.server.js`, `app/routes/api.guest-recovery.jsx`, `extensions/wishlist-guest-verification/` | GuestEmailProof/GuestRecovery, existing native email consent, guest capture UI, reminder queue and privacy | Migrate verified_guest_recovery; publish verification Flow trigger/email; test fragment-link consumption, rotation, consent and inbox |
 | Settings responses and private-key editing | `app/utils/browser-settings.server.js`, `app/routes/app.settings.jsx`, `app/routes/app.template_customize.jsx` | Positive browser field allowlist; empty private key preserves, explicit disconnect removes | Backend release; inspect loader/action responses and existing template/alert configuration |
 | Automatic three-day recovery offers | `app/routes/app.offers.jsx`, `app/utils/recovery-offers.server.js`, `app/utils/recovery.server.js` | RecoveryOffer reservations, optional discount scopes, consent, daily cap/customer cooldown, provider templates | Apply recovery_offers migration; publish optional scope/Flow fields; merchant grants access and opts in; test customer/variant restriction and redemption |
-| Creator collections and affiliate earnings | `app/routes/app.creators.jsx`, `app/utils/affiliates.server.js`, `app/routes/api.creator-earnings.jsx` | Creator approval, public SavedList, campaign proof term/variant snapshots, order/refund reconciliation, external-payment bookkeeping and privacy | Apply creator_affiliates migration; backend/theme release; test consent/self-purchases/refunds/holds, financial roles and signed creator access; no bank transfers are performed |
+| Creator collections and affiliate earnings: REMOVED 2026-12-04 | Only `app/routes/api.creator-earnings.jsx` remains, returning an empty list for storefront themes that still show the old "My creator earnings" button | Database tables (Creator, AffiliateEarning, AffiliatePayout) and their privacy cleanup in `app/utils/privacy.server.js` are kept; dormant creator links in `api.lists.jsx`, `shared.$token.jsx`, `campaigns.server.js` and `experience.js` stay inert without creator rows | Delete the stub route after the theme extension is redeployed; dropping the tables needs a separate migration |
 | Cross-store registered campaign creation | `app/utils/workspace-campaigns.server.js`, `app/routes/app.organization.jsx` | Per-store staff proof and marketing role, campaign operation uniqueness, shop transaction locks and audits | Apply workspace_campaign_operations migration; fresh authorized access to each store; test expiry, partial outcomes and duplicate retries |
 | Saved-demand stock coverage and review suggestions | `app/utils/reports.js`, `app/routes/app.reports.jsx` | Last inventory snapshot and current saved variants; a variant Shopify still sells at 0 stock (snapshot `available`) counts as unknown stock, not sold out; not projected sales or purchase orders | Backend release; unknown/negative/sufficient/untracked stock and CSV/Excel columns |
 | How conversion/top-product statistics are calculated | Loader in `app/routes/app.analytics.jsx` | `Analytics` model and purchase/add event writers | Backend release; create controlled test events |
 | Attributed order amounts and currency totals | `app/utils/revenue.server.js`, `app/routes/webhooks.order_create.jsx`, `app/routes/app.analytics.jsx` | Nullable quantity/currency/revenue fields in `Analytics`; `20261027000000_purchase_revenue` migration | Migrate before backend release; check discounted multi-line orders, retries, currencies, and historical exclusions |
 | Paid/refunded/cancelled item values | `app/utils/order-reconciliation.server.js`, `app/routes/webhooks.orders_updated.jsx`, `app/utils/revenue.server.js` | Analytics net/refund/status fields, OrderReconciliation guard, create handler, both Shopify app TOMLs | Migrate then release backend and webhook configuration; test partial refunds, stale/conflicting snapshots, currency changes, and privacy cleanup |
 | Shopify-native recovery email trigger | `extensions/wishlist-reminder-ready/shopify.extension.toml`, `app/utils/recovery.server.js`, `app/routes/app.recovery.jsx` | Settings default provider; existing Flow helper and customer consent | Release/register Flow trigger and backend, publish store workflows with Shopify Messaging emails, configure queue worker; verify actual runs/inbox |
-| Customer list, search, pagination, or details dialog | `app/routes/app.customers.jsx`, `app/styles/analytics.css` | `app/graphQl/query.js` loads Shopify customer details | Backend release; search, paginate, open and close details with mouse/keyboard |
+| Customers page: wishlist customers list, group filter, search, sort, paging, CSV export and the side details panel | `app/routes/app.customers.jsx` (screen), `app/utils/customers.server.js` (data), `app/routes/app.customers.download.jsx` (export), `app/styles/analytics.css` (Customers block) | List comes from the app database (only shoppers with a wishlist); `app/graphQl/query.js` reads names/emails for the 25 rows on screen and Shopify search; groups from `app/utils/segments.js`; `tests/customers.test.mjs` | Backend release; filter by group, search by name/email/ID, sort, page, open/close details (click, Escape, backdrop), export, Shopify-outage fallback |
 | Integration settings screen or toggles | `app/routes/app.settings.jsx`, `app/styles/settings.css` | `Settings` database model and server plan checks | Backend release; save/reload and check enabled/disabled states |
 | Customization editor controls or preview | `app/routes/app.customization.jsx` | Much of this screen's styling is the `PremiumStyles` block inside that same file | Backend release; check preview, reset/cancel, Save, and reload |
 | Which customization fields are saved | Action and loader in `app/routes/app.customization.jsx` | `Customization` model and storefront consumption of each field | Backend release; database migration too if a new stored field is added |
@@ -429,7 +429,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/components/EmptyState.js`, `app/components/CustomSelect.js`, `app/components/CustomDateTime.js` | Shared admin design pieces: icon empty-state card with optional link, styled accessible dropdown and date/time picker used by report, campaign, creator, recovery and schedule screens |
 | `app/components/ReportKit.js` | Shared building blocks for the report pages (Collections, Campaign links, Profit & ROI, Customer value, Scheduled reports): page header, period buttons with loading skeleton, headline cards, card, downloads, notes, status chip, meter bar, sortable column header and money/date formatting. Plain `createElement` (no JSX) so every test loader can import it. Styles: the "Other report pages" block in `app/styles/analytics.css` |
 | `app/components/AdminDownload.js`, `app/utils/admin-download.js`, `tests/admin-download.test.mjs`, `tests/preview-admin-download.mjs` | Reusable authenticated admin downloads, allowlisted resource endpoints, attachment/type/size checks, bounded fetch, blob cleanup, visible failures and a synthetic browser verification server |
-| `app/routes/app.reports.download.jsx`, `app.collection-reports.download.jsx`, `app.customer-value.download.jsx`, `app.campaigns.download.jsx`, `app.campaign-profit.download.jsx`, `app.segments.download.jsx`, `app.agency.download.jsx`, `app.data-requests.download.jsx` | Component-free file endpoints delegating to their existing authenticated, shop/role-scoped page loaders; privacy exports remain in the original-app rollout |
+| `app/routes/app.reports.download.jsx`, `app.collection-reports.download.jsx`, `app.customer-value.download.jsx`, `app.campaigns.download.jsx`, `app.campaign-profit.download.jsx`, `app.customers.download.jsx`, `app.agency.download.jsx`, `app.data-requests.download.jsx` | Component-free file endpoints delegating to their existing authenticated, shop/role-scoped page loaders; privacy exports remain in the original-app rollout |
 | `tests/admin-download-routes.test.mjs` | Real React Router request-handler integration verifies file-only resource responses, missing privacy IDs, all eight aliases, CSV/XLSX payloads, role isolation and rollout-off privacy access |
 | `app/utils/admin-export.server.js` | Shared resource-loader guard: preserve source authentication, reject ordinary page objects and missing attachments with HTTP 400/private no-store |
 | `tests/storefront-removal.test.mjs`, `tests/preview-core.mjs` | Full storefront-script failure/duplicate/retry/localization regressions and a synthetic browser fixture with a one-time removal outage |
@@ -457,7 +457,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/agency.server.js`, `app/routes/app.agency.jsx` | Proof-scoped agency client/service records, external fee metadata and authorized CSV export |
 | `app/utils/guest-recovery.server.js`, `app/routes/api.guest-recovery.jsx`, `extensions/wishlist-guest-verification/shopify.extension.toml` | Rate-limited subscribed-contact proof request, one-time guest-list recovery and native verification email trigger |
 | `app/utils/recovery-offers.server.js`, `app/routes/app.offers.jsx` | Disabled-by-default offer policy, reserved stable codes, customer/variant-limited Shopify discounts, quota/cooldown and optional scope request |
-| `app/utils/affiliates.server.js`, `app/routes/app.creators.jsx`, `app/routes/api.creator-earnings.jsx` | Creator program management, exact refund-aware commission state, held/negative balances, private creator summaries and confirmed external-payment records |
+| `app/routes/api.creator-earnings.jsx` | Stub kept after creators were removed (2026-12-04): signed-in shoppers get an empty creator list so the old storefront button does not fail |
 | `app/utils/workspace-campaigns.server.js` | Authorized bounded cross-store campaign link creation, per-store proof revalidation, operation retry reuse and completed audits |
 | `app/utils/campaigns.server.js`, `campaigns.js`, `app/routes/app.campaigns.jsx`, `api.campaign.jsx` | Source-label configuration, registered campaign links, seven-day consent-gated owner proofs and assisted-purchase reports |
 | `extensions/theme-extension/assets/campaign.js` | Browser Shopify analytics+marketing permission checks, bounded-wait proof retrieval and consent withdrawal revocation; never sets consent |
@@ -469,7 +469,8 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/recommendations.js`, `app/routes/api.recommendations.jsx` | Signed-shop aggregate saved-together/similarity suggestions with a minimum three-peer threshold |
 | `prisma/migrations/20261130050000_background_forecasts/migration.sql` | Tables of the removed Sales forecasts feature; kept so existing databases stay consistent, rows are cleaned up automatically |
 | `tests/forecast-scheduler.test.mjs` | Scheduled worker dispatch through the private installed-shop gate; checks no forecast work is dispatched and old forecast jobs are cleared |
-| `app/utils/segments.js`, `app/routes/app.segments.jsx` | Seven explicit app-intent audience definitions and bounded, formula-safe ID exports |
+| `app/utils/segments.js` | Seven explicit app-intent audience definitions (used as the Customers page groups and by Ad audiences) |
+| `app/utils/customers.server.js` | Customers page data: wishlist owners from the database, group counts, search, sort, 25-row paging, contacts for visible rows only, ID-only CSV export, one customer's saved items/purchases with live prices |
 | `app/utils/gifts.server.js` | Paid registry quantity reconciliation, refund uncertainty and timestamp/replay guards |
 | `app/utils/report-schedules.server.js`, `app/routes/app.report-schedules.jsx` | Protected staff report links, validated schedules and leased Flow dispatch |
 | `app/utils/job-auth.server.js`, `app/routes/internal.jobs.jsx` | Byte-safe private worker authentication and installed-shop task dispatch |
@@ -519,7 +520,8 @@ usually returns data or processes an event instead of drawing a screen.
 | `app.pricing.jsx` | `/app/pricing` | Pricing screen, plan selection, subscription approval, Free-plan selection |
 | `app.cancel.jsx` | `/app/cancel` | Explicit POST cancellation; GET does not cancel; returns to `/app/pricing` |
 | `app.analytics.jsx` | `/app/analytics` | Metrics, popular variants, recent activity |
-| `app.customers.jsx` | `/app/customers` | Customer lookup/search/pagination and wishlist/purchase details |
+| `app.customers.jsx` | `/app/customers` | Wishlist customers: totals, group pills, search, sortable table, paging, export and the side details panel |
+| `app.customers.download.jsx` | `/app/customers/download` | CSV export of the chosen group (IDs and counts, no names/emails) through the page loader |
 | `app.customization.jsx` | `/app/customization` | Appearance editor, preview, reset, settings load/save |
 | `app.settings.jsx` | `/app/settings` | Klaviyo/Flow preferences and integration settings |
 | `app.template_customize.jsx` | `/app/template_customize` | Email HTML preview/copy and branding/navigation settings |
@@ -606,8 +608,8 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `recovery-providers.test.mjs`, `recovery-provider-settings.test.mjs` | Provider request contracts, contact suppression, credential validation/private loaders, preserved/removed keys and selected-provider configuration |
 | `workspace-campaigns.test.mjs` | Writer-only authorization, foreign targets, expiry during processing, idempotent retries and explicit per-store failures |
 | `recovery-offers.test.mjs` | Opt-in/permission/limit/job guards, scoped discount inputs, code retry/crash reuse, expiry and malformed/rejected provider handling |
-| `affiliates.test.mjs`, `creator-access.test.mjs` | Commission precision/snapshots/refunds/self-exclusion/replays, payment confirmation/balance/holds/retry reuse, signed creator privacy and management/payment role boundaries |
 | `recommendations.test.mjs`, `segments.test.mjs` | Aggregate suppression and explicit audience membership |
+| `customers.test.mjs` | Customers page: owner-only list, totals, groups, sort/paging, invalid params, search, Shopify outage fallback, details with live prices, PII-free export, render |
 | `report-schedules.test.mjs`, `gifts.test.mjs`, `guest-capture.test.mjs` | Schedule dispatch/auth/lifecycle, registry paid/refund uncertainty, native consent and per-shop opt-in capture |
 | `helpers/render-admin.mjs` | Shared actual-route SSR renderer for regression assertions and local preview |
 | `admin-navigation.test.mjs` | All existing destinations remain reachable, permission-safe category entry points, roadmap/plan filtering, direct-page matching and rendered accessible category navigation |
@@ -7338,3 +7340,90 @@ Not yet verified: the pages inside the installed store's Shopify admin (tabs, Re
 data, Campaigns copy/pause, Collections and Customer value with real Shopify data,
 Appearance preview below the sticky tabs). Until someone opens them there, treat the
 admin view as unverified.
+
+## 2026-12-04: Customers page redesign, Segments merged in, creators retirement step 1 (local, designer branch)
+
+Problem: the Customers category had four pages for one job. The old Customers page
+listed every Shopify customer (most had no wishlist), loaded all wishlists on each
+visit and sent debug data to the browser. Segments was a second list of the same
+shoppers. Creators (affiliate commissions) is not a wishlist feature. The designer asked
+to keep only what a wishlist app needs.
+
+After (admin frontend): Customers menu has two tabs: Customers and Data requests.
+- Customers page: four numbers on top (customers with a wishlist, items saved, bought
+  from wishlist, ready to buy); group pills (All, Ready to buy, Saved not bought, Active
+  this week, Came back, VIP) with counts; search by name, email or customer ID; table
+  sortable by saved / bought / last active, 25 per page; Export CSV. Clicking a row opens
+  a side panel with the customer's numbers, groups, an "Open in Shopify" link and two
+  tabs: Saved items (image, variant, current price) and Bought. Close with the X, the
+  dark backdrop or Escape. Group pills and Export show only for stores in the roadmap
+  rollout (as Segments did); other stores get the plain list.
+- Segments page and its download route are deleted; its groups are the pills above.
+- Creators: removed from the menu. The page still opens by direct URL (and from the
+  dashboard card) with a notice that the program is being retired; approving new
+  creators is refused (HTTP 410). Earnings, payments and holds keep working so existing
+  balances can be settled. Step 2 (delete) only after no store has open balances.
+- Dashboard: the creators card shows only when the store has creators, labelled "Being
+  retired" with "N to settle".
+
+Backend: new `app/utils/customers.server.js`. The list now comes from the app database
+(wishlists with a customer ID, capped at 5000 owners / 20000 events in 90 days, purchases
+all time); Shopify is asked for names/emails only for the rows on screen and for search.
+If Shopify is down the list still shows customer IDs. The CSV export lists customer IDs
+and counts only (no names or emails) and is refused (409) when the caps were hit.
+Export permission is `customers.read` (same as the page); before, Segments export needed
+the marketing role. Invalid group/sort/customer values return 400.
+
+No storefront, customer-account extension, database schema, migration, environment or
+external-service configuration change.
+
+Files: new `app/utils/customers.server.js`, `app/routes/app.customers.download.jsx`,
+`tests/customers.test.mjs`; rewritten `app/routes/app.customers.jsx`; changed
+`app/routes/app.creators.jsx`, `app/utils/admin-navigation.js` (Segments and Creators out
+of the menu; `/app/creators` highlights Customers), `app/utils/admin-download.js`
+(customers replaces segments), `app/utils/dashboard.server.js`, `app/styles/analytics.css`;
+deleted `app/routes/app.segments.jsx`, `app/routes/app.segments.download.jsx`. Tests
+updated: `admin-download-routes`, `admin-navigation`, `creator-access`, `admin-markup`,
+`preview-roadmap`, `helpers/render-admin.mjs` (adds `useNavigate`, drops the router-only
+`preventScrollReset` prop from the mock link).
+
+Checks run: rendered list, group and details views from the local demo database with
+synthetic names (37 customers, about 10 ms per load) and reviewed the screenshots.
+`npm run lint`, `npm run typecheck`, `npm test` 714/714, `npm run build` passed.
+Not checked: the page inside the installed store's admin with real Shopify customers,
+search against live Shopify, the panel on a phone, stores with more than 5000 wishlists.
+The designer reported the previous release (Reports simplification) working in the
+store ("shi chal rha h"); that is the designer's report, not a check run here.
+Open question: whether any live store has creators with unpaid balances (decides when
+step 2 can delete Creators).
+
+## 2026-12-04: Creators removed completely (local, designer branch)
+
+The designer confirmed no store has used creators or affiliate commissions, so step 2
+was done in the same change instead of waiting: Creators is deleted, not just hidden.
+
+Admin frontend: the Creators page (`/app/creators`) no longer exists (direct URL gives
+404); the dashboard creators card and its overview slot are gone; "Creator / affiliate"
+is no longer offered as a campaign channel (old campaigns keep their label).
+Backend: order webhooks (`webhooks.order_create.jsx`, `webhooks.orders_updated.jsx`) no
+longer compute creator commissions; `app/utils/affiliates.server.js` is deleted; the
+role rule for `/app/creators` is removed. `app/routes/api.creator-earnings.jsx` is kept as
+a stub that returns an empty list, because storefronts still run the published theme
+extension, whose account dialog shows "My creator earnings" to signed-in shoppers.
+Storefront: the button is removed from `extensions/theme-extension/assets/experience.js`;
+this reaches stores only with the next `shopify app deploy` (not part of the GitHub
+deploy). Database: no change; the creator tables stay (no migration) and privacy erasure
+still cleans them. Customer-account extension and external services: no change.
+
+Files: deleted `app/routes/app.creators.jsx`, `app/utils/affiliates.server.js`,
+`tests/affiliates.test.mjs`, `tests/creator-access.test.mjs`; changed
+`app/routes/api.creator-earnings.jsx`, both order webhooks, `app/utils/dashboard.server.js`,
+`app/routes/app.analytics.jsx`, `app/utils/roles.js`, `app/utils/admin-navigation.js`,
+`app/utils/campaigns.js`, `app/styles/analytics.css`, `scripts/seed-demo.mjs` (no demo
+creators), `extensions/theme-extension/assets/experience.js`, tests `admin-navigation`,
+`admin-client-navigation`, `admin-markup`, `order-reconciliation`, `preview-roadmap`.
+
+Checks run: `npm run lint`, `npm run typecheck`, `npm test` 700/700 (14 creator tests
+removed with the code), `npm run build` passed; demo seed re-run on the local SQLite
+database. Not checked: live stores' data for creator rows (relies on the designer's
+confirmation); the storefront button until the theme extension is redeployed.
