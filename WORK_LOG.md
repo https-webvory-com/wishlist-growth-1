@@ -994,6 +994,37 @@ Changed files:
 
 Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
 
+<!-- push:668ffb2873584035470542f9c67e15b85d3cfb35 -->
+### Push 668ffb2: recorded 2026-12-02T12:19:09.576Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/668ffb2873584035470542f9c67e15b85d3cfb35).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/b715aa0b96a14632cd00e6b09827116fc7ab4ee9...668ffb2873584035470542f9c67e15b85d3cfb35).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [668ffb2](https://github.com/https-webvory-com/wishlist-growth-1/commit/668ffb2873584035470542f9c67e15b85d3cfb35) updated code
+- [006d825](https://github.com/https-webvory-com/wishlist-growth-1/commit/006d82548bb502027cdf9e6f7d299b24811cb23d) docs: record deep audit releases and live verification \[skip ci\]
+- [40abd64](https://github.com/https-webvory-com/wishlist-growth-1/commit/40abd64a60d1f4391e3e3f0370dcae55e568b1ce) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/root.jsx](<app/root.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/styles/admin-navigation.css](<app/styles/admin-navigation.css>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Added: [app/styles/global.css](<app/styles/global.css>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [shopify.app.toml](<shopify.app.toml>).
+- Changed: [shopify.web.toml](<shopify.web.toml>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:b715aa0b96a14632cd00e6b09827116fc7ab4ee9 -->
 ### Push b715aa0: recorded 2026-12-02T06:43:02.989Z
 
