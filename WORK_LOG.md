@@ -959,6 +959,39 @@ Changed files:
 
 Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
 
+<!-- push:92e2d7ba1e534a4e3244203bceb9f24e2a307851 -->
+### Push 92e2d7b: recorded 2026-12-04T07:54:21.147Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/92e2d7ba1e534a4e3244203bceb9f24e2a307851).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/36ae1194057092bb6e0d668e5c7e1a7b386a110c...92e2d7ba1e534a4e3244203bceb9f24e2a307851).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [92e2d7b](https://github.com/https-webvory-com/wishlist-growth-1/commit/92e2d7ba1e534a4e3244203bceb9f24e2a307851) Release dashboard redesign from designer branch
+- [11e63fe](https://github.com/https-webvory-com/wishlist-growth-1/commit/11e63fe829841b05af3a8c12cbec63e1086ddebf) docs: record admin redesign release \[skip ci\]
+- [5f20d28](https://github.com/https-webvory-com/wishlist-growth-1/commit/5f20d28c5fd4a8858af7517883aa00480e00f570) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Added: [app/routes/app.dashboard-data.jsx](<app/routes/app.dashboard-data.jsx>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Changed: [app/styles/settings.css](<app/styles/settings.css>).
+- Added: [app/utils/dashboard-period.js](<app/utils/dashboard-period.js>).
+- Added: [app/utils/dashboard.server.js](<app/utils/dashboard.server.js>).
+- Changed: [package.json](<package.json>).
+- Added: [scripts/seed-demo.mjs](<scripts/seed-demo.mjs>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:36ae1194057092bb6e0d668e5c7e1a7b386a110c -->
 ### Push 36ae119: recorded 2026-12-04T05:57:50.771Z
 
@@ -6812,3 +6845,31 @@ colorblind separation; contrast below 3:1 for two colors, so the chart ships wit
 legend, tooltip and table view). Not yet checked: the screen in the Shopify admin, and
 the real Shopify variant/currency query (the local check used a stubbed response). Not
 committed or deployed.
+
+## 2026-12-04: dashboard redesign released (observed deploy)
+
+Released the dashboard redesign from the designer branch to `main` as commit `92e2d7b`
+("Release dashboard redesign from designer branch"). Only these files came from
+`designer`: `app/routes/app.analytics.jsx`, `app/routes/app.dashboard-data.jsx`,
+`app/utils/dashboard.server.js`, `app/utils/dashboard-period.js`, `app/styles/analytics.css`,
+`app/styles/settings.css`, `package.json` (`seed:demo` script), `scripts/seed-demo.mjs`,
+`tests/admin-markup.test.mjs`, `tests/helpers/render-admin.mjs`, `WORK_LOG.md`. The local
+SQLite `prisma/schema.prisma` and local `shopify.app.toml` / `shopify.web.toml` were left
+out. No migration, environment or Shopify configuration change.
+
+Checks before push (clean worktree of `origin/main` plus those files): eslint clean,
+typecheck passed, `npm test` 740/740 passed, `npm run build` passed.
+
+Deployment: GitHub Actions "Deploy Wishlist" run 47292969044 for `92e2d7b` completed with
+success (2026-12-04 07:56 UTC).
+
+Live checks (from outside the Shopify admin, https://wishlistgrowth.webvory.com):
+`/auth/login` returns 200; `/app` and `/app/dashboard-data` return 410 without a Shopify
+session, as expected for admin-only pages. The live route manifest lists
+`routes/app.dashboard-data`, and the live dashboard browser bundle contains the new
+"At a glance", loading-skeleton and custom-range code and no database or plan-limit code.
+
+Not yet verified: the dashboard inside the installed store's Shopify admin (real numbers,
+skeleton, period and custom range, and that App Bridge authorizes the
+`/app/dashboard-data` request). Until someone opens it there, treat the admin view as
+unverified.
