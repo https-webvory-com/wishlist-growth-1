@@ -918,6 +918,32 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:5166651c36cfe66985d1a9b68201b244191ce981 -->
+### Push 5166651: recorded 2026-12-04T09:20:14.838Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/5166651c36cfe66985d1a9b68201b244191ce981).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/1030a1e0977983ba2db65bbf106c05b93a0b33aa...5166651c36cfe66985d1a9b68201b244191ce981).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [5166651](https://github.com/https-webvory-com/wishlist-growth-1/commit/5166651c36cfe66985d1a9b68201b244191ce981) Merge branch 'designer' of https://github.com/https-webvory-com/wishlist-growth-1 into designer
+- [a151a13](https://github.com/https-webvory-com/wishlist-growth-1/commit/a151a1377fe4456d48bf281f140b7462768aa3e8) Open the dashboard on the last 30 days
+- [98a0f62](https://github.com/https-webvory-com/wishlist-growth-1/commit/98a0f62ce39ba4a50698de83536309ee29cd1d91) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/utils/dashboard.server.js](<app/utils/dashboard.server.js>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:1030a1e0977983ba2db65bbf106c05b93a0b33aa -->
 ### Push 1030a1e: recorded 2026-12-04T07:59:07.201Z
 
