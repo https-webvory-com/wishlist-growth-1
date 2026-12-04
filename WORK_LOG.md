@@ -916,6 +916,68 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:3d1d97cc04d14716836305e1fe63ea5733739581 -->
+### Push 3d1d97c: recorded 2026-12-04T11:00:00.291Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/3d1d97cc04d14716836305e1fe63ea5733739581).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/5166651c36cfe66985d1a9b68201b244191ce981...3d1d97cc04d14716836305e1fe63ea5733739581).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [3d1d97c](https://github.com/https-webvory-com/wishlist-growth-1/commit/3d1d97cc04d14716836305e1fe63ea5733739581) Merge branch 'designer' of https://github.com/https-webvory-com/wishlist-growth-1 into designer
+- [05ae528](https://github.com/https-webvory-com/wishlist-growth-1/commit/05ae52823e7df5ed5b30ee5a3958101b43a60b60) Simplify Reports to what a wishlist app needs
+- [1e57c7c](https://github.com/https-webvory-com/wishlist-growth-1/commit/1e57c7c0608ab366cba72509bf749dcfa67a417d) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/components/ReportKit.js](<app/components/ReportKit.js>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/routes/app.campaign-profit.jsx](<app/routes/app.campaign-profit.jsx>).
+- Changed: [app/routes/app.campaigns.jsx](<app/routes/app.campaigns.jsx>).
+- Changed: [app/routes/app.collection-reports.jsx](<app/routes/app.collection-reports.jsx>).
+- Changed: [app/routes/app.customer-value.jsx](<app/routes/app.customer-value.jsx>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Deleted: app/routes/app.forecasts.jsx (file no longer exists).
+- Deleted: app/routes/app.insights.jsx (file no longer exists).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Changed: [app/routes/app.report-schedules.jsx](<app/routes/app.report-schedules.jsx>).
+- Changed: [app/routes/app.reports.jsx](<app/routes/app.reports.jsx>).
+- Changed: [app/routes/internal.jobs.jsx](<app/routes/internal.jobs.jsx>).
+- Changed: [app/styles/admin-navigation.css](<app/styles/admin-navigation.css>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Changed: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Changed: [app/utils/dashboard.server.js](<app/utils/dashboard.server.js>).
+- Deleted: app/utils/forecast-jobs.server.js (file no longer exists).
+- Deleted: app/utils/intent-model.js (file no longer exists).
+- Changed: [app/utils/reports.js](<app/utils/reports.js>).
+- Changed: [app/utils/roles.js](<app/utils/roles.js>).
+- Deleted: app/utils/sales-forecast.js (file no longer exists).
+- Deleted: app/utils/sales-forecast.server.js (file no longer exists).
+- Deleted: integrations/forecasting/README.md (file no longer exists).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [scripts/seed-demo.mjs](<scripts/seed-demo.mjs>).
+- Changed: [tests/admin-client-navigation.test.mjs](<tests/admin-client-navigation.test.mjs>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/admin-navigation.test.mjs](<tests/admin-navigation.test.mjs>).
+- Changed: [tests/customer-value.test.mjs](<tests/customer-value.test.mjs>).
+- Deleted: tests/forecast-jobs.test.mjs (file no longer exists).
+- Changed: [tests/forecast-scheduler.test.mjs](<tests/forecast-scheduler.test.mjs>).
+- Deleted: tests/helpers/forecast-job-fixture.mjs (file no longer exists).
+- Deleted: tests/intent-model.test.mjs (file no longer exists).
+- Changed: [tests/internal-jobs.test.mjs](<tests/internal-jobs.test.mjs>).
+- Changed: [tests/preview-roadmap.mjs](<tests/preview-roadmap.mjs>).
+- Deleted: tests/preview-sales-forecast.mjs (file no longer exists).
+- Changed: [tests/reports.test.mjs](<tests/reports.test.mjs>).
+- Deleted: tests/sales-forecast.test.mjs (file no longer exists).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:5166651c36cfe66985d1a9b68201b244191ce981 -->
 ### Push 5166651: recorded 2026-12-04T09:20:14.838Z
 
