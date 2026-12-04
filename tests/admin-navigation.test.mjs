@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { adminNavigation, activeAdminGroup, adminGroupHref } from "../app/utils/admin-navigation.js";
+import { adminNavigation, activeAdminGroup, adminGroupHref, menuPath } from "../app/utils/admin-navigation.js";
 import { canRole, permissionForPath } from "../app/utils/roles.js";
 import { isOriginalAdminPath } from "../app/utils/launch-mode.js";
 import { renderAdmin } from "./helpers/render-admin.mjs";
@@ -8,10 +8,16 @@ import { renderAdmin } from "./helpers/render-admin.mjs";
 const full = { hasPlan: true, roadmapFeaturesEnabled: true, access: { role: "owner", configured: true } };
 const pages = groups => groups.flatMap(group => group.pages.map(item => item.href));
 
-test("all existing admin destinations remain reachable through seven categories without duplicate pages", () => {
+test("the menu keeps a wishlist-focused set of pages in seven categories without duplicates", () => {
   const groups = adminNavigation(full), hrefs = pages(groups);
-  assert.equal(groups.length, 7); assert.equal(hrefs.length, 29); assert.equal(new Set(hrefs).size, hrefs.length);
-  for (const href of ["/app", "/app/pricing", "/app/data-requests", "/app/reports", "/app/collection-reports", "/app/campaigns", "/app/campaign-profit", "/app/customer-value", "/app/creators", "/app/insights", "/app/forecasts", "/app/segments", "/app/advertising", "/app/ad-campaigns", "/app/organization", "/app/agency", "/app/experience", "/app/recovery", "/app/offers", "/app/report-schedules", "/app/settings", "/app/customers", "/app/customization", "/app/template_customize", "/app/team", "/app/security", "/app/connections", "/app/branding", "/app/audit"]) assert.ok(hrefs.includes(href), href);
+  assert.equal(groups.length, 7); assert.equal(hrefs.length, 24); assert.equal(new Set(hrefs).size, hrefs.length);
+  for (const href of ["/app", "/app/pricing", "/app/data-requests", "/app/reports", "/app/campaigns", "/app/creators", "/app/segments", "/app/advertising", "/app/ad-campaigns", "/app/organization", "/app/agency", "/app/experience", "/app/recovery", "/app/offers", "/app/report-schedules", "/app/settings", "/app/customers", "/app/customization", "/app/template_customize", "/app/team", "/app/security", "/app/connections", "/app/branding", "/app/audit"]) assert.ok(hrefs.includes(href), href);
+  assert.deepEqual(groups.find(group => group.id === "reports").pages.map(item => item.label), ["Wishlist reports", "Campaigns"]);
+  assert.ok(groups.find(group => group.id === "settings").pages.some(item => item.href === "/app/report-schedules"));
+  // Pages opened from inside a report page are not in the menu but keep its category and highlight.
+  for (const [href, parent] of [["/app/collection-reports", "/app/reports"], ["/app/customer-value", "/app/reports"], ["/app/campaign-profit", "/app/campaigns"]]) {
+    assert.ok(!hrefs.includes(href), href); assert.equal(menuPath(href), parent); assert.equal(activeAdminGroup(groups, href).id, "reports");
+  }
 });
 
 test("category entry points and secondary pages obey each staff role rather than routing to a forbidden first page", () => {
@@ -42,21 +48,21 @@ test("disabled rollout hides every roadmap destination while preserving original
 
 test("direct page URLs resolve their category and keep the active sidebar destination matched to the leaf", () => {
   const groups = adminNavigation(full);
-  assert.equal(activeAdminGroup(groups, "/app/forecasts/").id, "reports");
+  assert.equal(activeAdminGroup(groups, "/app/collection-reports/").id, "reports");
   assert.equal(activeAdminGroup(groups, "/app/campaign-profit").id, "reports");
   assert.equal(activeAdminGroup(groups, "/app/cancel").id, "settings");
-  assert.equal(adminGroupHref(groups[1], "/app/forecasts"), "/app/forecasts");
+  assert.equal(adminGroupHref(groups[1], "/app/collection-reports"), "/app/collection-reports");
   assert.equal(adminGroupHref(groups[0], "/app/recovery"), "/app");
   assert.equal(activeAdminGroup(groups, "/app/unknown"), null);
 });
 
 test("admin layout renders category links and an accessible current-page subnavigation, including plans under Settings", async () => {
-  const html = await renderAdmin("app", { ...full, apiKey: "synthetic", pathname: "/app/forecasts" });
+  const html = await renderAdmin("app", { ...full, apiKey: "synthetic", pathname: "/app/collection-reports" });
   const sidebar = html.match(/<s-app-nav>(.*?)<\/s-app-nav>/s)[1];
   assert.equal((sidebar.match(/<s-link/g) || []).length, 8); assert.match(sidebar, /href="\/app" rel="home"/);
-  assert.match(sidebar, /href="\/app\/forecasts">Reports/);
+  assert.match(sidebar, /href="\/app\/collection-reports">Reports/);
   assert.doesNotMatch(sidebar, />Recovery offers<|>Campaign attribution<|>Audit history</);
-  assert.match(html, /aria-label="Reports pages"/); assert.match(html, /aria-current="page" href="\/app\/forecasts">Sales forecasts/);
+  assert.match(html, /aria-label="Reports pages"/); assert.match(html, /aria-current="page" href="\/app\/reports">Wishlist reports/); assert.doesNotMatch(html, />Sales forecasts<|>Intent insights</);
   const pricing = await renderAdmin("app", { ...full, apiKey: "synthetic", pathname: "/app/pricing" });
   assert.match(pricing, /aria-label="Settings pages"/); assert.match(pricing, /Plans &amp; billing/);
 });

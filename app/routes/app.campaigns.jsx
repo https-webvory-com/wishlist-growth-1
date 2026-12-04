@@ -1,4 +1,3 @@
-import { AdminDownload } from "../components/AdminDownload";
 import { Form, Link, useActionData, useLoaderData } from "react-router";
 import { randomBytes } from "node:crypto";
 import { authenticate } from "../shopify.server";
@@ -13,6 +12,9 @@ import styles from "../styles/analytics.css?url";
 import settingsStyles from "../styles/settings.css?url";
 import { CustomSelect } from "../components/CustomSelect.js";
 import { EmptyState } from "../components/EmptyState.js";
+import { Card, Downloads, Metrics, Notes, PeriodBar, ReportHeader, ReportSkeleton, StatusChip, formatCount, moneyList, usePendingPeriod } from "../components/ReportKit";
+import { useState } from "react";
+import PropTypes from "prop-types";
 export const links = () => [{ rel: "stylesheet", href: styles }, { rel: "stylesheet", href: settingsStyles }];
 export async function loader({ request }) {
   const { session, access } = await authenticate.admin(request), params = new URL(request.url).searchParams, window = reportWindow(params);
@@ -43,36 +45,112 @@ export async function action({ request }) {
   return { success: true };
 }
 export default function Campaigns() {
-  const report = useLoaderData(), result = useActionData(), [head, ...rows] = reportRows(report, "campaigns");
+  const report = useLoaderData(), result = useActionData();
+  const [pending, setPending] = usePendingPeriod(`${report.days}-${report.asOf || ""}`);
+  const campaigns = report.campaigns || [];
   const query = new URLSearchParams({ days: String(report.days), download: "campaigns", ...(report.asOf ? { asOf: report.asOf } : {}) });
-  return <s-page inlineSize="large" heading="Campaign Attribution"><div className="analytics-dashboard"><div className="dashboard-header"><h1 className="dashboard-title">Campaign Performance</h1><p className="dashboard-subtitle">Measure observed wishlist purchases assisted by your registered campaign links.</p></div>
-    {result?.success && <s-banner tone="success">Campaign saved.</s-banner>}
-    <details className="report-methodology">
-      <summary>How campaign attribution works</summary>
-      <p>Consented visits from your tracking link carry a 7-day proof through checkout. Revenue reflects attributed wishlist purchases only.</p>
-      <p>A registered link creates a seven-day proof only when Shopify allows analytics and marketing processing. Wishlist cart lines must carry that proof through checkout. All marked lines of a variant must agree; shared gifts, missing proofs, and ambiguous matches are excluded. Source names are merchant labels, not ad-platform verified revenue, incremental lift or ROI. Pausing stops new visits; existing proofs remain valid until expiry. Visits count distinct wishlist/campaign proofs, not every click.</p>
-    </details>
-    <div className="report-toolbar">
-      <Form method="get" className="report-filter-form">
-        <span className="report-filter-label">Reporting period</span>
-        <div className="period-segmented" role="group" aria-label="Reporting period">
-          {[7, 30, 90, 365].map((days) => (
-            <button
-              key={days}
-              type="submit"
-              name="days"
-              value={String(days)}
-              className={`period-seg-btn${Number(report.days) === days ? " is-active" : ""}`}
-            >
-              {days}D
-            </button>
-          ))}
-        </div>
-      </Form>
-      <Link className="report-btn" to="/app/campaign-profit">Review campaign costs, profit and ROI</Link>
-    </div>
-    {report.canManage && <div className="report-section-card"><h2>Register a campaign</h2><Form method="post"><input type="hidden" name="intent" value="create" /><div className="report-form-grid"><div className="report-field"><label className="report-filter-label" htmlFor="campaign-name">Campaign name</label><input className="report-input" id="campaign-name" name="name" maxLength={80} required /></div><div className="report-field"><label className="report-filter-label" htmlFor="campaign-provider">Source label</label><CustomSelect id="campaign-provider" name="provider" options={CAMPAIGN_PROVIDERS} /></div></div><button type="submit" className="report-btn report-btn--primary">Create tracking link</button></Form><p className="report-cutoff-note" style={{ marginTop: "10px" }}>Use the generated link in your published email or ad campaign. This page does not send email, create an audience, or spend advertising money.</p></div>}
-    <div className="table-card"><div className="card-title-bar"><h2 className="panel-title">Observed campaign item values</h2><div className="report-export-actions"><AdminDownload className="report-export-btn" href={`?${query}`}>Export CSV</AdminDownload><AdminDownload className="report-export-btn" href={`?${query}&format=xlsx`}>Export Excel</AdminDownload></div></div>{rows.length > 0 ? <div className="table-responsive"><table className="luxury-table"><thead><tr>{head.map(label => <th key={label}>{label}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index}>{row.map((value, cell) => <td key={cell}>{String(value ?? "")}</td>)}</tr>)}</tbody></table></div> : <EmptyState icon="megaphone" title="No campaigns registered yet" description="Create a tracking link above to measure wishlist purchases assisted by your email or ad campaigns." />}</div>
-    <s-section heading="Tracking links">{report.campaigns.map(campaign => <div key={campaign.id}><label htmlFor={`link-${campaign.id}`}>{campaign.name} · {campaign.active ? "Active" : "Paused"}</label><input className="premium-settings-input" id={`link-${campaign.id}`} readOnly value={`https://${report.shop}/pages/wishlist?wg_campaign=${campaign.linkToken}`} />{report.canManage && <Form method="post"><input type="hidden" name="intent" value="toggle" /><input type="hidden" name="id" value={campaign.id} /><input type="hidden" name="active" value={campaign.active ? "false" : "true"} /><s-button type="submit">{campaign.active ? "Pause new visits" : "Enable visits"}</s-button></Form>}</div>)}</s-section>
-  </div></s-page>;
+  const visits = campaigns.reduce((sum, row) => sum + (row.visits || 0), 0);
+  const purchases = campaigns.reduce((sum, row) => sum + (row.purchases || 0), 0);
+  const paid = sumByCurrency(campaigns.flatMap(row => row.netRevenue || []));
+  const active = campaigns.filter(row => row.active).length;
+
+  return (
+    <s-page inlineSize="large" heading="Campaigns">
+      <div className="analytics-dashboard rp-page">
+        <ReportHeader title="Campaign links" subtitle="Put a tracking link in an email or ad, then see the wishlist purchases it brings in.">
+          <Link className="rp-head-link" to="/app/campaign-profit">Check profit and ROI →</Link>
+        </ReportHeader>
+        {result?.success && <s-banner tone="success">Campaign saved.</s-banner>}
+        <PeriodBar days={report.days} pending={pending} onPick={setPending} />
+
+        {pending ? <ReportSkeleton /> : <>
+          {campaigns.length > 0 && (
+            <Metrics items={[
+              { label: "Visits from links", value: formatCount(visits), tone: "views", hint: `${active} of ${campaigns.length} links active`, explain: "Shoppers who arrived through one of your links and allowed tracking. Each wishlist counts once per campaign." },
+              { label: "Purchases", value: formatCount(purchases), tone: "carts", explain: "Wishlist purchases that came through a campaign link within 7 days." },
+              { label: "Paid value", value: moneyList(paid), tone: "orders", hint: "After refunds", explain: "Value of those purchases after refunds. Currencies are shown separately." },
+            ]} />
+          )}
+
+          {report.canManage && (
+            <Card title="New campaign link" sub="Name it after your email or ad, choose where it runs, and copy the link into it.">
+              <Form method="post" className="rp-inline-form">
+                <input type="hidden" name="intent" value="create" />
+                <div className="report-field"><label className="report-filter-label" htmlFor="campaign-name">Campaign name</label><input className="report-input" id="campaign-name" name="name" maxLength={80} placeholder="e.g. Spring sale email" required /></div>
+                <div className="report-field"><label className="report-filter-label" htmlFor="campaign-provider">Where it runs</label><CustomSelect id="campaign-provider" name="provider" options={CAMPAIGN_PROVIDERS.map(value => ({ value, label: providerLabel(value) }))} /></div>
+                <button type="submit" className="report-btn report-btn--primary">Create tracking link</button>
+              </Form>
+              <p className="rp-muted">This page does not send email, create an audience, or spend advertising money.</p>
+            </Card>
+          )}
+
+          <Card title="Your campaigns" actions={campaigns.length > 0 ? <Downloads href={`?${query}`} /> : null}>
+            {campaigns.length === 0 ? <EmptyState icon="megaphone" title="No campaigns registered yet" description="Create a tracking link above to measure wishlist purchases assisted by your email or ad campaigns." /> : (
+              <div className="table-responsive">
+                <table className="luxury-table rp-table">
+                  <thead><tr><th>Campaign</th><th>Status</th><th>Visits</th><th>Purchases</th><th>Paid value</th><th>Tracking link</th>{report.canManage && <th><span className="visually-hidden">Actions</span></th>}</tr></thead>
+                  <tbody>
+                    {campaigns.map(campaign => (
+                      <tr key={campaign.id}>
+                        <td><span className="rp-product-text"><span className="rp-product-title">{campaign.name}</span><span className="rp-product-variant">{providerLabel(campaign.provider)}</span></span></td>
+                        <td><StatusChip tone={campaign.active ? "good" : "neutral"}>{campaign.active ? "Active" : "Paused"}</StatusChip></td>
+                        <td>{formatCount(campaign.visits)}</td>
+                        <td>{formatCount(campaign.purchases)}</td>
+                        <td>{moneyList(campaign.netRevenue)}</td>
+                        <td><CopyLink id={`link-${campaign.id}`} url={`https://${report.shop}/pages/wishlist?wg_campaign=${campaign.linkToken}`} /></td>
+                        {report.canManage && (
+                          <td>
+                            <Form method="post">
+                              <input type="hidden" name="intent" value="toggle" /><input type="hidden" name="id" value={campaign.id} /><input type="hidden" name="active" value={campaign.active ? "false" : "true"} />
+                              <button type="submit" className="report-btn rp-toggle-btn">{campaign.active ? "Pause" : "Resume"}</button>
+                            </Form>
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </>}
+
+        <Notes summary="How campaign attribution works">
+          <p>Consented visits from your tracking link carry a 7-day proof through checkout. Revenue reflects attributed wishlist purchases only.</p>
+          <p>A registered link creates a seven-day proof only when Shopify allows analytics and marketing processing. Wishlist cart lines must carry that proof through checkout. All marked lines of a variant must agree; shared gifts, missing proofs, and ambiguous matches are excluded. Source names are merchant labels, not ad-platform verified revenue, incremental lift or ROI. Pausing stops new visits; existing proofs remain valid until expiry. Visits count distinct wishlist/campaign proofs, not every click.</p>
+        </Notes>
+      </div>
+    </s-page>
+  );
 }
+
+const PROVIDER_LABELS = { shopify: "Shopify Email", klaviyo: "Klaviyo", meta: "Meta (Facebook / Instagram)", google: "Google", tiktok: "TikTok", pinterest: "Pinterest", mailchimp: "Mailchimp", omnisend: "Omnisend", creator: "Creator / affiliate", other: "Other" };
+const providerLabel = provider => PROVIDER_LABELS[provider] || provider || "Other";
+
+function sumByCurrency(totals) {
+  const sums = new Map();
+  for (const total of totals) if (total.currency && Number.isFinite(Number(total.amount))) sums.set(total.currency, (sums.get(total.currency) || 0) + Number(total.amount));
+  return [...sums].sort(([a], [b]) => a.localeCompare(b)).map(([currency, amount]) => ({ currency, amount: amount.toFixed(2) }));
+}
+
+// The link, with a one-click copy button.
+function CopyLink({ id, url }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      document.getElementById(id)?.select();
+    }
+  };
+  return (
+    <span className="rp-copy">
+      <label className="visually-hidden" htmlFor={id}>Tracking link</label>
+      <input id={id} className="rp-copy-input" readOnly value={url} onFocus={event => event.target.select()} />
+      <button type="button" className={`rp-copy-btn${copied ? " is-done" : ""}`} onClick={copy}>{copied ? "Copied ✓" : "Copy"}</button>
+    </span>
+  );
+}
+CopyLink.propTypes = { id: PropTypes.string.isRequired, url: PropTypes.string.isRequired };

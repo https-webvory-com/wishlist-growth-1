@@ -204,7 +204,7 @@ async function main() {
   const requester = rows.wishlists.find(w => w.customerId);
   if (requester) await db.dataRequest.create({ data: { id: id(), requestId: `${DEMO}request_1`, shop, customerId: requester.customerId, data: { demo: true, wishlists: 1 }, createdAt: daysAgo(6) } });
 
-  const extras = await seedAdsAndForecast(shop, currency, variants, campaigns);
+  const extras = await seedAds(shop, currency, variants, campaigns);
 
   const count = type => rows.analytics.filter(row => row.eventType === type).length;
   console.log(`Demo data ready for ${shop} (${size}):`);
@@ -212,14 +212,13 @@ async function main() {
   console.log(`  events: ${count("VIEW")} views, ${count("ADD")} adds, ${count("ADD_TO_CART")} cart, ${count("PURCHASE")} purchases, ${count("REMOVE")} removals`);
   console.log(`  ${campaigns.length} campaigns, ${signedLists.length} creators, 14 product alerts, 28 audit entries, 3 report schedules`);
   console.log(`  advertising: ${extras.connections} connections, ${extras.members} audience members, ${extras.drafts} Meta campaign drafts`);
-  console.log(`  forecast: ${extras.forecast}`);
   console.log("Remove it any time with: npm run seed:demo -- --reset");
 }
 
 // Advertising connections hold a placeholder instead of a real encrypted token, so
 // nothing can reach Meta, Google, TikTok or Pinterest. Pressing "Sync now" locally
 // reports a credential error, which is expected.
-async function seedAdsAndForecast(shop, currency, variants, campaigns) {
+async function seedAds(shop, currency, variants, campaigns) {
   const placeholder = "demo-placeholder-not-a-token";
   const connections = [
     { provider: "meta", accountId: "act_1029384756", audienceId: "23851234567890", apiVersion: "v23.0", authMode: "meta_oauth", enabled: true, lastStatus: "requests_processed_not_delivery_confirmed", lastRunAt: daysAgo(1), tokenExpiresAt: new Date(Date.now() + 41 * DAY) },
@@ -249,22 +248,7 @@ async function seedAdsAndForecast(shop, currency, variants, campaigns) {
   ];
   await db.adCampaignDraft.createMany({ data: drafts });
 
-  // Completed background forecast for today's UTC window. It is valid until the next
-  // UTC midnight; after that the page asks for a fresh forecast. Run the seed again.
-  let forecast = "skipped: this store already has a real forecast job";
-  if (!await db.forecastJob.findUnique({ where: { shop } })) {
-    const end = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z"), start = new Date(end.getTime() - 56 * DAY);
-    const job = await db.forecastJob.create({ data: { id: id(), shop, runKey: token(), status: "completed", windowStart: start, windowEnd: end, requestedAt: new Date(Date.now() - 20 * 60000), completedAt: new Date(Date.now() - 4 * 60000), nextAttemptAt: new Date(), orders: 164, excludedOrders: 9, unassignedUnits: 3, state: {} } });
-    const weekly = d => [0.8, 0.9, 1, 1, 1.15, 1.4, 1.25][(start.getUTCDay() + d) % 7];
-    const series = variants.slice(0, 24).map((v, index) => {
-      const level = [3, 2, 1.5, 1, 0.7, 0.4, 0.2][index % 7];
-      return { id: id(), jobId: job.id, kind: "variant", key: `gid://shopify/ProductVariant/${v.variantId}`, days: Array.from({ length: 56 }, (_, d) => Math.max(0, Math.round(level * weekly(d) * (0.7 + rand() * 0.6) * (index % 5 === 4 ? rand() * 3 : 1)))) };
-    });
-    series.push({ id: id(), jobId: job.id, kind: "currency", key: currency, days: Array.from({ length: 56 }, (_, d) => Math.round(820 * weekly(d) * (0.85 + rand() * 0.3) * (1 + d / 200) * 100) / 100) });
-    await db.forecastSeries.createMany({ data: series });
-    forecast = `completed job with ${series.length - 1} variants and ${currency} subtotals for today (UTC)`;
-  }
-  return { connections: connections.length, members: members.length, drafts: drafts.length, forecast };
+  return { connections: connections.length, members: members.length, drafts: drafts.length };
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => db.$disconnect());

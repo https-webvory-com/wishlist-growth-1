@@ -92,9 +92,57 @@ export async function loadReports(db, shop, window) {
   const snapshotByVariant = new Map(snapshots.map(row => [row.variantId, row]));
   const stock = stockGroups.map(row => {
     const item = snapshotByVariant.get(row.variantId);
-    return { ...row, count: row._count._all, title: item?.variantItem?.product_title || row.productId, inventory: item?.lastInventoryCount ?? null, options: item?.variantItem?.options || [] };
+    // A variant can still be bought at 0 stock when Shopify does not track its inventory or
+    // keeps selling when out of stock; the snapshot's `available` says so. Its stock number
+    // then says nothing about selling out, so it counts as unknown, not out of stock.
+    const recorded = item?.lastInventoryCount ?? null;
+    const sellableAtZero = recorded !== null && recorded <= 0 && item?.variantItem?.available === true;
+    return { ...row, count: row._count._all, title: item?.variantItem?.product_title || row.productId, inventory: sellableAtZero ? null : recorded, options: item?.variantItem?.options || [] };
   });
-  return { ...summarizeReports(events, stock, window.days), days: window.days, asOf: window.to.toISOString(), cohorts: summarizeCohorts(cohortEvents.slice(0, 20000), window, cohortEvents.length > 20000) };
+  const truncated = cohortEvents.length > 20000;
+  return {
+    ...summarizeReports(events, stock, window.days), days: window.days, asOf: window.to.toISOString(),
+    cohorts: summarizeCohorts(cohortEvents.slice(0, 20000), window, truncated),
+    // Display-only extras for the Reports screen; exports do not use them.
+    catalog: reportCatalog(snapshots),
+    trend: truncated ? null : dailyTrend(cohortEvents, window),
+  };
+}
+
+// Product name and photo per saved variant, from the snapshot stored when it was saved.
+export function reportCatalog(snapshots) {
+  const catalog = {};
+  for (const row of snapshots) {
+    const item = row.variantItem || {};
+    if (!row.variantId || !item.product_title) continue;
+    const variant = item.variant_title && item.variant_title !== "Default Title" ? item.variant_title : null;
+    catalog[row.variantId] = { title: item.product_title, variant, image: typeof item.product_image === "string" ? item.product_image : null };
+  }
+  return catalog;
+}
+
+// Events per UTC day for the chart, from the events already loaded for cohorts.
+export function dailyTrend(events, window) {
+  const day = date => new Date(date).toISOString().slice(0, 10);
+  const first = Date.UTC(window.from.getUTCFullYear(), window.from.getUTCMonth(), window.from.getUTCDate());
+  const days = [];
+  for (let time = first; time <= window.to.getTime(); time += 86400000) days.push({ date: day(time), views: 0, saves: 0, carts: 0, orders: 0 });
+  const byDate = new Map(days.map(row => [row.date, row]));
+  const key = { VIEW: "views", ADD: "saves", ADD_TO_CART: "carts", PURCHASE: "orders" };
+  for (const event of events) {
+    const row = byDate.get(day(event.createdAt));
+    if (row && key[event.eventType]) row[key[event.eventType]] += 1;
+  }
+  return { days };
+}
+
+// Event totals for the period of the same length just before this one, for "vs before".
+export async function previousTotals(db, shop, window) {
+  const length = window.to.getTime() - window.from.getTime();
+  const rows = await db.analytics.groupBy({ by: ["eventType"], where: { shop, createdAt: { gte: new Date(window.from.getTime() - length), lt: window.from } }, _count: { _all: true } });
+  const totals = { VIEW: 0, ADD: 0, ADD_TO_CART: 0, PURCHASE: 0 };
+  for (const row of rows) if (Object.hasOwn(totals, row.eventType)) totals[row.eventType] = row._count._all;
+  return totals;
 }
 
 export function reportRows(report, type) {

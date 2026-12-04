@@ -35,7 +35,6 @@ for (const [route, data] of [
   ["app.creators", { creators: [{ id: "creator1", publicName: "Style Studio", active: true, rate: 10, commissionBps: 1000, link: "https://example.test/pages/wishlist", balances: [{ currency: "USD", earned: "12.300001", paid: "5.000000", balance: "7.300001", held: false }] }], lists: [{ id: "list1", name: "Summer styles" }], canManage: true, canPay: true, operationId: "12345678-1234-1234-1234-123456789abc" }],
   ["app.audit", { entries: [], page: 1, action: "", hasNext: false }],
   ["app.organization", { stores: [], writable: ["fixture.myshopify.com"], operationId: "12345678-1234-1234-1234-123456789abc" }],
-  ["app.insights", { demand: [], model: { available: false, reason: "More mature history is needed before evaluating predictions." }, truncated: false }],
   ["app.report-schedules", { schedules: [], flowEnabled: false, nextDefault: "2026-10-28T12:00" }],
   ["app.segments", { segment: "wishlist", rows: [], total: 0, truncated: false, counts: {} }],
   ["app.customer-value", { ...summarizeCustomerValue([{ id: "fixture-owner", customerId: "42", _count: { items: 2 } }, { id: "fixture-second", customerId: "43", _count: { items: 1 } }], [{ id: "gid://shopify/Customer/42", amountSpent: { amount: "125.500001", currencyCode: "USD" }, numberOfOrders: "3" }], []), incomplete: false, after: "", hasNext: false }],

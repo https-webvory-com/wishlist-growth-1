@@ -1,6 +1,7 @@
-import { AdminDownload } from "../components/AdminDownload";
 import { EmptyState } from "../components/EmptyState.js";
-import { Form, useLoaderData } from "react-router";
+import { Link, useLoaderData } from "react-router";
+import { useState } from "react";
+import { Card, Downloads, Meter, Metrics, Notes, PeriodBar, ReportHeader, ReportSkeleton, SortHeader, formatCount, moneyList, usePendingPeriod } from "../components/ReportKit";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { loadReports, reportWindow, reportRows, csv } from "../utils/reports";
@@ -22,32 +23,86 @@ export async function loader({ request }) {
   return report;
 }
 export default function CollectionReports() {
-  const report = useLoaderData(), [head, ...rows] = reportRows(report, "collections");
+  const report = useLoaderData();
+  const [pending, setPending] = usePendingPeriod(`${report.days}-${report.asOf || ""}`);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState("adds");
+  const [limit, setLimit] = useState(25);
+  const collections = report.collections || [];
   const exportQuery = new URLSearchParams({ days: String(report.days), download: "collections", ...(report.asOf ? { asOf: report.asOf } : {}) });
-  return <s-page inlineSize="large" heading="Collection Reports"><div className="analytics-dashboard"><div className="dashboard-header"><h1 className="dashboard-title">Collection Performance</h1><p className="dashboard-subtitle">Compare wishlist activity and observed item values across collections.</p></div>
-    <div className="report-toolbar">
-      <Form method="get" className="report-filter-form">
-        <span className="report-filter-label">Reporting period</span>
-        <div className="period-segmented" role="group" aria-label="Reporting period">
-          {[7, 30, 90, 365].map((days) => (
-            <button
-              key={days}
-              type="submit"
-              name="days"
-              value={String(days)}
-              className={`period-seg-btn${Number(report.days) === days ? " is-active" : ""}`}
-            >
-              {days}D
-            </button>
-          ))}
-        </div>
-      </Form>
-    </div>
-    <details className="report-methodology">
-      <summary>How collection attribution works</summary>
-      <p>Products are grouped by their current Shopify collections (a product in multiple collections appears in each, so collection totals shouldn&apos;t be summed). Paid values reflect refunds and cancellations, with currencies shown separately.</p>
-    </details>
-    {report.incomplete && <s-banner tone="warning">Collection data is incomplete. Mapped {report.mapped} of {report.requested} products; membership pages may also be partial. Export is disabled. Try again or use a shorter period.</s-banner>}
-    <div className="table-card"><div className="card-title-bar"><h2 className="panel-title">Collection activity and revenue</h2>{!report.incomplete && <div className="report-export-actions"><AdminDownload className="report-export-btn" href={`?${exportQuery}`}>Export CSV</AdminDownload><AdminDownload className="report-export-btn" href={`?${exportQuery}&format=xlsx`}>Export Excel</AdminDownload></div>}</div>{rows.length > 0 ? <div className="table-responsive"><table className="luxury-table"><thead><tr>{head.map(text => <th key={text}>{text}</th>)}</tr></thead><tbody>{rows.slice(0, 100).map((row, index) => <tr key={index}>{row.map((value, cell) => <td key={cell}>{String(value ?? "")}</td>)}</tr>)}</tbody></table></div> : <EmptyState icon="folder" title="No collection activity in this period" description="Collection metrics will appear once shoppers view or save products in your Shopify collections." />}{rows.length > 100 && <p className="report-cutoff-note" style={{ marginTop: "10px" }}>Showing 100 rows. Export for all mapped rows.</p>}</div>
-  </div></s-page>;
+  const needle = query.trim().toLowerCase();
+  const rows = collections.filter(row => !needle || String(row.title || "").toLowerCase().includes(needle)).sort((a, b) => b[sort] - a[sort] || b.adds - a.adds);
+  const maxAdds = Math.max(1, ...collections.map(row => row.adds));
+  const top = collections[0];
+  const pick = column => { setSort(column); setLimit(25); };
+
+  return (
+    <s-page inlineSize="large" heading="Collections">
+      <div className="analytics-dashboard rp-page">
+        <ReportHeader title="Collections" subtitle="Which of your collections shoppers save from, and which ones turn saves into sales.">
+          <Link className="rp-head-link" to="/app/reports">← Wishlist reports</Link>
+        </ReportHeader>
+        <PeriodBar days={report.days} pending={pending} onPick={setPending} />
+        {report.incomplete && <s-banner tone="warning">Collection data is incomplete. Mapped {report.mapped} of {report.requested} products; membership pages may also be partial. Export is disabled. Try again or use a shorter period.</s-banner>}
+
+        {pending ? <ReportSkeleton /> : <>
+          {collections.length > 0 && (
+            <Metrics items={[
+              { label: "Collections with activity", value: formatCount(collections.length), tone: "views", explain: "Collections that contain at least one product shoppers viewed or saved in this period." },
+              { label: "Most saved collection", value: top.title || "Untitled", tone: "saves", hint: `${formatCount(top.adds)} saves · ${formatCount(top.products)} products` },
+              { label: "Best at turning saves into sales", value: bestConverter(collections)?.title || "—", tone: "orders", hint: bestConverter(collections) ? `${bestConverter(collections).conversion}% of saves bought` : "Needs at least 5 saves" },
+            ]} />
+          )}
+
+          <Card title="Collection performance" sub="A product in several collections counts in each of them." actions={!report.incomplete && collections.length > 0 ? <Downloads href={`?${exportQuery}`} /> : null}>
+            {collections.length === 0 ? <EmptyState icon="folder" title="No collection activity in this period" description="Collection metrics will appear once shoppers view or save products in your Shopify collections." /> : <>
+              {collections.length > 8 && (
+                <div className="rp-table-tools">
+                  <label className="rp-search"><span className="visually-hidden">Search collections</span><input type="search" placeholder="Search collections" value={query} onChange={event => { setQuery(event.target.value); setLimit(25); }} /></label>
+                  <span className="rp-muted">{formatCount(rows.length)} collection{rows.length === 1 ? "" : "s"} · click a column to sort</span>
+                </div>
+              )}
+              <div className="table-responsive top-products-scroll">
+                <table className="luxury-table rp-table">
+                  <thead>
+                    <tr>
+                      <th>Collection</th>
+                      <SortHeader label="Saved" column="adds" sort={sort} onSort={pick} />
+                      <SortHeader label="Added to cart" column="carts" sort={sort} onSort={pick} />
+                      <SortHeader label="Bought" column="purchases" sort={sort} onSort={pick} />
+                      <SortHeader label="Saved → bought" column="conversion" sort={sort} onSort={pick} />
+                      <th>Paid value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.slice(0, limit).map(row => (
+                      <tr key={row.collectionId}>
+                        <td><span className="rp-product-text"><span className="rp-product-title">{row.title || "Untitled collection"}</span><span className="rp-product-variant">{formatCount(row.products)} product{row.products === 1 ? "" : "s"} with activity</span></span></td>
+                        <td><span className="rp-inline-bar"><Meter value={(row.adds / maxAdds) * 100} tone="saves" label={`${row.adds} saves`} /><strong className="tone-saves">{formatCount(row.adds)}</strong></span></td>
+                        <td>{formatCount(row.carts)}</td>
+                        <td>{formatCount(row.purchases)}</td>
+                        <td><span className="rp-inline-bar"><Meter value={row.conversion} label={`${row.conversion}% of saves were bought`} />{row.conversion}%</span></td>
+                        <td>{moneyList(row.netRevenue)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {!rows.length && <p className="rp-muted">No collection matches “{query}”.</p>}
+              {rows.length > limit && <button type="button" className="rp-more" onClick={() => setLimit(value => value + 25)}>Show {Math.min(25, rows.length - limit)} more</button>}
+            </>}
+          </Card>
+        </>}
+
+        <Notes summary="How collection attribution works">
+          <p>Products are grouped by their current Shopify collections (a product in multiple collections appears in each, so collection totals shouldn&apos;t be summed). Paid values reflect refunds and cancellations, with currencies shown separately.</p>
+        </Notes>
+      </div>
+    </s-page>
+  );
+}
+
+// The collection that turns the largest share of saves into purchases (5 saves or more).
+function bestConverter(collections) {
+  return collections.filter(row => row.adds >= 5 && row.purchases > 0).sort((a, b) => b.conversion - a.conversion || b.adds - a.adds)[0] || null;
 }

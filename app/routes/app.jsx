@@ -1,9 +1,10 @@
-import { Link, Outlet, useLoaderData, useLocation, useRouteError } from "react-router";
+import { Link, Outlet, useLoaderData, useLocation, useNavigation, useRouteError } from "react-router";
+import { useEffect, useState } from "react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
-import { adminNavigation, activeAdminGroup, adminGroupHref } from "../utils/admin-navigation";
+import { adminNavigation, activeAdminGroup, adminGroupHref, menuPath } from "../utils/admin-navigation";
 import { roadmapForShop } from "../utils/rollout.server";
 import navigationStyles from "../styles/admin-navigation.css?url";
 
@@ -37,9 +38,25 @@ export const loader = async ({ request }) => {
 export default function App() {
   const { apiKey, hasPlan, access, roadmapFeaturesEnabled } = useLoaderData();
   const { pathname } = useLocation();
+  const currentPath = pathname.replace(/\/+$/, "") || "/";
+  // Opening another page: its data loads before it can show. Until then a grey skeleton
+  // takes the page's place (after a short pause, so quick pages do not flash it), and the
+  // side panel already highlights the page that is opening.
+  const routerNavigation = useNavigation();
+  const nextPath = routerNavigation.state === "loading" && routerNavigation.location ? routerNavigation.location.pathname.replace(/\/+$/, "") || "/" : null;
+  const openingPath = nextPath && nextPath !== currentPath ? nextPath : null;
+  const [showSkeleton, setShowSkeleton] = useState(false);
+  useEffect(() => {
+    if (!openingPath) {
+      setShowSkeleton(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => setShowSkeleton(true), 150);
+    return () => clearTimeout(timer);
+  }, [openingPath]);
   const navigation = adminNavigation({ access, hasPlan, roadmapFeaturesEnabled });
-  const activeGroup = activeAdminGroup(navigation, pathname);
-  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
+  const activeGroup = activeAdminGroup(navigation, openingPath || pathname);
+  const normalizedPath = openingPath || currentPath;
   const hasSectionPanel = Boolean(activeGroup && activeGroup.pages.length > 1);
 
   return (
@@ -55,36 +72,48 @@ export default function App() {
         <s-banner tone="info">Ask the app owner to assign a role to Shopify staff ID {access.staffId || "unavailable"}.</s-banner>
       )}
 
-      <div className={hasSectionPanel ? "admin-section-layout" : "admin-section-layout admin-section-layout--single"}>
-        <div className="admin-section-panel-slot">
-          {hasSectionPanel && (
-            <aside className="admin-section-panel" aria-label={`${activeGroup.label} navigation`}>
-              <p className="admin-section-panel__title">{activeGroup.label}</p>
-              <nav className="admin-section-panel__nav" aria-label={`${activeGroup.label} pages`}>
-                {activeGroup.pages.map((item) => {
-                  const isCurrent =
-                    normalizedPath === item.href ||
-                    (item.href === "/app/pricing" && normalizedPath === "/app/cancel") ||
-                    (item.href === "/app" && normalizedPath === "/app/analytics");
-                  return (
-                    <Link
-                      key={item.href}
-                      className="admin-section-panel__link"
-                      to={item.href}
-                      aria-current={isCurrent ? "page" : undefined}
-                    >{item.label}</Link>
-                  );
-                })}
-              </nav>
-            </aside>
-          )}
-        </div>
+      <div className="admin-section-layout">
+        {hasSectionPanel && (
+          <nav className="admin-tabs" aria-label={`${activeGroup.label} pages`}>
+            <div className="admin-tabs__inner">
+              {activeGroup.pages.map((item) => (
+                <Link
+                  key={item.href}
+                  className="admin-tabs__link"
+                  to={item.href}
+                  aria-current={menuPath(normalizedPath) === item.href ? "page" : undefined}
+                >{item.label}</Link>
+              ))}
+            </div>
+          </nav>
+        )}
 
         <div className="admin-section-content">
-          <Outlet />
+          {showSkeleton && openingPath ? <PageSkeleton /> : <Outlet />}
         </div>
       </div>
     </AppProvider>
+  );
+}
+
+// Grey placeholder shown while another admin page loads its data.
+function PageSkeleton() {
+  const bar = (width, height = 12, extra = "") => <span className={`app-skel ${extra}`} style={{ width, height }} />;
+  return (
+    <div className="app-page-skeleton" role="status" aria-live="polite" aria-busy="true">
+      <span className="app-skel-sr">Loading page…</span>
+      <div aria-hidden="true">
+        <div className="app-skel-head">{bar(260, 28)}{bar(380, 14)}</div>
+        <div className="app-skel-card app-skel-toolbar">{bar(70, 12)}{bar(220, 30, "app-skel-pill")}{bar(180, 12)}</div>
+        <div className="app-skel-grid">
+          {[0, 1, 2, 3].map(index => <div key={index} className="app-skel-card">{bar("45%", 12)}{bar(80, 30)}{bar("70%", 10)}</div>)}
+        </div>
+        <div className="app-skel-card">
+          {bar(200, 18)}
+          {[0, 1, 2, 3, 4].map(index => <div key={index} className="app-skel-row">{bar(40, 40, "app-skel-thumb")}<span className="app-skel-row-text">{bar("55%", 12)}{bar("30%", 10)}</span>{bar(70, 12)}</div>)}
+        </div>
+      </div>
+    </div>
   );
 }
 

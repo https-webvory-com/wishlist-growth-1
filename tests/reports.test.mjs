@@ -3,7 +3,7 @@ import test from "node:test";
 import path from "node:path";
 import ts from "typescript";
 import { load, root } from "./helpers/modules.mjs";
-import { csv, loadReports, reportRows, reportWindow, summarizeReports } from "../app/utils/reports.js";
+import { csv, dailyTrend, loadReports, previousTotals, reportRows, reportWindow, summarizeReports } from "../app/utils/reports.js";
 
 test("report period boundaries are deterministic and invalid windows are rejected", () => {
   const now = new Date("2026-10-27T12:00:00Z");
@@ -126,4 +126,50 @@ test("cohort download route authenticates, fixes the cutoff and protects CSV and
   oversized = true; await assert.rejects(run("csv"), error => error.status === 409);
   denied = true; await assert.rejects(run("csv"), error => error.status === 403);
   assert.equal(queries.length, 3); assert.equal(authenticated, 4);
+});
+
+test("reports treat stock of 0 as sold out only when the variant can no longer be bought", async () => {
+  const snapshot = (variantId, lastInventoryCount, available, extra = {}) => ({ variantId, lastInventoryCount, variantItem: { product_title: `Dress ${variantId}`, variant_title: "Red / S", product_image: "https://cdn.shopify.com/a.jpg", available, options: [{ name: "Size", value: "S" }], ...extra } });
+  const db = {
+    analytics: { groupBy: async () => [], findMany: async () => [] },
+    wishlistItem: {
+      groupBy: async () => ["sold", "untracked", "low", "unknown"].map(variantId => ({ productId: `p-${variantId}`, variantId, _count: { _all: 3 } })),
+      findMany: async () => [snapshot("sold", 0, false), snapshot("untracked", 0, true), snapshot("low", 1, true), { variantId: "unknown", lastInventoryCount: null, variantItem: { product_title: "Dress unknown", variant_title: "Default Title" } }],
+    },
+  };
+  const report = await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams("days=7")));
+  const status = Object.fromEntries(report.inventory.map(row => [row.variantId, [row.restockReview, row.inventory, row.outOfStock]]));
+  assert.deepEqual(status.sold, ["Review restocking", 0, true]);
+  assert.deepEqual(status.untracked, ["Check inventory", null, false]);
+  assert.deepEqual(status.low, ["Review saved demand", 1, false]);
+  assert.deepEqual(status.unknown, ["Check inventory", null, false]);
+  assert.equal(report.optionDemand.find(row => row.value === "S").outOfStock, 3);
+  assert.deepEqual(report.catalog.sold, { title: "Dress sold", variant: "Red / S", image: "https://cdn.shopify.com/a.jpg" });
+  assert.deepEqual(report.catalog.unknown, { title: "Dress unknown", variant: null, image: null });
+});
+
+test("reports build a daily chart from loaded events and compare with the period before", async () => {
+  const window = { from: new Date("2026-11-01T12:00:00Z"), to: new Date("2026-11-03T12:00:00Z"), days: 2 };
+  const trend = dailyTrend([
+    { eventType: "VIEW", createdAt: "2026-11-01T13:00:00Z" }, { eventType: "ADD", createdAt: "2026-11-02T01:00:00Z" },
+    { eventType: "ADD", createdAt: "2026-11-02T23:00:00Z" }, { eventType: "PURCHASE", createdAt: "2026-11-03T08:00:00Z" },
+    { eventType: "REMOVE", createdAt: "2026-11-03T09:00:00Z" },
+  ], window);
+  assert.deepEqual(trend.days, [
+    { date: "2026-11-01", views: 1, saves: 0, carts: 0, orders: 0 },
+    { date: "2026-11-02", views: 0, saves: 2, carts: 0, orders: 0 },
+    { date: "2026-11-03", views: 0, saves: 0, carts: 0, orders: 1 },
+  ]);
+  let query;
+  const totals = await previousTotals({ analytics: { groupBy: async input => { query = input; return [{ eventType: "ADD", _count: { _all: 4 } }, { eventType: "REMOVE", _count: { _all: 9 } }]; } } }, "a.myshopify.com", window);
+  assert.deepEqual(totals, { VIEW: 0, ADD: 4, ADD_TO_CART: 0, PURCHASE: 0 });
+  assert.equal(query.where.shop, "a.myshopify.com");
+  assert.equal(query.where.createdAt.gte.toISOString(), "2026-10-30T12:00:00.000Z");
+  assert.equal(query.where.createdAt.lt, window.from);
+});
+
+test("oversized periods hide the daily chart instead of drawing a partial one", async () => {
+  const db = { analytics: { groupBy: async () => [], findMany: async () => Array.from({ length: 20001 }, () => ({ eventType: "ADD", createdAt: "2026-11-02T00:00:00Z" })) }, wishlistItem: { groupBy: async () => [], findMany: async () => [] } };
+  const report = await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams()));
+  assert.equal(report.trend, null);
 });
