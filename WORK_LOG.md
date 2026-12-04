@@ -101,7 +101,7 @@ separate delivery paths; see the deployment section before publishing.
 | Plan price actually sent to Shopify | `app/billingPlanText/planDetails.js`, `app/shopify.server.js` | `text.js` also displays prices; keep all three consistent | Backend release; test using Shopify test billing |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
 | Shared admin look: Jost font, empty states, custom dropdown/date controls | `app/root.jsx`, `app/styles/global.css`, `app/components/EmptyState.js`, `app/components/CustomSelect.js`, `app/components/CustomDateTime.js` | Explanations and limitations stay on each screen, usually inside a collapsible `report-methodology` box; `tests/admin-markup.test.mjs` checks the important wording | Backend/admin release; check every report in empty and filled states and on narrow screens |
-| Analytics page layout, cards and date display | `app/routes/app.analytics.jsx`, `app/styles/analytics.css` | The same route's loader calculates values; dates use consistent UTC text until hydration, then browser-local formatting | Backend release; compare figures, reload and refresh across time zones |
+| Dashboard (`/app`): headline numbers, trend chart, shopper journey, top products, recent activity, "Needs your attention", App overview and loading skeleton | `app/routes/app.analytics.jsx` (page), `app/utils/dashboard.server.js` (what each number counts), `app/routes/app.dashboard-data.jsx` (sends the numbers to the page), `app/styles/analytics.css` | The same route's loader calculates values; dates use consistent UTC text until hydration, then browser-local formatting | Backend release; compare figures, reload and refresh across time zones |
 | Enable a store for roadmap features or roll it back | `app/utils/launch-mode.js`, `app/utils/rollout.server.js`, `extensions/theme-extension/assets/roadmap-loader.js` | Authenticated shop allowlist, admin/proxy access, recovery enrollment and scoped worker; `wishlist-roadmap.liquid` loads storefront assets once | Set `APP_ROADMAP_SHOPS` only after migrations/backend/extension release and provider checks; keep cleanup worker for pending audience erasure |
 | Unique wishlist-owner conversion cohorts and activity retention | `app/utils/cohorts.js`, `app/utils/reports.js`, `app/routes/app.reports.jsx` | Same-variant ordered 14-day funnel, complete UTC day retention, bounded source events; CSV/Excel and Flow schedule links | Apply cohort_event_window index migration before backend release; test duplicate, pending, refunded, unknown and oversized windows |
 | Product/customer intent/inventory reports and CSV/Excel downloads | `app/routes/app.reports.jsx`, `app/utils/reports.js`, `app/utils/spreadsheet.server.js` | Existing analytics stylesheet; reports use event counts and separate currency totals | Backend release; controlled events, export safety, reporting windows, empty states |
@@ -401,6 +401,8 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/flow.server.js` | Sends Shopify Flow trigger events and validates mutation results |
 | `app/utils/privacy.server.js` | Builds customer exports and deletes customer/shop records in order |
 | `app/utils/revenue.server.js` | Exact discounted order-value arithmetic, marked variant aggregation, and shop-scoped currency totals |
+| `app/utils/dashboard.server.js`, `app/routes/app.dashboard-data.jsx` | Dashboard (`/app`) numbers: selected period, headline counts and previous period, top saved products with Shopify details, recent activity, daily trend, revenue, plan usage and app-area status; served to the page by `/app/dashboard-data` after the page appears. `DASHBOARD_DEV_DELAY_MS` (local only) delays them to review the loading skeleton |
+| `app/utils/dashboard-period.js` | Browser-safe dashboard date helpers: UTC day text, custom date range checking, chart event cap |
 | `app/utils/order-reconciliation.server.js` | Exact recorded refund arithmetic and ordered, shop-scoped payment/cancellation reconciliation; ambiguous states stay unknown |
 | `app/utils/collection-reports.server.js`, `app/routes/app.collection-reports.jsx` | Bounded live current collection mapping and precise overlapping revenue/event rollups; incomplete membership disables exports |
 | `app/utils/customer-value.server.js`, `app/routes/app.customer-value.jsx` | Shopify lifetime spend/order counts, exact mean spend per order, explicit page-only repeat-purchaser share, private CSV/Excel exports and safe unavailable states |
@@ -497,6 +499,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/routes/api.unsubscribe.jsx` | Shop-bound email opt-out confirmation and POST mutation |
 | `app/routes/internal.recovery.jsx` | Installed-shop, secret-authenticated cron endpoint; rejects missing/short secrets |
 | `scripts/run-recovery.mjs` | Runs one bounded recovery batch through the HTTPS cron endpoint |
+| `scripts/seed-demo.mjs` (`npm run seed:demo`) | Local-only demo data for designing admin screens: wishlists, items, view/add/cart/purchase/remove events, campaigns, creators, alerts, audit entries, schedules and a data request. Refuses any non-SQLite `DATABASE_URL`; every row id starts with `demo_`; `--reset` removes only those rows; `--size=small/medium/large` |
 | `extensions/theme-extension/assets/experience.js` | DOM-safe named/gift-list dialog, channel links, comparison, recent views, cart save-for-later, and view tracking |
 | `extensions/theme-extension/assets/experience.css` | Theme-variable-based drawer/controls and mobile sticky-button styles |
 
@@ -780,6 +783,11 @@ need technical review even when this guide identifies the correct file.
 4. Run `npm install`, then `npm run setup`, then `npm run dev`.
 5. Open the preview URL from Shopify CLI and verify you are on the intended test store.
 
+To see admin screens with data on a local SQLite database, run `npm run seed:demo`
+(remove it with `npm run seed:demo -- --reset`). It reads products from the dev store
+through the stored offline session; if that token has expired, open the app once with
+`npm run dev` and run it again. Without store access it uses a sample catalog.
+
 `npm run setup` generates the Prisma client and applies pending migrations. It is not a
 harmless preview command when `DATABASE_URL` points to production.
 `shopify.app.wishlist-growth-stagging.toml` is separate; verify its app URL/scopes rather
@@ -983,6 +991,37 @@ Changed files:
 - Changed: [tests/recovery-provider-settings.test.mjs](<tests/recovery-provider-settings.test.mjs>).
 - Changed: [tests/reports.test.mjs](<tests/reports.test.mjs>).
 - Changed: [tests/sales-forecast.test.mjs](<tests/sales-forecast.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
+<!-- push:668ffb2873584035470542f9c67e15b85d3cfb35 -->
+### Push 668ffb2: recorded 2026-12-02T12:19:09.576Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/668ffb2873584035470542f9c67e15b85d3cfb35).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/b715aa0b96a14632cd00e6b09827116fc7ab4ee9...668ffb2873584035470542f9c67e15b85d3cfb35).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [668ffb2](https://github.com/https-webvory-com/wishlist-growth-1/commit/668ffb2873584035470542f9c67e15b85d3cfb35) updated code
+- [006d825](https://github.com/https-webvory-com/wishlist-growth-1/commit/006d82548bb502027cdf9e6f7d299b24811cb23d) docs: record deep audit releases and live verification \[skip ci\]
+- [40abd64](https://github.com/https-webvory-com/wishlist-growth-1/commit/40abd64a60d1f4391e3e3f0370dcae55e568b1ce) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/root.jsx](<app/root.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/styles/admin-navigation.css](<app/styles/admin-navigation.css>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Added: [app/styles/global.css](<app/styles/global.css>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [shopify.app.toml](<shopify.app.toml>).
+- Changed: [shopify.web.toml](<shopify.web.toml>).
 
 Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
 
@@ -6565,3 +6604,170 @@ returned 302 to `/app`, `/auth/login` returned 200, and the served page loaded t
 `global.css` asset and the Jost font. The redesigned screens inside the installed
 Shopify admin have not yet been checked; that check remains open. This follow-up
 changes documentation only (checked with git diff --check).
+
+## 2026-12-04: local demo data for admin design work
+
+Problem: the designer's local SQLite database had no wishlist activity, so admin screens
+showed only empty states. Without production access, live data cannot be copied, and it
+should not be, because it contains customer personal information.
+
+Change: new `scripts/seed-demo.mjs` and the `seed:demo` npm script. It writes data in the
+same format the app writes in production (ADD/ADD_TO_CART/PURCHASE/VIEW/REMOVE events,
+variant snapshots, paid/refunded/partially refunded/pending/unknown purchase states,
+campaign touches, creators with earnings and payouts). Products come from the dev store
+when its offline token is valid; customer activity is generated. The script stops unless
+`DATABASE_URL` starts with `file:`, and only creates or deletes rows whose id starts
+with `demo_`.
+
+Effects: local development only. No change to admin frontend, storefront,
+customer-account extension, backend, production database or external services.
+
+Files: scripts/seed-demo.mjs (new); package.json (`seed:demo`); WORK_LOG.md.
+
+Checks: `npx eslint scripts/seed-demo.mjs` clean. Ran `npm run seed:demo` against the
+local SQLite database: 60 wishlists, 238 saved items, 840 views, 271 adds, 114 cart,
+64 purchases, 33 removals, 5 campaigns, 2 creators. The stored offline token had expired
+(Shopify 401), so this run used the sample catalog. Not yet checked: the screens in the
+admin with this data. After `shopify app dev` refreshed the store session, a second run
+used 118 real variants from 30 store products (USD): 60 wishlists, 189 saved items,
+717 views, 219 adds, 90 cart, 48 purchases, 30 removals.
+
+Follow-up: the script also seeds the Advertising, Meta ad campaign and Sales forecast
+screens. Advertising: Meta (enabled, synced), Google (enabled, last request failed) and
+TikTok (disabled, expired token) connections with 46 audience members in mixed states.
+Their token fields hold a fixed placeholder, so no provider can be reached; "Sync now"
+locally reports a credential error. Meta campaigns: active (with reported spend, clicks,
+purchases and ROAS), paused (metrics not yet reported), unpublished draft and rejected.
+Forecast: a completed background job for the current UTC day with 24 real variants and
+store-currency subtotals. It is skipped if the store already has a real forecast job,
+and it expires at the next UTC midnight (run the seed again). Checked with the app's own
+`salesForecastFromSeries`: revenue estimate available; 16 of 24 variants available and 8
+withheld (too few sales days, or worse than the baseline). Lint clean. Screens not yet
+viewed in the admin.
+
+## 2026-12-04: dashboard redesign with whole-app overview (local, designer branch)
+
+Problem: the dashboard was hard to read. Recent activity said "Product #4007 was
+add_to_carted / purchaseed" with only a time, some numbers repeated each other (adds and
+plan actions), labels like "Conversions" and "Guest sessions" had no explanation, money
+showed as "USD 32900" and prices always used "$". Long product names pushed the layout
+off screen, and product photos were cropped and blurry. The page showed nothing about
+the rest of the app (recovery, campaigns, advertising, creators, forecast, schedules).
+
+Admin frontend (Dashboard at `/app`):
+- Four headline cards with plain labels and a one-line explanation: Total Wishlists
+  (signed-in vs guests), Products saved, Added to cart (share of saves), Wishlist orders
+  (share of saves bought). With 7D/30D/90D selected, each card shows the change against
+  the previous period of the same length.
+- "Needs your attention" list (roadmap stores): failed or expired advertising sign-ins,
+  sign-ins expiring within 7 days, failed scheduled reports, failed forecast, saved items
+  with 3 or fewer units, and saved products back in stock this week.
+- "Activity over time" line chart (saves, carts, purchases per UTC day; the last 90 days
+  for All Time) with legend totals, hover tooltip and a "View as table" option, and a
+  "Shopper journey" funnel (viewed → saved → cart → purchased, with step percentages).
+- "Most saved products" adds orders per product and a stock badge; prices use the
+  store currency. Thumbnails are resized by Shopify's CDN and shown uncropped.
+- Recent activity reads "A customer added to cart Velvet Gown - Black / 4", with relative
+  time after the page loads (UTC text before, so server and browser match).
+- "App overview" replaces Quick Links: one card per app area with its status and one
+  number. Roadmap-only areas appear only for roadmap stores.
+- Revenue amounts are formatted as money and labelled "All time".
+- Plan usage moved into a plan card at the top right of the header ("Current-cycle Actions:
+  213 / Unlimited", lighter "Plans & Billing" button; solid only when the limit is reached).
+  The period buttons sit in their own "Showing" bar below the title, with a caption such as
+  "Last 30 days · compared with the 30 days before".
+- Custom date range: a "Custom" button next to 7D/30D/90D/All Time opens From/To date
+  fields (`/app?days=custom&from=YYYY-MM-DD&to=YYYY-MM-DD`). Both days are included and
+  counted as UTC days. Every number, the chart (one point per day), top products and recent
+  activity use the range, compared with the same number of days just before it. A reversed,
+  future, malformed or longer-than-one-year range falls back to all time with a red note.
+  `parseCustomRange` (now in `app/utils/dashboard-period.js`) does the checking.
+- "At a glance" strip under the period bar: one slim line with a plain sentence for the
+  period ("In the last 30 days, shoppers saved 117 products, added 50 to cart and bought
+  20.") plus how many app areas run well or need attention, with links that jump down the
+  page. It no longer repeats the most-saved product name (long names made it two lines
+  tall and pushed the dashboard down).
+- Hover shadows on cards are lighter; product names, prices and activity lines in the
+  product table and Recent activity use a smaller font (about 13.5px).
+- Recent activity now loads the latest 20 events (was 8) and, on wide screens, keeps the
+  same height as the "Most saved products" card beside it. Changing the filter no longer
+  shrinks the card: the list scrolls inside it, and a filtered view shows "1 of the latest
+  20 activities. Show all" at the bottom. On narrow screens the list scrolls after 460px.
+- "Most saved products" now lists the top 20 saved variants (was 5; one batched Shopify
+  query still loads their details). The list scrolls inside the card after 480px with the
+  column headings kept in view, and the badge reads "Top 12 · Last 30 days" when more than
+  5 are shown. Lists that scroll inside cards (products, recent activity, chart table) use
+  a slim light-grey scrollbar without arrows; Firefox gets its own thin scrollbar. When the
+  product list reaches its end, further scrolling moves the page (no scroll trap).
+- Loading skeleton: the dashboard no longer waits for every query before showing anything.
+  The page loader now only checks Shopify sign-in and the selected period, so the header,
+  period bar and a grey shimmering outline of the cards, chart, product list and activity
+  appear at once. The browser then loads plan usage and every number from the new data
+  route `/app/dashboard-data` (`app/routes/app.dashboard-data.jsx`, which calls
+  `loadDashboardData` in `app/utils/dashboard.server.js`) and replaces the skeleton. The
+  database and Shopify code moved out of the page route into that server-only file (a page
+  route may not export server code to the browser bundle); browser-safe date helpers are
+  in `app/utils/dashboard-period.js`. Changing the period
+  or custom range shows the skeleton again until that range's numbers arrive. If loading
+  fails, a short message with "Try again" appears; "Refresh Data" reloads the numbers.
+  A first version streamed the numbers into the page instead, but in the Shopify admin the
+  dev tunnel held the page back until it was complete, so the skeleton never showed; the
+  same could happen behind a production proxy, so streaming is no longer relied on and
+  `app/entry.server.jsx` is unchanged.
+- Speed: inside `loadDashboard` (`app/utils/dashboard.server.js`) every query that does not need another one's result starts
+  at once (headline counts, top products, recent activity, trend, revenue, plan usage);
+  orders and Shopify details for the top products run side by side; app status starts as
+  soon as the headline counts are in; saved-product names are looked up only for variants
+  Shopify did not return. Before, about six steps ran one after another. Local check
+  against the demo database (30 days and a custom range): page data in about 3 ms, all
+  numbers in about 80 ms, same results as before.
+- Tests: the test router stub gained `useFetcher`; the custom-range test imports
+  `parseCustomRange` from `app/utils/dashboard-period.js`; new tests check that the header, plan
+  placeholder and skeleton render before the numbers arrive, and the paused-plan banner.
+- `DASHBOARD_DEV_DELAY_MS` (local only, optional, max 10000): add e.g.
+  `DASHBOARD_DEV_DELAY_MS=3000` to `.env` to make the numbers arrive 3 seconds late so the
+  skeleton can be reviewed. Ignored when `NODE_ENV=production`; not needed in production.
+- Not done (needs a database migration, so a backend decision): an index on
+  `Analytics(shop, eventType, createdAt)`. Almost every dashboard query filters on these
+  three columns; today only `(shop)` and `(shop, createdAt, id)` exist. The daily trend
+  still reads up to 50,000 event rows and counts them in the app; grouping by day in SQL
+  would be faster but differs between PostgreSQL (production) and SQLite (local).
+- Colour now means the same thing everywhere: purple = saved, orange = cart, green =
+  bought, pink = wishlists. Headline cards carry that colour on top, a small 30/90-day line,
+  and a "?" that explains the number on hover or keyboard focus. Hovering a card highlights
+  its line in the chart.
+- Chart legend names are buttons that hide or show a line (one line always stays). Funnel
+  bars use the same colours and grow in on load. Recent activity has filter chips (All,
+  Saved, Cart, Bought, Removed). App overview is grouped (Store & shoppers, Marketing,
+  Planning & reports) with an icon, a coloured status edge and "Open →" on hover.
+  Animations are turned off for people who ask their system for reduced motion.
+- Layout fixes: grids use minmax(0, ...) so long content cannot widen the page (also in
+  settings.css and all narrow-screen grids); product names wrap to two lines.
+
+Backend (dashboard loader only): adds read-only queries for the previous period, event
+counts by type, a daily trend (capped at 50,000 events, flagged when capped), orders per
+top product, saved-product titles for activity, and module statuses (campaigns, ad
+connections, creators, forecast job, report schedules, back-in-stock events, low-stock
+saved items). Variant details now come from one batched Shopify query that also reads
+the shop currency and inventory. No writes, no migration, no environment change. No
+storefront, customer-account extension or external-service change.
+
+Demo data: activity times no longer stack on one instant; seeded advertising and schedule
+statuses now use the app's real values (`requests_processed_not_delivery_confirmed`,
+`accepted`).
+
+Files: app/routes/app.analytics.jsx; app/styles/analytics.css; app/styles/settings.css;
+scripts/seed-demo.mjs; tests/admin-markup.test.mjs (dashboard and custom-range tests);
+tests/helpers/render-admin.mjs; app/routes/app.dashboard-data.jsx (new);
+app/utils/dashboard.server.js (new); app/utils/dashboard-period.js (new); WORK_LOG.md.
+
+Checks: eslint clean on changed files; typecheck passed; `npm test` 740/740 passed; `npm run build` passed
+(includes the new dashboard and custom-range tests). A static render of the dashboard with
+sample data was screenshotted in headless Edge at 1440px wide to check layout. Ran the new loader against the local demo database
+for 30 days and All Time: headline numbers, previous period, 30/90-day trend, top
+products with orders, readable activity, attention items and module statuses were
+returned. Chart colors were checked with the dataviz palette validator (passes
+colorblind separation; contrast below 3:1 for two colors, so the chart ships with a
+legend, tooltip and table view). Not yet checked: the screen in the Shopify admin, and
+the real Shopify variant/currency query (the local check used a stubbed response). Not
+committed or deployed.
