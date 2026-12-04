@@ -112,7 +112,7 @@ test("cohort download route authenticates, fixes the cutoff and protects CSV and
     queries.push(query); return oversized ? Array.from({ length: 20001 }, () => ({})) : [{ wishlistId: "fixture-owner", variantId: "11", eventType: "ADD", createdAt: "2026-11-02T12:00:00Z" }];
   } }, wishlistItem: { groupBy: async () => [], findMany: async () => [] } };
   const api = await load("app/routes/app.reports.jsx", {
-    "react-router": { useLoaderData() {}, Form() {} }, "react/jsx-runtime": { jsx() {}, jsxs() {}, Fragment: Symbol.for("react.fragment") },
+    "react-router": { Link() {}, useLoaderData() {}, Form() {} }, "react/jsx-runtime": { jsx() {}, jsxs() {}, Fragment: Symbol.for("react.fragment") },
     "../styles/analytics.css?url": { default: "analytics.css" },
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => { authenticated++; if (denied) throw new Response("Denied", { status: 403 }); return { session: { shop: "a.myshopify.com" } }; } } },
     [path.join(root, "app/db.server.js")]: { default: db },

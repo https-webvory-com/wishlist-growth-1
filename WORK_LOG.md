@@ -93,13 +93,14 @@ separate delivery paths; see the deployment section before publishing.
 
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
-| Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; client links within the active category; Plans & billing under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
-| Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx` | Parent reads stored plan; pricing checks Shopify live; `webhooks.app.subscriptions_update.jsx` synchronizes subscription changes | Backend release; compare billing states, measure admin LCP and loader timings |
+| Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; client links within the active category; Dashboard (`/app`) first, Intent insights and Sales forecasts under Reports, Plans & billing (`/app/pricing`) under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
+| Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx` (dashboard), `app/routes/app.pricing.jsx` | Parent reads stored plan; pricing checks Shopify live; `/app?charge_id=...` billing returns are forwarded to `/app/pricing`; `webhooks.app.subscriptions_update.jsx` synchronizes subscription changes | Backend release; compare billing states, measure admin LCP and loader timings |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
-| Pricing page layout, tabs, buttons, banners | `app/routes/app._index.jsx`, `app/styles/pricing.css` | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
+| Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/pricing.css` | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
 | Plan price actually sent to Shopify | `app/billingPlanText/planDetails.js`, `app/shopify.server.js` | `text.js` also displays prices; keep all three consistent | Backend release; test using Shopify test billing |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
+| Shared admin look: Jost font, empty states, custom dropdown/date controls | `app/root.jsx`, `app/styles/global.css`, `app/components/EmptyState.js`, `app/components/CustomSelect.js`, `app/components/CustomDateTime.js` | Explanations and limitations stay on each screen, usually inside a collapsible `report-methodology` box; `tests/admin-markup.test.mjs` checks the important wording | Backend/admin release; check every report in empty and filled states and on narrow screens |
 | Analytics page layout, cards and date display | `app/routes/app.analytics.jsx`, `app/styles/analytics.css` | The same route's loader calculates values; dates use consistent UTC text until hydration, then browser-local formatting | Backend release; compare figures, reload and refresh across time zones |
 | Enable a store for roadmap features or roll it back | `app/utils/launch-mode.js`, `app/utils/rollout.server.js`, `extensions/theme-extension/assets/roadmap-loader.js` | Authenticated shop allowlist, admin/proxy access, recovery enrollment and scoped worker; `wishlist-roadmap.liquid` loads storefront assets once | Set `APP_ROADMAP_SHOPS` only after migrations/backend/extension release and provider checks; keep cleanup worker for pending audience erasure |
 | Unique wishlist-owner conversion cohorts and activity retention | `app/utils/cohorts.js`, `app/utils/reports.js`, `app/routes/app.reports.jsx` | Same-variant ordered 14-day funnel, complete UTC day retention, bounded source events; CSV/Excel and Flow schedule links | Apply cohort_event_window index migration before backend release; test duplicate, pending, refunded, unknown and oversized windows |
@@ -423,6 +424,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js` | Currency offsets, input validation, linked paused payloads, fixed-host token/proof transport and account/audience/image verification |
 | `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js`, `app/styles/ad-campaigns.css` | Confirmed lifecycle changes, pause-first budgets, read-only provider report parsing and responsive control forms |
 | `app/utils/campaign-review.js`, `tests/campaign-review.test.mjs` | Exact merchant-target traffic cost review; fresh matching cached reports/status, sample thresholds and incomplete-operation/currency/schedule guards; no provider call or automatic budget changes |
+| `app/components/EmptyState.js`, `app/components/CustomSelect.js`, `app/components/CustomDateTime.js` | Shared admin design pieces: icon empty-state card with optional link, styled accessible dropdown and date/time picker used by report, campaign, creator, recovery and schedule screens |
 | `app/components/AdminDownload.js`, `app/utils/admin-download.js`, `tests/admin-download.test.mjs`, `tests/preview-admin-download.mjs` | Reusable authenticated admin downloads, allowlisted resource endpoints, attachment/type/size checks, bounded fetch, blob cleanup, visible failures and a synthetic browser verification server |
 | `app/routes/app.reports.download.jsx`, `app.collection-reports.download.jsx`, `app.customer-value.download.jsx`, `app.campaigns.download.jsx`, `app.campaign-profit.download.jsx`, `app.segments.download.jsx`, `app.agency.download.jsx`, `app.data-requests.download.jsx` | Component-free file endpoints delegating to their existing authenticated, shop/role-scoped page loaders; privacy exports remain in the original-app rollout |
 | `tests/admin-download-routes.test.mjs` | Real React Router request-handler integration verifies file-only resource responses, missing privacy IDs, all eight aliases, CSV/XLSX payloads, role isolation and rollout-off privacy access |
@@ -512,8 +514,9 @@ usually returns data or processes an event instead of drawing a screen.
 | `auth.login/error.server.jsx` | Used by login route | Converts login errors into display messages |
 | `auth.$.jsx` | `/auth/*` | Shopify authentication callback/subpaths and required response headers |
 | `app.jsx` | `/app` layout | Authenticated wrapper, seven sidebar categories and client page links within the selected category; stored plan lookup and nested pages |
-| `app._index.jsx` | `/app` | Pricing screen, plan selection, subscription approval, Free-plan selection |
-| `app.cancel.jsx` | `/app/cancel` | Explicit POST cancellation; GET does not cancel |
+| `app._index.jsx` | `/app` | Dashboard: reuses the `app.analytics.jsx` loader and screen; forwards Shopify billing returns (`charge_id`) to `/app/pricing` |
+| `app.pricing.jsx` | `/app/pricing` | Pricing screen, plan selection, subscription approval, Free-plan selection |
+| `app.cancel.jsx` | `/app/cancel` | Explicit POST cancellation; GET does not cancel; returns to `/app/pricing` |
 | `app.analytics.jsx` | `/app/analytics` | Metrics, popular variants, recent activity |
 | `app.customers.jsx` | `/app/customers` | Customer lookup/search/pagination and wishlist/purchase details |
 | `app.customization.jsx` | `/app/customization` | Appearance editor, preview, reset, settings load/save |
@@ -682,7 +685,7 @@ current schema together; an old migration's name alone is not the current table 
 
 ### A. Change only the admin pricing page appearance
 
-1. Open `app/routes/app._index.jsx` for markup or `app/styles/pricing.css` for styles.
+1. Open `app/routes/app.pricing.jsx` for markup or `app/styles/pricing.css` for styles.
 2. If changing plan wording, also open `app/billingPlanText/text.js`.
 3. Leave charge values alone unless pricing is intentionally being changed.
 4. Test Free/paid states, monthly/annual tabs, narrow screens, and cancellation dialog.
@@ -907,6 +910,82 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:36ae1194057092bb6e0d668e5c7e1a7b386a110c -->
+### Push 36ae119: recorded 2026-12-04T05:57:50.771Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/36ae1194057092bb6e0d668e5c7e1a7b386a110c).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/b715aa0b96a14632cd00e6b09827116fc7ab4ee9...36ae1194057092bb6e0d668e5c7e1a7b386a110c).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [36ae119](https://github.com/https-webvory-com/wishlist-growth-1/commit/36ae1194057092bb6e0d668e5c7e1a7b386a110c) Release admin redesign from designer branch
+- [006d825](https://github.com/https-webvory-com/wishlist-growth-1/commit/006d82548bb502027cdf9e6f7d299b24811cb23d) docs: record deep audit releases and live verification \[skip ci\]
+- [40abd64](https://github.com/https-webvory-com/wishlist-growth-1/commit/40abd64a60d1f4391e3e3f0370dcae55e568b1ce) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/components/CustomDateTime.js](<app/components/CustomDateTime.js>).
+- Added: [app/components/CustomSelect.js](<app/components/CustomSelect.js>).
+- Added: [app/components/EmptyState.js](<app/components/EmptyState.js>).
+- Changed: [app/root.jsx](<app/root.jsx>).
+- Changed: [app/routes/app.\_index.jsx](<app/routes/app._index.jsx>).
+- Changed: [app/routes/app.ad-campaigns.jsx](<app/routes/app.ad-campaigns.jsx>).
+- Changed: [app/routes/app.advertising.jsx](<app/routes/app.advertising.jsx>).
+- Changed: [app/routes/app.agency.jsx](<app/routes/app.agency.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/routes/app.audit.jsx](<app/routes/app.audit.jsx>).
+- Changed: [app/routes/app.branding.jsx](<app/routes/app.branding.jsx>).
+- Changed: [app/routes/app.campaign-profit.jsx](<app/routes/app.campaign-profit.jsx>).
+- Changed: [app/routes/app.campaigns.jsx](<app/routes/app.campaigns.jsx>).
+- Changed: [app/routes/app.cancel.jsx](<app/routes/app.cancel.jsx>).
+- Changed: [app/routes/app.collection-reports.jsx](<app/routes/app.collection-reports.jsx>).
+- Changed: [app/routes/app.connections.jsx](<app/routes/app.connections.jsx>).
+- Changed: [app/routes/app.creators.jsx](<app/routes/app.creators.jsx>).
+- Changed: [app/routes/app.customer-value.jsx](<app/routes/app.customer-value.jsx>).
+- Changed: [app/routes/app.customers.jsx](<app/routes/app.customers.jsx>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/routes/app.data-requests.jsx](<app/routes/app.data-requests.jsx>).
+- Changed: [app/routes/app.experience.jsx](<app/routes/app.experience.jsx>).
+- Changed: [app/routes/app.forecasts.jsx](<app/routes/app.forecasts.jsx>).
+- Changed: [app/routes/app.insights.jsx](<app/routes/app.insights.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Changed: [app/routes/app.offers.jsx](<app/routes/app.offers.jsx>).
+- Changed: [app/routes/app.organization.jsx](<app/routes/app.organization.jsx>).
+- Added: [app/routes/app.pricing.jsx](<app/routes/app.pricing.jsx>).
+- Changed: [app/routes/app.recovery.jsx](<app/routes/app.recovery.jsx>).
+- Changed: [app/routes/app.report-schedules.jsx](<app/routes/app.report-schedules.jsx>).
+- Changed: [app/routes/app.reports.jsx](<app/routes/app.reports.jsx>).
+- Changed: [app/routes/app.security.jsx](<app/routes/app.security.jsx>).
+- Changed: [app/routes/app.segments.jsx](<app/routes/app.segments.jsx>).
+- Changed: [app/routes/app.settings.jsx](<app/routes/app.settings.jsx>).
+- Changed: [app/routes/app.team.jsx](<app/routes/app.team.jsx>).
+- Changed: [app/routes/app.template\_customize.jsx](<app/routes/app.template_customize.jsx>).
+- Changed: [app/styles/admin-navigation.css](<app/styles/admin-navigation.css>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Added: [app/styles/global.css](<app/styles/global.css>).
+- Changed: [app/styles/pricing.css](<app/styles/pricing.css>).
+- Changed: [app/styles/settings.css](<app/styles/settings.css>).
+- Changed: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Changed: [app/utils/launch-mode.js](<app/utils/launch-mode.js>).
+- Changed: [app/utils/roles.js](<app/utils/roles.js>).
+- Changed: [app/utils/wishlist-store.server.js](<app/utils/wishlist-store.server.js>).
+- Changed: [tests/admin-download-routes.test.mjs](<tests/admin-download-routes.test.mjs>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/admin-navigation.test.mjs](<tests/admin-navigation.test.mjs>).
+- Changed: [tests/billing-and-pages.test.mjs](<tests/billing-and-pages.test.mjs>).
+- Changed: [tests/experience-routes.test.mjs](<tests/experience-routes.test.mjs>).
+- Changed: [tests/recovery-provider-settings.test.mjs](<tests/recovery-provider-settings.test.mjs>).
+- Changed: [tests/reports.test.mjs](<tests/reports.test.mjs>).
+- Changed: [tests/sales-forecast.test.mjs](<tests/sales-forecast.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:b715aa0b96a14632cd00e6b09827116fc7ab4ee9 -->
 ### Push b715aa0: recorded 2026-12-02T06:43:02.989Z
 
@@ -6410,3 +6489,79 @@ This audit fixes the reproduced issues; it does not establish that every possibl
 feature condition is bug-free. This follow-up changes documentation only; checks are
 content/link review and git diff --check, with the 736-test runtime result retained
 above rather than represented as rerun for prose.
+
+## 2026-12-04: admin redesign release (designer branch)
+
+Problem: the designer's new admin look (work on the `designer` branch) needed to go
+live. That branch also held local-only changes: `prisma/schema.prisma` was switched to
+SQLite, and `shopify.web.toml` used `prisma db push`. Deploying those would have pointed
+production at the wrong database type, so they were left out of this release. The
+designer's local setup still uses them.
+
+Admin frontend (what staff see):
+- New look across admin screens: Jost font, restyled cards, toolbars, tables and
+  period buttons (7D/30D/90D/365D instead of a dropdown), and collapsible
+  "Methodology" boxes holding the detailed explanations.
+- Empty screens now show an icon card (`EmptyState`) instead of an empty table.
+- New shared controls: `CustomSelect` (dropdown) and `CustomDateTime` (date/time).
+- Navigation: "Dashboard" at `/app` opens the analytics dashboard. Intent insights and
+  Sales forecasts moved under Reports. Plans & billing moved to `/app/pricing`. The
+  Settings "Upgrade" link and plan cancellation now go to `/app/pricing`. Shopify billing
+  returns that arrive at `/app?charge_id=...` are forwarded to `/app/pricing`.
+- Reports screen gained section buttons (Funnel & Cohorts, Products, Customers,
+  Inventory & Options, All). The default view shows the funnel and cohorts.
+
+Explanations kept during review: the redesign had shortened or removed some limitation
+notes. These were put back, mostly inside the new Methodology boxes: forecast
+retrospective-check, order-scope and coverage-gap notes; campaign seven-day proof and
+"not ad-platform verified revenue"; creator "this app does not transfer funds" and the
+terms-change note; customer-value "not predicted future customer value", and the export
+labels back to "Export this page CSV/Excel" (exports cover only the visible page);
+profit "merchant-entered costs ... not causal lift" and the 30-review note; insights model
+note; Flow schedule setup and permissions text; cohort observed rates and retention
+eligibility; data-requests delivery note. The usage card label is back to
+"Current-cycle Actions" (the quota follows the billing cycle, not a calendar month).
+
+Backend, database, storefront, customer-account extension, external services: no
+change in behavior. `app/utils/roles.js` and `app/utils/launch-mode.js` add the
+`/app/pricing` path with the same permissions the old pricing path had. `/app` now needs
+reporting read access, like the dashboard. `app/utils/wishlist-store.server.js` gains an
+in-process lock that only runs with a SQLite `file:` database URL (local development);
+production on PostgreSQL still uses the advisory lock. No migration and no environment
+change.
+
+Files: app/root.jsx; app/components/CustomDateTime.js, CustomSelect.js, EmptyState.js
+(new); app/routes/app._index.jsx, app.pricing.jsx (new), app.jsx, app.ad-campaigns.jsx,
+app.advertising.jsx, app.agency.jsx, app.analytics.jsx, app.audit.jsx, app.branding.jsx,
+app.campaign-profit.jsx, app.campaigns.jsx, app.cancel.jsx, app.collection-reports.jsx,
+app.connections.jsx, app.creators.jsx, app.customer-value.jsx, app.customers.jsx,
+app.customization.jsx, app.data-requests.jsx, app.experience.jsx, app.forecasts.jsx,
+app.insights.jsx, app.offers.jsx, app.organization.jsx, app.recovery.jsx,
+app.report-schedules.jsx, app.reports.jsx, app.security.jsx, app.segments.jsx,
+app.settings.jsx, app.team.jsx, app.template_customize.jsx; app/styles/admin-navigation.css,
+analytics.css, global.css, pricing.css, settings.css; app/utils/admin-navigation.js,
+launch-mode.js, roles.js, wishlist-store.server.js; tests/admin-download-routes,
+admin-markup, admin-navigation, billing-and-pages, experience-routes,
+recovery-provider-settings, reports, sales-forecast (.test.mjs); WORK_LOG.md.
+
+Test changes: module stubs now provide `Link`, the new React helpers and stylesheet
+URLs that the redesigned screens import. Markup assertions follow the new design
+(empty-state card, period button group, "Wishlist Dashboard" title, new empty-state
+wording). Assertions on limitation wording were kept, and the screens were fixed to
+match them. The reports markup test now covers the default funnel view only, because
+product/customer tables appear after a section button is pressed.
+
+Checks run locally on the release copy: `npm run lint` clean; `npm run typecheck` passed;
+`npm test` 736/736 passed; `npm run build` succeeded. Not yet observed: push, deployment
+run, and installed-store look. These will be recorded after they are seen.
+
+### Observed release
+
+Commit 36ae119 was pushed to `main`.
+[Deploy Wishlist run 47277676310](https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/47277676310)
+completed successfully: validation (lint, typecheck, tests), image build/push and EC2
+deployment each reported success. Afterwards `https://wishlistgrowth.webvory.com/`
+returned 302 to `/app`, `/auth/login` returned 200, and the served page loaded the new
+`global.css` asset and the Jost font. The redesigned screens inside the installed
+Shopify admin have not yet been checked; that check remains open. This follow-up
+changes documentation only (checked with git diff --check).

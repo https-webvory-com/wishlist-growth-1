@@ -45,6 +45,8 @@ export default function ReportSchedules() {
     <details className="report-methodology">
       <summary>Shopify Flow setup instructions</summary>
       <p>In Shopify Flow, trigger on <strong>Wishlist report ready</strong> and send an internal email containing <code>reportUrl</code>. Staff with app access can open the link to export CSV or Excel. {flowEnabled ? "Shopify Flow is enabled." : "Enable Shopify Flow in Settings or Recovery first."}</p>
+      <p>Publish a Flow workflow with the Wishlist report ready trigger and Send internal email to fixed staff recipients. Include the reportUrl variable in the message. Links open the report page for the scheduled period. Staff then choose Export CSV or Export Excel. Shopify authentication and app permissions are required; customer exports are not attached to the event.</p>
+      <p>The link fixes the activity window end time. Financial and inventory snapshots reflect the latest recorded state when opened.</p>
     </details>
     <div className="report-section-card">
       <h2>Create schedule</h2>

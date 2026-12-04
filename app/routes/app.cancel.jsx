@@ -22,7 +22,7 @@ async function cancelSubscription(request) {
 
   if (!subscription) {
     console.warn("[Billing] No active subscription to cancel.");
-    return redirect("/app");
+    return redirect("/app/pricing");
   }
 
   console.log("[Billing] Cancelling subscription:", subscription.id);
@@ -41,5 +41,5 @@ async function cancelSubscription(request) {
   });
 
   console.log("[Billing] Subscription cancelled. Plan reset to Free for:", shop);
-  return redirect("/app");
+  return redirect("/app/pricing");
 }

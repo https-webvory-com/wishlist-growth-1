@@ -180,7 +180,7 @@ export default function Settings() {
                   </div>
 
                   <Link
-                    to="/app"
+                    to="/app/pricing"
                     className="premium-action-btn upgrade-btn"
                     style={{ textDecoration: "none" }}
                   >

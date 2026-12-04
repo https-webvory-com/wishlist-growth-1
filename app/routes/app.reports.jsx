@@ -102,12 +102,13 @@ export default function Reports() {
           </div>
           <details className="report-methodology" style={{ marginBottom: "14px" }}>
             <summary>Cohort drop-off &amp; definitions</summary>
-            <p>Each wishlist owner is counted once, starting with their first save in this period. Cart and attributed paid-purchase stages must follow a save of the same variant within {report.cohorts.horizonDays} days and be observed before the reporting end. Anonymous views without a linked wishlist are excluded.</p>
+            <p>Each wishlist owner is counted once, starting with their first save in this period. Cart and attributed paid-purchase stages must follow a save of the same variant within {report.cohorts.horizonDays} days and be observed before the reporting end. Anonymous views without a linked wishlist are excluded; these figures are not visitor-to-save conversion.</p>
+            <p>Observed save to cart: {percentage(report.cohorts.observed.saveToCart)} · Cart to purchase: {percentage(report.cohorts.observed.cartToPurchase)} · Save to purchase: {percentage(report.cohorts.observed.saveToPurchase)}.</p>
             <p>Observed save drop-off: {percentage(report.cohorts.observed.saveDropOff)} · Cart drop-off: {percentage(report.cohorts.observed.cartDropOff)}. {report.cohorts.pendingOwners} owners are still inside the {report.cohorts.horizonDays}-day conversion window.</p>
             <p>Fully observed {report.cohorts.horizonDays}-day cohorts: {report.cohorts.mature.saved} owners; save-to-purchase conversion {report.cohorts.mature.saveToPurchase == null ? "not yet available" : `${report.cohorts.mature.saveToPurchase}%`}. {report.cohorts.unlinkedEvents} unlinked events and {report.cohorts.unknownFinancialEvents} unknown financial purchase events excluded.</p>
           </details>
           <h3>Wishlist activity retention</h3>
-          <p className="report-cutoff-note" style={{ marginBottom: "10px" }}>Recorded wishlist activity on the stated UTC day after first save for owners whose full day has elapsed.</p>
+          <p className="report-cutoff-note" style={{ marginBottom: "10px" }}>Recorded wishlist activity on the stated UTC day after first save for owners whose full day has elapsed. Only owners whose complete target day has elapsed are eligible. This does not measure all visits to the store.</p>
           <div className="table-responsive"><table className="luxury-table"><thead><tr><th>Day after first save</th><th>Eligible owners</th><th>Active owners</th><th>Activity retention</th></tr></thead><tbody>{report.cohorts.retention.map(row => <tr key={row.day}><td>{row.day}</td><td>{row.eligible}</td><td>{row.active}</td><td>{row.rate == null ? "Not yet available" : `${row.rate}%`}</td></tr>)}</tbody></table></div>
         </>}
       </div>}

@@ -34,6 +34,7 @@ export default function DataRequests() {
         <div className="card-title-bar">
           <h2 className="panel-title">Export queue</h2>
         </div>
+        <p className="report-cutoff-note" style={{ padding: "0 20px" }}>Download each requested export and deliver it to the customer through your verified support process.</p>
         {requests.length === 0 ? (
           <div className="empty-state">
             <div className="empty-state-icon" aria-hidden="true">

@@ -58,6 +58,7 @@ export default function Creators() {
     <details className="report-methodology">
       <summary>How creator commissions work</summary>
       <p>Consented visits from a creator link track commissions for 7 days (self-purchases are excluded and refunds adjust balances). Payouts recorded here are bookkeeping for transfers made outside the app.</p>
+      <p>Tracking requires shopper analytics and marketing permission. Commission terms and eligible variants are saved with the campaign proof; terms remain valid for that proof for up to seven days. Account-matched self-purchases are excluded. Unknown financial states put payments on hold. Later refunds can make an already-paid balance negative. Payments recorded here are bookkeeping for transfers you made outside the app; this app does not transfer funds.</p>
     </details>
     {canManage && (
       <div className="report-section-card">
@@ -124,6 +125,7 @@ export default function Creators() {
             </table>
           </div>
         )}
+        {canManage && <p className="report-cutoff-note">Changes apply to newly created tracking proofs. Existing proofs keep their terms for up to seven days.</p>}
         {canManage && (
           <Form method="post" style={{ marginBottom: canPay ? "16px" : 0 }}>
             <input type="hidden" name="intent" value="update" />

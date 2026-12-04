@@ -59,6 +59,7 @@ export default function CampaignProfit() {
     <details className="report-methodology">
       <summary>How profit &amp; ROI are calculated</summary>
       <p>Calculates net profit from consented campaign link purchases (after refunds) minus the costs you enter below. Shipping is excluded and currencies are kept separate; ROI = (Profit ÷ Investment) × 100.</p>
+      <p>This report uses consented app link attribution and merchant-entered costs. It does not establish incremental recovery, causal lift or audited business profit. Include all product, fulfillment, payment, tax, overhead and campaign costs relevant to these purchases. Tax-inclusive item value remains tax-inclusive; enter the applicable cost adjustment. Shipping revenue and unmarked purchases are excluded. Currency conversion is not performed. Later order/refund/privacy changes require a new cost review.</p>
     </details>
     {hasCampaigns && (
       <div className="report-toolbar">
@@ -77,7 +78,7 @@ export default function CampaignProfit() {
     {!hasCampaigns && data.reviews?.length > 0 && (
       <p className="report-cutoff-note" style={{ marginBottom: "12px" }}>Window: {formatUtcDate(data.from)} – {formatUtcDate(data.asOf)} (UTC) · <Link to={`?${query}`}>Keep this exact reporting period</Link></p>
     )}
-    {data.reviews?.length > 0 && <div className="report-section-card"><h2>Recently reviewed periods</h2><ul style={{ margin: "8px 0", paddingLeft: "18px" }}>{data.reviews.map(row => <li key={row.id}><Link to={`?${new URLSearchParams({ campaignId: data.campaignId, currency: row.currency, days: String(row.days), asOf: row.asOf })}`}>{row.currency}, {row.days} days ending {row.asOf}</Link></li>)}</ul></div>}
+    {data.reviews?.length > 0 && <div className="report-section-card"><h2>Recently reviewed periods</h2><ul style={{ margin: "8px 0", paddingLeft: "18px" }}>{data.reviews.map(row => <li key={row.id}><Link to={`?${new URLSearchParams({ campaignId: data.campaignId, currency: row.currency, days: String(row.days), asOf: row.asOf })}`}>{row.currency}, {row.days} days ending {row.asOf}</Link></li>)}</ul><p className="report-cutoff-note">Latest 30 cost reviews for this campaign. Purchase changes can require renewed review.</p></div>}
     {!report ? (
       <div className="report-section-card">
         <EmptyState

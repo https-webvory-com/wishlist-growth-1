@@ -50,6 +50,7 @@ export default function Campaigns() {
     <details className="report-methodology">
       <summary>How campaign attribution works</summary>
       <p>Consented visits from your tracking link carry a 7-day proof through checkout. Revenue reflects attributed wishlist purchases only.</p>
+      <p>A registered link creates a seven-day proof only when Shopify allows analytics and marketing processing. Wishlist cart lines must carry that proof through checkout. All marked lines of a variant must agree; shared gifts, missing proofs, and ambiguous matches are excluded. Source names are merchant labels, not ad-platform verified revenue, incremental lift or ROI. Pausing stops new visits; existing proofs remain valid until expiry. Visits count distinct wishlist/campaign proofs, not every click.</p>
     </details>
     <div className="report-toolbar">
       <Form method="get" className="report-filter-form">
