@@ -7,6 +7,7 @@ import { summarizeCohorts } from "../app/utils/cohorts.js";
 import { summarizeCustomerValue } from "../app/utils/customer-value.server.js";
 import { root } from "./helpers/modules.mjs";
 import { renderAdmin as renderRoute } from "./helpers/render-admin.mjs";
+import { parseCustomRange } from "../app/utils/dashboard-period.js";
 
 test("Google connection uses a native named submit button and a token-authenticated consent control", async () => {
   const data = { connections: [], canConnect: true, canManage: true, vaultReady: true, googleOAuthReady: true };
@@ -243,4 +244,90 @@ test("creator screens explain external payment bookkeeping and hide financial mu
   assert.match(html, /does not transfer funds/); assert.match(html, /No creator programs approved/); assert.doesNotMatch(html, /Approve collection/); assert.doesNotMatch(html, /Record external payment/);
   const manager = await renderRoute("app.creators", { creators: [], lists: [], canManage: true, canPay: true, operationId: "fixture" });
   assert.match(manager, /for="creator-name"/); assert.match(manager, /for="creator-list"/); assert.match(manager, /for="creator-rate"/);
+});
+
+test("dashboard explains activity in plain language and shows the whole-app overview", async () => {
+  const html = await renderRoute("app.analytics", {
+    days: "30", currency: "USD",
+    stats: { totalWishlists: 26, guestSessions: 9, totalAdds: 117, totalCarts: 50, totalPurchases: 20, totalViews: 351, conversion: 17 },
+    previous: { totalWishlists: 16, totalAdds: 117, totalCarts: 60, totalPurchases: 0 },
+    topProducts: [{ id: "22", title: "Velvet Gown - Black / 4", image: "https://cdn.shopify.com/s/files/gown.jpg", price: "1398.00", count: 11, orders: 4, stock: { tone: "warning", label: "Only 2 left" } }],
+    recentActivity: [
+      { id: "e1", eventType: "ADD_TO_CART", productId: "11", variantId: "22", productTitle: "Velvet Gown - Black / 4", shopper: "customer", createdAt: "2026-11-30T00:15:00.000Z" },
+      { id: "e2", eventType: "PURCHASE", productId: "11", variantId: "22", productTitle: null, shopper: "guest", createdAt: "2026-11-30T00:10:00.000Z" },
+    ],
+    trend: { days: [{ date: "2026-11-29", saves: 3, carts: 1, orders: 0 }, { date: "2026-11-30", saves: 5, carts: 2, orders: 1 }], truncated: false },
+    overview: {
+      attention: [{ tone: "critical", text: "Google audience sync failed.", href: "/app/advertising", action: "Check connection" }],
+      modules: [{ id: "advertising", title: "Advertising audiences", href: "/app/advertising", value: "1 connected", status: ["critical", "Needs attention"], hint: "Audiences" }],
+    },
+    revenue: { totals: [{ currency: "USD", amount: "32900" }], reconciled: [{ currency: "USD", amount: "22865.5" }] },
+    roadmapFeaturesEnabled: true,
+    limitStatus: { used: 213, type: "monthly", limit: 999999, planName: "Pro Monthly" },
+  });
+  assert.match(html, /A customer <span class="highlight-event">added to cart<\/span> <span class="highlight-product">Velvet Gown - Black \/ 4<\/span>/);
+  assert.match(html, /A guest <span class="highlight-event">bought<\/span> <span class="highlight-product">product #11<\/span>/);
+  assert.doesNotMatch(html, /carted|purchaseed/);
+  assert.match(html, /\$32,900\.00/); assert.match(html, /\$22,865\.50/); assert.match(html, /\$1,398\.00/);
+  assert.match(html, /Only 2 left/); assert.match(html, /width=240/);
+  assert.match(html, /Needs your attention/); assert.match(html, /Google audience sync failed\./); assert.match(html, /href="\/app\/advertising"/);
+  assert.match(html, /App overview/); assert.match(html, /Needs attention/);
+  assert.match(html, /▲<\/span> 63%/); assert.match(html, /▼<\/span> 17%/); assert.match(html, /New this period/); assert.match(html, /No change/);
+  assert.match(html, /Shopper journey/); assert.match(html, /View as table/); assert.match(html, /Current-cycle Actions: 213 \/ Unlimited/);
+  assert.match(html, /At a glance/); assert.match(html, /In the last 30 days, shoppers saved <strong class="tone-saves">117 products<\/strong>/);
+  assert.match(html, /1 area needs attention/); assert.match(html, /href="#app-overview"/);
+  assert.match(html, /aria-label="What is Products saved\?"/); assert.match(html, /role="tooltip"/);
+  assert.match(html, /aria-pressed="true"[^>]*>.*Saved to wishlist/); assert.match(html, /Click a name to show or hide its line/);
+  assert.match(html, /aria-label="Filter recent activity"/); assert.match(html, />Cart <span class="activity-chip-count">1<\/span>/);
+  assert.match(html, /<h3 class="overview-group-title">Marketing<\/h3>/);
+});
+
+test("dashboard accepts a custom date range and rejects unusable ranges", async () => {
+  const now = new Date("2026-12-04T15:00:00.000Z");
+  const range = (from, to) => parseCustomRange(new URLSearchParams({ from, to }), now);
+  const nov = range("2026-11-01", "2026-11-30");
+  assert.equal(nov.length, 30);
+  assert.equal(nov.since.toISOString(), "2026-11-01T00:00:00.000Z");
+  assert.equal(nov.until.toISOString(), "2026-12-01T00:00:00.000Z");
+  assert.equal(range("2026-12-04", "2026-12-04").length, 1);
+  for (const [from, to] of [["2026-11-30", "2026-11-01"], ["2026-12-01", "2026-12-05"], ["2025-01-01", "2026-12-01"], ["2026-02-30", "2026-03-01"], ["11/01/2026", "2026-11-30"], ["", ""]]) assert.equal(range(from, to), null, `${from}..${to}`);
+
+  const data = {
+    days: "custom", range: { from: "2026-11-01", to: "2026-11-30", length: 30 }, today: "2026-12-04", currency: "USD",
+    stats: { totalWishlists: 4, guestSessions: 1, totalAdds: 10, totalCarts: 3, totalPurchases: 1, totalViews: 20, conversion: 10 },
+    previous: { totalWishlists: 2, totalAdds: 5, totalCarts: 3, totalPurchases: 1 },
+    topProducts: [], recentActivity: [], trend: { days: [{ date: "2026-11-01", saves: 1, carts: 0, orders: 0 }], truncated: false },
+    overview: { attention: [], modules: [] }, revenue: null, roadmapFeaturesEnabled: false,
+    limitStatus: { used: 5, type: "monthly", limit: 999999, planName: "Pro Monthly" },
+  };
+  const html = await renderRoute("app.analytics", data);
+  assert.match(html, /Nov 1 – Nov 30, 2026 · compared with the 30 days before/);
+  assert.match(html, /<input type="hidden" name="days" value="custom"\/>/);
+  assert.match(html, /name="from"[^>]*value="2026-11-01"[^>]*max="2026-12-04"|name="from"[^>]*max="2026-12-04"[^>]*value="2026-11-01"/);
+  assert.match(html, /Apply/);
+  assert.doesNotMatch(html, /That date range could not be used/);
+
+  const bad = await renderRoute("app.analytics", { ...data, days: "all", range: null, previous: null, customError: true });
+  assert.match(bad, /That date range could not be used/);
+  assert.match(bad, /All time · everything recorded so far/);
+});
+
+test("dashboard shows the header and a loading skeleton until its numbers arrive", async () => {
+  const html = await renderRoute("app.analytics", { days: "30", today: "2026-12-04", limitStatus: { used: 5, type: "monthly", limit: 999999, planName: "Pro Monthly" } });
+  const bare = await renderRoute("app.analytics", { days: "30", today: "2026-12-04" });
+  assert.match(bare, /plan-card plan-card--loading/);
+  assert.match(html, /Wishlist Dashboard/);
+  assert.match(html, /Current-cycle Actions: 5 \/ Unlimited/);
+  assert.match(html, /aria-label="Dashboard timeframe"/);
+  assert.match(html, /class="dash-skeleton" role="status"[^>]*aria-busy="true"/);
+  assert.match(html, /Loading your dashboard/);
+  assert.doesNotMatch(html, /Needs your attention|Most saved products|At a glance/);
+});
+
+test("dashboard shows the paused banner and an urgent upgrade button when the plan limit is reached", async () => {
+  const html = await renderRoute("app.analytics", { days: "all", today: "2026-12-04", limitStatus: { used: 500, type: "lifetime", limit: 500, planName: "Free", isExceeded: true } });
+  assert.match(html, /Wishlist Actions Paused/);
+  assert.match(html, /lifetime limit of <b>500<\/b> wishlist actions for the Free plan/);
+  assert.match(html, /class="plan-card-link is-urgent"[^>]*>Upgrade Plan</);
+  assert.match(html, /Lifetime Actions: 500 \/ 500/);
 });
