@@ -924,6 +924,31 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:7107adc03455c07c63fbbe5c2e2cb3b2d54c7dda -->
+### Push 7107adc: recorded 2026-12-07T11:34:44.105Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/7107adc03455c07c63fbbe5c2e2cb3b2d54c7dda).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/efeff9e46489db060a33942e0cc4b6838d37f287...7107adc03455c07c63fbbe5c2e2cb3b2d54c7dda).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [7107adc](https://github.com/https-webvory-com/wishlist-growth-1/commit/7107adc03455c07c63fbbe5c2e2cb3b2d54c7dda) Customers: lock the page behind the open side panel
+- [8a47e3b](https://github.com/https-webvory-com/wishlist-growth-1/commit/8a47e3bd2a1841e4bcd5a73885e924bf74aad389) docs: record email brand slots release \[skip ci\]
+- [b54d9fe](https://github.com/https-webvory-com/wishlist-growth-1/commit/b54d9fe9a43005955d908f7ea6d57a2f0109ce03) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.customers.jsx](<app/routes/app.customers.jsx>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:efeff9e46489db060a33942e0cc4b6838d37f287 -->
 ### Push efeff9e: recorded 2026-12-07T11:27:40.225Z
 
