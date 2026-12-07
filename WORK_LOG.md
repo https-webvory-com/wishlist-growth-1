@@ -7628,3 +7628,25 @@ Not checked: copy to clipboard and the save toast inside the installed admin, ph
 how Shopify Email itself renders the pasted HTML. Existing limitation (not changed): the
 brand and product metafields the templates read are written by the product-update
 webhook for alert emails; whether reminder emails get fresh values was not verified.
+
+## 2026-12-07: Marketing simplification released (observed deploy)
+
+Released the two Marketing entries above (Reminders page with the reminder plan and the
+discount inside, `/app/offers` removed, ad pages out of the menu; Email templates page).
+Designer commit `edfb265`; released to `main` as `749deee` from a clean worktree of
+`origin/main` with only the 16 changed/added/deleted application and test files plus the
+new `WORK_LOG.md` sections. Left out: the local SQLite `prisma/schema.prisma`, local
+`shopify.app.toml` / `shopify.web.toml`, and an uncommitted local change in
+`app/styles/admin-navigation.css` (tab bar max-width) that the designer has not confirmed.
+No migration, environment or Shopify configuration change.
+
+Checks before push (release worktree, fresh `npm ci` and `prisma generate`): eslint
+clean, typecheck passed, `npm test` 704/704 passed, `npm run build` passed.
+
+Deployment: GitHub Actions "Deploy Wishlist" run 47756986723 for `749deee` completed with
+success (2026-12-07).
+
+Live checks (from outside the Shopify admin, https://wishlistgrowth.webvory.com):
+`/app/recovery` and `/app/template_customize` 410 without a Shopify session (route
+present); `/app/offers` 404 (removed). Not verified inside the installed admin: the new
+screens, saving reminder/discount settings, copy to clipboard.
