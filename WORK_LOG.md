@@ -924,6 +924,38 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:fb0b87d2a6fe8c70b484461b715331c7491e368e -->
+### Push fb0b87d: recorded 2026-12-07T11:31:17.217Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/fb0b87d2a6fe8c70b484461b715331c7491e368e).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/6634bb4125dfc5c079e8b0c6dc6c67ea5bdcc957...fb0b87d2a6fe8c70b484461b715331c7491e368e).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [fb0b87d](https://github.com/https-webvory-com/wishlist-growth-1/commit/fb0b87d2a6fe8c70b484461b715331c7491e368e) Email brand: logo preview, up to 6 header and 5 footer links, TikTok and LinkedIn
+- [58b1028](https://github.com/https-webvory-com/wishlist-growth-1/commit/58b1028d3fcdcf7d07998dcf6261d00f465cc03e) docs: record Dashboard 404 fix release \[skip ci\]
+- [40b1964](https://github.com/https-webvory-com/wishlist-growth-1/commit/40b1964952e2a6f587bc44f8cb54d075f6ab975a) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/constants/emailTemplates.js](<app/constants/emailTemplates.js>).
+- Changed: [app/routes/app.template\_customize.jsx](<app/routes/app.template_customize.jsx>).
+- Changed: [app/routes/webhooks.products\_update.jsx](<app/routes/webhooks.products_update.jsx>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Changed: [app/utils/browser-settings.server.js](<app/utils/browser-settings.server.js>).
+- Changed: [app/utils/email-preview.js](<app/utils/email-preview.js>).
+- Added: [prisma/migrations/20261207120000\_email\_brand\_slots/migration.sql](<prisma/migrations/20261207120000_email_brand_slots/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Added: [tests/email-brand-slots.test.mjs](<tests/email-brand-slots.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:6634bb4125dfc5c079e8b0c6dc6c67ea5bdcc957 -->
 ### Push 6634bb4: recorded 2026-12-07T10:43:33.208Z
 
