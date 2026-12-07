@@ -8138,7 +8138,7 @@ real store, and the real Flow/Shopify Email rendering of the new blocks.
 Release commit `fb0b87d` on `main` (files from designer commit `efeff9e`; `prisma/schema.prisma`
 on `main` got the same 10 Postgres columns by hand). Checks in the release copy: `npm ci`,
 `prisma generate`, lint, typecheck, `npm test` 713/713, build passed. GitHub Actions
-"Deploy Wishlist" run 47811573012 finished with success (observed). The migration
+"Deploy Wishlist" run 47810890881 finished with success (observed). The migration
 `20261207120000_email_brand_slots` runs with the deploy. Not yet verified in an installed
 store's admin: the Email templates page and a real email with the new links.
 
@@ -8156,3 +8156,13 @@ Files: `app/routes/app.customers.jsx` (`CustomerDrawer`), `app/styles/analytics.
 (`.rp-drawer-layer`, `.rp-drawer-list`).
 
 Checks run: eslint on the page, `npm test` 713/713. Not yet checked in the Shopify admin.
+
+
+## 2026-12-07: Customers side panel scroll fix released to main (observed deploy)
+
+Release commit `bb15bee` on `main` (from designer commit `7107adc`). Checks in the release
+copy: `npm ci`, `prisma generate`, lint, typecheck, `npm test` 713/713, build passed.
+"Deploy Wishlist" run 47811842114 finished with success (observed). Correction: the email
+brand slots release `fb0b87d` was deployed by run 47810890881 (success), not 47811573012 as
+written above; that number was recorded before the run was looked up. Not yet checked in
+the Shopify admin.
