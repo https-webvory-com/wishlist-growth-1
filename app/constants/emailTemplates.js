@@ -42,6 +42,12 @@ export const EMAIL_HTML_TEMPLATES = {
                         {% if customer.metafields.wishlist.hnav4_l != blank %}
                         <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav4_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav4_l }}</a>
                         {% endif %}
+                        {% if customer.metafields.wishlist.hnav5_l != blank %}
+                        <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav5_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav5_l }}</a>
+                        {% endif %}
+                        {% if customer.metafields.wishlist.hnav6_l != blank %}
+                        <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav6_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav6_l }}</a>
+                        {% endif %}
                     </td>
                 </tr>
 
@@ -109,6 +115,12 @@ export const EMAIL_HTML_TEMPLATES = {
                             {% if customer.metafields.wishlist.social_pinterest != "https://hidden.com" %}
                                 <a href="{{ customer.metafields.wishlist.social_pinterest }}" style="display: inline-block; margin: 0 5px;"><img src="https://cdn-icons-png.flaticon.com/512/145/145808.png" alt="Pinterest" style="width: 24px; height: 24px;"></a>
                             {% endif %}
+                            {% if customer.metafields.wishlist.social_linkedin != "https://hidden.com" %}
+                                <a href="{{ customer.metafields.wishlist.social_linkedin }}" style="display: inline-block; margin: 0 8px; font-size: 12px; color: #555555; text-decoration: underline;">LinkedIn</a>
+                            {% endif %}
+                            {% if customer.metafields.wishlist.social_tiktok != "https://hidden.com" %}
+                                <a href="{{ customer.metafields.wishlist.social_tiktok }}" style="display: inline-block; margin: 0 8px; font-size: 12px; color: #555555; text-decoration: underline;">TikTok</a>
+                            {% endif %}
                         </div>
 
                         <p style="margin: 0 0 15px 0; font-size: 12px; color: #888888; line-height: 1.8;">
@@ -121,6 +133,12 @@ export const EMAIL_HTML_TEMPLATES = {
                             {% endif %}
                             {% if customer.metafields.wishlist.fnav2_l != blank %}
                             <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav2_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav2_l }}</a> | 
+                            {% endif %}
+                            {% if customer.metafields.wishlist.fnav4_l != blank %}
+                            <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav4_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav4_l }}</a> | 
+                            {% endif %}
+                            {% if customer.metafields.wishlist.fnav5_l != blank %}
+                            <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav5_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav5_l }}</a> | 
                             {% endif %}
                             {% if customer.metafields.wishlist.fnav3_l != blank %}
                                 {% if customer.metafields.wishlist.fnav3_u != '#' %}
@@ -177,6 +195,12 @@ export const EMAIL_HTML_TEMPLATES = {
                         {% endif %}
                         {% if customer.metafields.wishlist.hnav4_l != blank %}
                         <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav4_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav4_l }}</a>
+                        {% endif %}
+                        {% if customer.metafields.wishlist.hnav5_l != blank %}
+                        <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav5_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav5_l }}</a>
+                        {% endif %}
+                        {% if customer.metafields.wishlist.hnav6_l != blank %}
+                        <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav6_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav6_l }}</a>
                         {% endif %}
                     </td>
                 </tr>
@@ -245,6 +269,12 @@ export const EMAIL_HTML_TEMPLATES = {
                             {% if customer.metafields.wishlist.social_pinterest != "https://hidden.com" %}
                                 <a href="{{ customer.metafields.wishlist.social_pinterest }}" style="display: inline-block; margin: 0 5px;"><img src="https://cdn-icons-png.flaticon.com/512/145/145808.png" alt="Pinterest" style="width: 24px; height: 24px;"></a>
                             {% endif %}
+                            {% if customer.metafields.wishlist.social_linkedin != "https://hidden.com" %}
+                                <a href="{{ customer.metafields.wishlist.social_linkedin }}" style="display: inline-block; margin: 0 8px; font-size: 12px; color: #555555; text-decoration: underline;">LinkedIn</a>
+                            {% endif %}
+                            {% if customer.metafields.wishlist.social_tiktok != "https://hidden.com" %}
+                                <a href="{{ customer.metafields.wishlist.social_tiktok }}" style="display: inline-block; margin: 0 8px; font-size: 12px; color: #555555; text-decoration: underline;">TikTok</a>
+                            {% endif %}
                         </div>
 
                         <p style="margin: 0 0 15px 0; font-size: 12px; color: #888888; line-height: 1.8;">
@@ -257,6 +287,12 @@ export const EMAIL_HTML_TEMPLATES = {
                             {% endif %}
                             {% if customer.metafields.wishlist.fnav2_l != blank %}
                             <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav2_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav2_l }}</a> | 
+                            {% endif %}
+                            {% if customer.metafields.wishlist.fnav4_l != blank %}
+                            <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav4_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav4_l }}</a> | 
+                            {% endif %}
+                            {% if customer.metafields.wishlist.fnav5_l != blank %}
+                            <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav5_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav5_l }}</a> | 
                             {% endif %}
                             {% if customer.metafields.wishlist.fnav3_l != blank %}
                                 {% if customer.metafields.wishlist.fnav3_u != '#' %}
@@ -313,6 +349,12 @@ export const EMAIL_HTML_TEMPLATES = {
                         {% endif %}
                         {% if customer.metafields.wishlist.hnav4_l != blank %}
                         <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav4_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav4_l }}</a>
+                        {% endif %}
+                        {% if customer.metafields.wishlist.hnav5_l != blank %}
+                        <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav5_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav5_l }}</a>
+                        {% endif %}
+                        {% if customer.metafields.wishlist.hnav6_l != blank %}
+                        <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav6_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav6_l }}</a>
                         {% endif %}
                     </td>
                 </tr>
@@ -381,6 +423,12 @@ export const EMAIL_HTML_TEMPLATES = {
                             {% if customer.metafields.wishlist.social_pinterest != "https://hidden.com" %}
                                 <a href="{{ customer.metafields.wishlist.social_pinterest }}" style="display: inline-block; margin: 0 5px;"><img src="https://cdn-icons-png.flaticon.com/512/145/145808.png" alt="Pinterest" style="width: 24px; height: 24px;"></a>
                             {% endif %}
+                            {% if customer.metafields.wishlist.social_linkedin != "https://hidden.com" %}
+                                <a href="{{ customer.metafields.wishlist.social_linkedin }}" style="display: inline-block; margin: 0 8px; font-size: 12px; color: #555555; text-decoration: underline;">LinkedIn</a>
+                            {% endif %}
+                            {% if customer.metafields.wishlist.social_tiktok != "https://hidden.com" %}
+                                <a href="{{ customer.metafields.wishlist.social_tiktok }}" style="display: inline-block; margin: 0 8px; font-size: 12px; color: #555555; text-decoration: underline;">TikTok</a>
+                            {% endif %}
                         </div>
 
                         <p style="margin: 0 0 15px 0; font-size: 12px; color: #888888; line-height: 1.8;">
@@ -393,6 +441,12 @@ export const EMAIL_HTML_TEMPLATES = {
                             {% endif %}
                             {% if customer.metafields.wishlist.fnav2_l != blank %}
                             <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav2_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav2_l }}</a> | 
+                            {% endif %}
+                            {% if customer.metafields.wishlist.fnav4_l != blank %}
+                            <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav4_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav4_l }}</a> | 
+                            {% endif %}
+                            {% if customer.metafields.wishlist.fnav5_l != blank %}
+                            <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav5_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav5_l }}</a> | 
                             {% endif %}
                             {% if customer.metafields.wishlist.fnav3_l != blank %}
                                 {% if customer.metafields.wishlist.fnav3_u != '#' %}
@@ -449,6 +503,12 @@ export const EMAIL_HTML_TEMPLATES = {
                         {% endif %}
                         {% if customer.metafields.wishlist.hnav4_l != blank %}
                         <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav4_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav4_l }}</a>
+                        {% endif %}
+                        {% if customer.metafields.wishlist.hnav5_l != blank %}
+                        <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav5_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav5_l }}</a>
+                        {% endif %}
+                        {% if customer.metafields.wishlist.hnav6_l != blank %}
+                        <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav6_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav6_l }}</a>
                         {% endif %}
                     </td>
                 </tr>
@@ -517,6 +577,12 @@ export const EMAIL_HTML_TEMPLATES = {
                             {% if customer.metafields.wishlist.social_pinterest != "https://hidden.com" %}
                                 <a href="{{ customer.metafields.wishlist.social_pinterest }}" style="display: inline-block; margin: 0 5px;"><img src="https://cdn-icons-png.flaticon.com/512/145/145808.png" alt="Pinterest" style="width: 24px; height: 24px;"></a>
                             {% endif %}
+                            {% if customer.metafields.wishlist.social_linkedin != "https://hidden.com" %}
+                                <a href="{{ customer.metafields.wishlist.social_linkedin }}" style="display: inline-block; margin: 0 8px; font-size: 12px; color: #555555; text-decoration: underline;">LinkedIn</a>
+                            {% endif %}
+                            {% if customer.metafields.wishlist.social_tiktok != "https://hidden.com" %}
+                                <a href="{{ customer.metafields.wishlist.social_tiktok }}" style="display: inline-block; margin: 0 8px; font-size: 12px; color: #555555; text-decoration: underline;">TikTok</a>
+                            {% endif %}
                         </div>
 
                         <p style="margin: 0 0 15px 0; font-size: 12px; color: #888888; line-height: 1.8;">
@@ -529,6 +595,12 @@ export const EMAIL_HTML_TEMPLATES = {
                             {% endif %}
                             {% if customer.metafields.wishlist.fnav2_l != blank %}
                             <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav2_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav2_l }}</a> | 
+                            {% endif %}
+                            {% if customer.metafields.wishlist.fnav4_l != blank %}
+                            <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav4_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav4_l }}</a> | 
+                            {% endif %}
+                            {% if customer.metafields.wishlist.fnav5_l != blank %}
+                            <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav5_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav5_l }}</a> | 
                             {% endif %}
                             {% if customer.metafields.wishlist.fnav3_l != blank %}
                                 {% if customer.metafields.wishlist.fnav3_u != '#' %}
@@ -585,6 +657,12 @@ export const EMAIL_HTML_TEMPLATES = {
                         {% endif %}
                         {% if customer.metafields.wishlist.hnav4_l != blank %}
                         <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav4_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav4_l }}</a>
+                        {% endif %}
+                        {% if customer.metafields.wishlist.hnav5_l != blank %}
+                        <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav5_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav5_l }}</a>
+                        {% endif %}
+                        {% if customer.metafields.wishlist.hnav6_l != blank %}
+                        <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav6_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav6_l }}</a>
                         {% endif %}
                     </td>
                 </tr>
@@ -662,6 +740,12 @@ export const EMAIL_HTML_TEMPLATES = {
                             {% if customer.metafields.wishlist.social_pinterest != "https://hidden.com" %}
                                 <a href="{{ customer.metafields.wishlist.social_pinterest }}" style="display: inline-block; margin: 0 5px;"><img src="https://cdn-icons-png.flaticon.com/512/145/145808.png" alt="Pinterest" style="width: 24px; height: 24px;"></a>
                             {% endif %}
+                            {% if customer.metafields.wishlist.social_linkedin != "https://hidden.com" %}
+                                <a href="{{ customer.metafields.wishlist.social_linkedin }}" style="display: inline-block; margin: 0 8px; font-size: 12px; color: #555555; text-decoration: underline;">LinkedIn</a>
+                            {% endif %}
+                            {% if customer.metafields.wishlist.social_tiktok != "https://hidden.com" %}
+                                <a href="{{ customer.metafields.wishlist.social_tiktok }}" style="display: inline-block; margin: 0 8px; font-size: 12px; color: #555555; text-decoration: underline;">TikTok</a>
+                            {% endif %}
                         </div>
 
                         <p style="margin: 0 0 15px 0; font-size: 12px; color: #888888; line-height: 1.8;">
@@ -674,6 +758,12 @@ export const EMAIL_HTML_TEMPLATES = {
                             {% endif %}
                             {% if customer.metafields.wishlist.fnav2_l != blank %}
                             <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav2_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav2_l }}</a> | 
+                            {% endif %}
+                            {% if customer.metafields.wishlist.fnav4_l != blank %}
+                            <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav4_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav4_l }}</a> | 
+                            {% endif %}
+                            {% if customer.metafields.wishlist.fnav5_l != blank %}
+                            <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav5_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav5_l }}</a> | 
                             {% endif %}
                             {% if customer.metafields.wishlist.fnav3_l != blank %}
                                 {% if customer.metafields.wishlist.fnav3_u != '#' %}
@@ -730,6 +820,12 @@ export const EMAIL_HTML_TEMPLATES = {
                         {% endif %}
                         {% if customer.metafields.wishlist.hnav4_l != blank %}
                         <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav4_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav4_l }}</a>
+                        {% endif %}
+                        {% if customer.metafields.wishlist.hnav5_l != blank %}
+                        <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav5_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav5_l }}</a>
+                        {% endif %}
+                        {% if customer.metafields.wishlist.hnav6_l != blank %}
+                        <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav6_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav6_l }}</a>
                         {% endif %}
                     </td>
                 </tr>
@@ -798,6 +894,12 @@ export const EMAIL_HTML_TEMPLATES = {
                             {% if customer.metafields.wishlist.social_pinterest != "https://hidden.com" %}
                                 <a href="{{ customer.metafields.wishlist.social_pinterest }}" style="display: inline-block; margin: 0 5px;"><img src="https://cdn-icons-png.flaticon.com/512/145/145808.png" alt="Pinterest" style="width: 24px; height: 24px;"></a>
                             {% endif %}
+                            {% if customer.metafields.wishlist.social_linkedin != "https://hidden.com" %}
+                                <a href="{{ customer.metafields.wishlist.social_linkedin }}" style="display: inline-block; margin: 0 8px; font-size: 12px; color: #555555; text-decoration: underline;">LinkedIn</a>
+                            {% endif %}
+                            {% if customer.metafields.wishlist.social_tiktok != "https://hidden.com" %}
+                                <a href="{{ customer.metafields.wishlist.social_tiktok }}" style="display: inline-block; margin: 0 8px; font-size: 12px; color: #555555; text-decoration: underline;">TikTok</a>
+                            {% endif %}
                         </div>
 
                         <p style="margin: 0 0 15px 0; font-size: 12px; color: #888888; line-height: 1.8;">
@@ -810,6 +912,12 @@ export const EMAIL_HTML_TEMPLATES = {
                             {% endif %}
                             {% if customer.metafields.wishlist.fnav2_l != blank %}
                             <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav2_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav2_l }}</a> | 
+                            {% endif %}
+                            {% if customer.metafields.wishlist.fnav4_l != blank %}
+                            <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav4_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav4_l }}</a> | 
+                            {% endif %}
+                            {% if customer.metafields.wishlist.fnav5_l != blank %}
+                            <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav5_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav5_l }}</a> | 
                             {% endif %}
                             {% if customer.metafields.wishlist.fnav3_l != blank %}
                                 {% if customer.metafields.wishlist.fnav3_u != '#' %}
@@ -866,6 +974,12 @@ export const EMAIL_HTML_TEMPLATES = {
                         {% endif %}
                         {% if customer.metafields.wishlist.hnav4_l != blank %}
                         <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav4_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav4_l }}</a>
+                        {% endif %}
+                        {% if customer.metafields.wishlist.hnav5_l != blank %}
+                        <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav5_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav5_l }}</a>
+                        {% endif %}
+                        {% if customer.metafields.wishlist.hnav6_l != blank %}
+                        <a href="{{ shop.url }}{{ customer.metafields.wishlist.hnav6_u }}" style="display: inline-block; margin: 0 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #555555; font-weight: bold; text-decoration: none;">{{ customer.metafields.wishlist.hnav6_l }}</a>
                         {% endif %}
                     </td>
                 </tr>
@@ -933,6 +1047,12 @@ export const EMAIL_HTML_TEMPLATES = {
                             {% if customer.metafields.wishlist.social_pinterest != "https://hidden.com" %}
                                 <a href="{{ customer.metafields.wishlist.social_pinterest }}" style="display: inline-block; margin: 0 5px;"><img src="https://cdn-icons-png.flaticon.com/512/145/145808.png" alt="Pinterest" style="width: 24px; height: 24px;"></a>
                             {% endif %}
+                            {% if customer.metafields.wishlist.social_linkedin != "https://hidden.com" %}
+                                <a href="{{ customer.metafields.wishlist.social_linkedin }}" style="display: inline-block; margin: 0 8px; font-size: 12px; color: #555555; text-decoration: underline;">LinkedIn</a>
+                            {% endif %}
+                            {% if customer.metafields.wishlist.social_tiktok != "https://hidden.com" %}
+                                <a href="{{ customer.metafields.wishlist.social_tiktok }}" style="display: inline-block; margin: 0 8px; font-size: 12px; color: #555555; text-decoration: underline;">TikTok</a>
+                            {% endif %}
                         </div>
 
                         <p style="margin: 0 0 15px 0; font-size: 12px; color: #888888; line-height: 1.8;">
@@ -945,6 +1065,12 @@ export const EMAIL_HTML_TEMPLATES = {
                             {% endif %}
                             {% if customer.metafields.wishlist.fnav2_l != blank %}
                             <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav2_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav2_l }}</a> |
+                            {% endif %}
+                            {% if customer.metafields.wishlist.fnav4_l != blank %}
+                            <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav4_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav4_l }}</a> |
+                            {% endif %}
+                            {% if customer.metafields.wishlist.fnav5_l != blank %}
+                            <a href="{{ shop.url }}{{ customer.metafields.wishlist.fnav5_u }}" style="color: #666666; text-decoration: underline; margin: 0 8px;">{{ customer.metafields.wishlist.fnav5_l }}</a> |
                             {% endif %}
                             {% if customer.metafields.wishlist.fnav3_l != blank %}
                                 {% if customer.metafields.wishlist.fnav3_u != '#' %}
