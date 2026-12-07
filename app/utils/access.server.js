@@ -1,6 +1,6 @@
 import db from "../db.server";
 import { env } from "node:process";
-import { canRole, permissionForPath } from "./roles.js";
+import { canRole, isOpenPermission, permissionForPath } from "./roles.js";
 import { isOriginalAdminPath, roadmapEnabledForShop } from "./launch-mode.js";
 
 export function staffIdentity(context) {
@@ -35,7 +35,7 @@ export async function authorizeAdminContext(context, request, client = db, envir
   const member = configured && staffId ? await client.teamMember.findUnique({ where: { shop_staffId: { shop, staffId } } }) : null;
   const role = configured ? member?.role || "unassigned" : "legacy";
   const permission = permissionForPath(path, request.method === "HEAD" ? "GET" : request.method);
-  const allowed = !configured || permission === "pricing.read" || canRole(role, permission);
+  const allowed = !configured || isOpenPermission(permission) || canRole(role, permission);
   const access = { configured, role, staffId };
   if (!allowed || !["GET", "HEAD"].includes(request.method) || url.searchParams.has("download")) await client.auditEntry.create({ data: { shop, actor: staffId || "shop-admin", action: allowed ? url.searchParams.has("download") ? "export_attempt" : "admin_request_attempt" : "access_denied", target: path.slice(0, 180), details: { method: request.method, permission, role } } });
   if (!allowed) throw new Response("Your app role does not allow this action.", { status: 403 });

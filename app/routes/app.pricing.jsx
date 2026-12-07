@@ -7,7 +7,8 @@ import { getPlanDetails, getBillingReturnUrl } from "../billingPlanText/planDeta
 import { APP_SUBSCRIPTION_CREATE } from "../graphQl/mutations";
 import { useState, useEffect, useRef } from "react";
 import db from "../db.server";
-import styles from "../styles/pricing.css?url";
+import styles from "../styles/analytics.css?url";
+import { Notes, formatCount } from "../components/ReportKit";
 
 export const links = () => [
   { rel: "stylesheet", href: styles },
@@ -188,171 +189,89 @@ export default function Pricing() {
   const isPlanLoading = (planName) => loadingPlan === planName && upgradeFetcher.state !== "idle";
   const isCancelling = cancelFetcher.state !== "idle";
 
+  const unlimited = !limitStatus || limitStatus.limit >= 1000000;
+  const used = Number(limitStatus?.used) || 0;
+  const share = unlimited ? 0 : Math.min(100, Math.round(used / Math.max(1, limitStatus.limit) * 100));
+  const tone = limitStatus?.isExceeded ? "is-bad" : share >= 80 ? "is-warn" : "is-ok";
+  const currentInfo = planData.find(plan => plan.name === currentPlan || plan.annualName === currentPlan);
+  const resetText = limitStatus?.type === "monthly" && limitStatus?.resetDate ? `Resets on ${new Date(limitStatus.resetDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.` : limitStatus?.type === "monthly" ? "Counts reset every billing month." : "Counted over the store's whole life on the Free plan.";
+  const showPlans = () => document.getElementById("pr-plans")?.scrollIntoView({ behavior: "smooth", block: "start" });
+
   return (
-    <s-page inlineSize="large" heading="Pricing Plans">
-      {limitStatus?.isVip && (
-        <s-section>
-          <s-banner
-            heading="VIP Partner Store — Unlimited Full Access Active"
-            tone="success"
-          >
-            <s-text>
-              This store has been granted complimentary <b>VIP Full Access</b>. All premium features, advanced engagement tools, and unlimited wishlist actions are unlocked with no billing required.
-            </s-text>
-          </s-banner>
-        </s-section>
-      )}
+    <s-page inlineSize="large" heading="Plans & billing">
+      <div className="analytics-dashboard rp-page">
+        <div className="dash-head"><div className="dashboard-header">
+          <h1 className="dashboard-title">Plans &amp; billing</h1>
+          <p className="dashboard-subtitle">See your plan and how much of it you have used. Change plan any time; billing goes through your Shopify invoice.</p>
+        </div></div>
+        {upgradeFetcher.data?.error && <s-banner tone="critical">{upgradeFetcher.data.error}</s-banner>}
 
-      {limitStatus?.isExceeded && (
-        <s-section>
-          <s-banner
-            heading="Wishlist Actions Paused"
-            tone="warning"
-          >
-            {limitStatus.planName === "Free" ? (
-              <s-text>
-                You&#39;ve reached the lifetime limit of <b>{limitStatus.limit}</b> actions. Upgrade now to reactivate the wishlist on your storefront.
-              </s-text>
-            ) : (
-              <s-text>
-                Your monthly limit of <b>{limitStatus.limit}</b> actions has been reached.
-                Upgrade to a higher plan or wait until <b>{new Date(limitStatus.resetDate).toLocaleDateString()}</b> for automatic renewal.
-              </s-text>
-            )}
+        <section className={`table-card rp-card pr-current ${tone}`}>
+          <div className="pr-current-plan">
+            <span className="report-filter-label">Current plan</span>
+            <strong>{currentInfo?.title || currentPlan}{limitStatus?.isVip && <span className="st-chip is-ok">VIP full access</span>}</strong>
+            <small>{limitStatus?.isVip ? "All features are unlocked for this store with no billing." : currentInfo?.description || ""}</small>
+          </div>
+          <div className="pr-usage">
+            <div className="pr-usage-top">
+              <span>Wishlist saves {limitStatus?.type === "monthly" ? "this month" : "used"}</span>
+              <b>{unlimited ? `${formatCount(used)} · Unlimited` : `${formatCount(used)} of ${formatCount(limitStatus.limit)}`}</b>
+            </div>
+            <div className="pr-meter" role="meter" aria-label="Wishlist saves used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={unlimited ? 0 : share}><i style={{ width: `${unlimited ? 100 : share}%` }} className={unlimited ? "is-unlimited" : ""} /></div>
+            <small>{limitStatus?.isExceeded ? (limitStatus.planName === "Free" ? `You've reached the lifetime limit of ${formatCount(limitStatus.limit)} saves. The wishlist on your store is paused until you upgrade.` : `Your monthly limit is reached. Upgrade or wait for the reset. ${resetText}`) : unlimited ? "No limit on your plan." : `${formatCount(Math.max(0, limitStatus.limit - used))} left. ${resetText}`}</small>
+          </div>
+          {limitStatus?.isExceeded && <button type="button" className="report-btn report-btn--primary pr-current-action" onClick={showPlans}>View plans</button>}
+        </section>
 
-            <s-button
-              slot="secondary-actions"
-              variant="secondary"
-              onClick={() => window.scrollTo({ top: 500, behavior: 'smooth' })}
-            >
-              View Plans
-            </s-button>
-          </s-banner>
-        </s-section>
-      )}
-
-      <div className="pricing-page-container">
-        <div className="pricing-header">
-          <h1 className="pricing-title">Find the Perfect Plan</h1>
-          <p className="pricing-subtitle">
-            Scale your store with our high-converting wishlist platform. Choose a plan that grows with your business.
-          </p>
-        </div>
-
-        <div className="toggle-wrapper">
-          <div className="custom-toggle-container">
-            <button
-              onClick={() => setIsAnnual(false)}
-              className={`toggle-btn ${!isAnnual ? 'active' : ''}`}
-            >
-              Monthly
-            </button>
-            <button
-              onClick={() => setIsAnnual(true)}
-              className={`toggle-btn ${isAnnual ? 'active' : ''}`}
-            >
-              Annual
-              <span className="discount-badge">17% OFF</span>
-            </button>
+        <div className="pr-head" id="pr-plans">
+          <h2 className="panel-title">Choose a plan</h2>
+          <div className="pr-toggle" role="group" aria-label="Billing period">
+            <button type="button" aria-pressed={!isAnnual} className={!isAnnual ? "is-active" : ""} onClick={() => setIsAnnual(false)}>Monthly</button>
+            <button type="button" aria-pressed={isAnnual} className={isAnnual ? "is-active" : ""} onClick={() => setIsAnnual(true)}>Annual <span className="pr-save">2 months free</span></button>
           </div>
         </div>
 
-        <div className="pricing-scroll-wrapper">
-          <div className="pricing-grid">
-            {planData.map((plan, index) => {
-              const planName = isAnnual ? (plan.annualName || plan.name) : plan.name;
-              const isCurrent = currentPlan === planName;
-              const displayPrice = isAnnual ? (plan.annualPrice || plan.price) : plan.price;
-              const isFree = plan.title === "Free";
-              const isPro = plan.title === "Pro";
-              const cardBadge = plan.badge || (isPro ? "Popular / Elite" : null);
-
-              return (
-                <div
-                  key={index}
-                  className={`luxury-card ${isCurrent ? 'current-active' : ''} ${isPro ? 'featured-card' : ''}`}
-                >
-                  {isCurrent && (
-                    <div className="card-status-badge">
-                      Current Plan
-                    </div>
-                  )}
-
-                  <div className="card-header-section">
-                    <div className="card-title-row">
-                      <h2 className="card-title">{plan.title}</h2>
-                      {cardBadge && (
-                        <span className={`card-premium-badge ${isPro ? 'pro-badge' : ''}`}>
-                          {cardBadge}
-                        </span>
-                      )}
-                    </div>
-                    <p className="card-desc">{plan.description}</p>
-                  </div>
-
-                  <div className="price-section">
-                    <span className="price-symbol">$</span>
-                    <span className="price-amount">{displayPrice}</span>
-                    <span className="price-period">/ {isAnnual && !isFree ? 'year' : 'month'}</span>
-                  </div>
-
-                  <div className="info-pills-row">
-                    <div className="info-pill">{plan.limit}</div>
-                    {plan.trialDays && (
-                      <div className="info-pill trial">{plan.trialDays}</div>
-                    )}
-                  </div>
-
-                  <div className="features-container">
-                    {!isFree && (
-                      <p className="features-intro">
-                        Everything in {planData[index - 1]?.title} plus:
-                      </p>
-                    )}
-                    {plan.features.map((feature, i) => (
-                      <div key={i} className="feature-item">
-                        <div className="feature-icon-wrapper">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                            <polyline points="20 6 9 17 4 12"></polyline>
-                          </svg>
-                        </div>
-                        <span className="feature-text">{feature}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="card-action-btn-wrapper">
-                    {isCurrent && !isFree ? (
-                      <button
-                        disabled={isCancelling}
-                        onClick={handleCancel}
-                        className="luxury-btn btn-destructive"
-                      >
-                        {isCancelling ? "Cancelling..." : "Cancel Plan"}
-                      </button>
-                    ) : isFree ? (
-                      <button
-                        disabled={isCurrent || isPlanLoading("Free")}
-                        onClick={!isCurrent ? handleSelectFree : undefined}
-                        className={`luxury-btn ${isCurrent ? 'btn-active' : 'btn-secondary'}`}
-                      >
-                        {isPlanLoading("Free") ? "Saving..." : isCurrent ? "Active Plan" : !hasPlan ? "Get Started Free" : "Downgrade to Free"}
-                      </button>
-                    ) : (
-                      <button
-                        disabled={isPlanLoading(planName)}
-                        onClick={() => handleUpgrade(planName)}
-                        className={`luxury-btn ${isPro ? 'btn-premium-pro' : 'btn-primary'}`}
-                      >
-                        {isPlanLoading(planName) ? "Redirecting..." : "Upgrade"}
-                      </button>
-                    )}
-                  </div>
+        <div className="pr-grid">
+          {planData.map((plan, index) => {
+            const planName = isAnnual ? (plan.annualName || plan.name) : plan.name;
+            const isCurrent = currentPlan === planName;
+            const displayPrice = isAnnual ? (plan.annualPrice || plan.price) : plan.price;
+            const isFree = plan.title === "Free";
+            const isPro = plan.title === "Pro";
+            const perMonth = isAnnual && !isFree ? (Number(displayPrice) / 12).toFixed(2).replace(/\.00$/, "") : null;
+            return (
+              <div key={plan.title} className={`pr-card${isCurrent ? " is-current" : ""}${isPro ? " is-featured" : ""}`}>
+                {isCurrent ? <span className="pr-ribbon is-current">Current plan</span> : isPro ? <span className="pr-ribbon">Most popular</span> : null}
+                <div className="pr-card-head">
+                  <h3>{plan.title}</h3>
+                  <p>{plan.description}</p>
                 </div>
-              );
-            })}
-          </div>
+                <div className="pr-price"><span className="pr-dollar">$</span><strong>{displayPrice}</strong><span>/ {isAnnual && !isFree ? "year" : "month"}</span></div>
+                <p className="pr-price-note">{perMonth ? `$${perMonth} a month, billed yearly` : isFree ? "Free forever" : "Billed monthly"}</p>
+                <div className="ag-tags pr-pills"><span className="st-chip">{plan.limit}</span>{plan.trialDays && <span className="st-chip is-ok">{plan.trialDays}</span>}</div>
+                <ul className="pr-features">
+                  {!isFree && <li className="pr-features-intro">Everything in {planData[index - 1]?.title}, plus:</li>}
+                  {plan.features.map(feature => <li key={feature}><span aria-hidden="true">✓</span>{feature}</li>)}
+                </ul>
+                <div className="pr-action">
+                  {isCurrent && !isFree ? (
+                    <button type="button" disabled={isCancelling} onClick={handleCancel} className="report-btn rp-btn-danger">{isCancelling ? "Cancelling..." : "Cancel Plan"}</button>
+                  ) : isFree ? (
+                    <button type="button" disabled={isCurrent || isPlanLoading("Free")} onClick={!isCurrent ? handleSelectFree : undefined} className="report-btn">{isPlanLoading("Free") ? "Saving..." : isCurrent ? "Active Plan" : !hasPlan ? "Get Started Free" : "Downgrade to Free"}</button>
+                  ) : (
+                    <button type="button" disabled={isPlanLoading(planName)} onClick={() => handleUpgrade(planName)} className="report-btn report-btn--primary">{isPlanLoading(planName) ? "Redirecting..." : plan.trialDays ? "Start free trial" : "Upgrade"}</button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
+
+        <Notes summary="Billing questions">
+          <p><b>How am I charged?</b> Through Shopify, on your normal Shopify invoice. Paid plans start with a 7-day free trial.</p>
+          <p><b>What counts as a wishlist save?</b> Each time a shopper adds a product to a wishlist. Views, removals and purchases are not counted.</p>
+          <p><b>Can I change later?</b> Yes. Upgrading takes you to Shopify to approve the charge. Cancelling moves you back to Free straight away.</p>
+        </Notes>
       </div>
 
       <s-modal

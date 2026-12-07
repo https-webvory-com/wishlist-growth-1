@@ -2,6 +2,7 @@ import {
   useActionData,
   useLoaderData,
   useNavigation,
+  useSubmit,
   Form,
   Link,
 } from "react-router";
@@ -9,7 +10,7 @@ import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { useEffect, useState } from "react";
 import { useAppBridge } from "@shopify/app-bridge-react";
-import styles from "../styles/settings.css?url";
+import styles from "../styles/analytics.css?url";
 import { requireIntegrationAccess, checkPlanLimit } from "../utils/planLimit.server";
 import { browserSettings } from "../utils/browser-settings.server";
 
@@ -75,288 +76,114 @@ export const action = async ({ request }) => {
   return { success: true, settings: browserSettings(updatedSettings) };
 };
 
+// The two alert switches and the two services that send them. Alerts go out through
+// Shopify Flow and/or Klaviyo (webhooks.products_update.jsx).
+const ALERTS = [
+  { name: "priceDropAlerts", aria: "Enable price drop notifications", icon: "↓", title: "Price drop", text: "When a saved product gets cheaper.", template: "price_drop" },
+  { name: "restockAlerts", aria: "Enable back-in-stock notifications", icon: "↺", title: "Stock alerts", text: "When a saved product is back in stock, running low or sold out.", template: "back_in_stock" },
+];
+
 export default function Settings() {
   const { isFreePlan, limitStatus, ...settings } = useLoaderData();
   const actionData = useActionData();
   const navigation = useNavigation();
+  const submit = useSubmit();
   const shopify = useAppBridge();
-
+  const [on, setOn] = useState(() => ({ priceDropAlerts: Boolean(settings.priceDropAlerts), restockAlerts: Boolean(settings.restockAlerts), shopifyFlowEnabled: Boolean(settings.shopifyFlowEnabled) }));
   const [showKey, setShowKey] = useState(false);
-  const isSaving = navigation.state === "submitting";
+  const busy = navigation.state !== "idle";
+  const locked = isFreePlan || limitStatus?.isExceeded;
+  const klaviyo = Boolean(settings.klaviyoConnected);
+  const alertsOn = on.priceDropAlerts || on.restockAlerts;
+  const services = [on.shopifyFlowEnabled && "Shopify Flow", klaviyo && "Klaviyo"].filter(Boolean);
+  const status = !alertsOn ? ["", "Product alerts are off", "Turn on an alert below to tell shoppers when a saved product changes."]
+    : services.length ? ["is-on", "Product alerts are on", `Sent through ${services.join(" and ")}.`]
+    : ["is-warn", "Alerts are on, but nothing sends them", "Turn on Shopify Flow or connect Klaviyo below."];
 
   useEffect(() => {
-    if (actionData?.success) {
-      shopify.toast.show("Settings saved successfully!");
-    }
+    if (actionData?.success) shopify.toast.show("Saved");
   }, [actionData, shopify]);
 
+  // A switch saves at once; the whole form is sent so the other values stay.
+  function toggle(event) {
+    const { name, checked } = event.target;
+    setOn(current => ({ ...current, [name]: checked }));
+    submit(event.currentTarget.form, { method: "post" });
+  }
+  const sw = (name, aria, id = name) => (
+    <span className="xp-switch">
+      <input type="checkbox" role="switch" id={id} name={name} value="true" aria-label={aria} checked={on[name]} disabled={busy} onChange={toggle} />
+      <span aria-hidden="true" />
+    </span>
+  );
+
   return (
-    <s-page inlineSize="large" heading="Klaviyo Settings">
-      {actionData?.error && <s-banner tone="critical">{actionData.error}</s-banner>}
-      {/* ── Limit Reached Banner ── */}
-      {limitStatus?.isExceeded && (
-        <s-section>
-          <s-banner heading="Wishlist Actions Paused" tone="warning">
-            <s-text>
-              Your wishlist limit has been reached. Please upgrade to a paid
-              plan to continue using the app features and integrations.
-            </s-text>
-            <s-button slot="secondary-actions" variant="secondary" href="/app/pricing">
-              Upgrade Now
-            </s-button>
-          </s-banner>
-        </s-section>
-      )}
-      <div className="settings-dashboard-container">
-        {/* Header Section */}
-        <div className="settings-header">
-          <h1 className="settings-title">Marketing Integrations</h1>
-          <p className="settings-subtitle">
-            Connect your boutique store with world-class marketing tools to
-            scale your relationship campaigns.
-          </p>
-        </div>
+    <s-page inlineSize="large" heading="Alerts & integrations">
+      <div className="analytics-dashboard rp-page">
+        <div className="dash-head"><div className="dashboard-header">
+          <h1 className="dashboard-title">Alerts &amp; integrations</h1>
+          <p className="dashboard-subtitle">When a saved product drops in price or comes back in stock, the app can tell the shopper. Choose the alerts and the service that sends them.</p>
+        </div></div>
+        {actionData?.error && <s-banner tone="critical">{actionData.error}</s-banner>}
+        {locked && (
+          <section className="table-card rp-card st-lock">
+            <div><strong>{limitStatus?.isExceeded ? "Wishlist actions are paused" : "Alerts and integrations are on paid plans"}</strong><small>{limitStatus?.isExceeded ? "Your plan limit is reached. Upgrade to keep alerts and integrations running." : "Upgrade to send price drop and stock alerts through Shopify Flow or Klaviyo."}</small></div>
+            <Link className="report-btn report-btn--primary" to="/app/pricing">See plans</Link>
+          </section>
+        )}
+        <section className={`table-card rp-card bp-status ${status[0]}`}><span className="bp-dot" aria-hidden="true" /><div><strong>{status[1]}</strong><small>{status[2]}</small></div></section>
 
-        <div className="settings-relative-wrapper">
-          {/* ── FREE PLAN OVERLAY: Show glass split-lock overlay on top ── */}
-          {isFreePlan && (
-            <div className="frosted-lock-overlay">
-              <div className="premium-split-lock-card">
-                {/* Left side: Interactive Visual */}
-                <div className="split-card-visual">
-                  <div className="visual-glow-orb"></div>
-                  <div className="lock-badge-icon">
-                    <span className="floating-sparkle sparkle-1">✦</span>
-                    <svg
-                      width="64"
-                      height="64"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="interactive-lock-svg"
-                    >
-                      <path d="M7 11V7a5 5 0 0 1 10 0v7" className="lock-shackle"></path>
-                      <rect x="3" y="11" width="18" height="11" rx="2.5" ry="2.5" className="lock-body"></rect>
-                      <circle cx="12" cy="15.5" r="1.2" className="lock-keyhole-circle" fill="currentColor"></circle>
-                      <path d="M12 16.5V18.5" className="lock-keyhole-stem"></path>
-                      <circle cx="17" cy="14" r="0.75" className="lock-status-dot"></circle>
-                    </svg>
-                    <span className="floating-sparkle sparkle-2">✦</span>
+        <Form method="post" className="st-form">
+          <fieldset disabled={locked} className="st-fieldset">
+            <section className="table-card rp-card">
+              <div className="card-title-bar"><div><h2 className="panel-title">Alerts</h2><p className="rp-sub">Sent to signed-in shoppers who saved the product. Switches save by themselves.</p></div></div>
+              <div className="xp-list">
+                {ALERTS.map(item => (
+                  <label key={item.name} className={`xp-feature${on[item.name] ? " is-on" : ""}`} htmlFor={item.name}>
+                    <span className="xp-icon" aria-hidden="true">{item.icon}</span>
+                    <span className="xp-text"><strong>{item.title}</strong><small>{item.text} <Link to={`/app/template_customize?template=${item.template}`}>Email design →</Link></small></span>
+                    {sw(item.name, item.aria)}
+                  </label>
+                ))}
+              </div>
+            </section>
+
+            <section className="table-card rp-card">
+              <div className="card-title-bar"><div><h2 className="panel-title">Where alerts are sent</h2><p className="rp-sub">Use one or both. Most stores use Shopify Flow with Shopify Email.</p></div></div>
+              <div className="xp-list">
+                <label className={`xp-feature${on.shopifyFlowEnabled ? " is-on" : ""}`} htmlFor="shopifyFlowEnabled">
+                  <span className="xp-icon" aria-hidden="true">⇄</span>
+                  <span className="xp-text"><strong>Shopify Flow <span className="st-chip">Free</span></strong><small>Sends wishlist events to Shopify Flow, where a workflow emails the shopper with Shopify Email. Reminders and scheduled reports use it too.</small></span>
+                  {sw("shopifyFlowEnabled", "Enable Shopify Flow triggers")}
+                </label>
+                <div className={`st-klaviyo${klaviyo ? " is-on" : ""}`}>
+                  <div className="st-klaviyo-head">
+                    <span className="xp-icon" aria-hidden="true">K</span>
+                    <span className="xp-text"><strong>Klaviyo <span className={`st-chip${klaviyo ? " is-ok" : ""}`}>{klaviyo ? "Connected" : "Not connected"}</span></strong><small>Sends alert events to your Klaviyo flows. Your Klaviyo reminder flows use this key too.</small></span>
                   </div>
-                  <div className="visual-badge">Premium Extension</div>
-                </div>
-
-                {/* Right side: Information and Action */}
-                <div className="split-card-content">
-                  <h2 className="lock-title">Unlock Klaviyo Flows</h2>
-                  <p className="lock-description">
-                    Synchronize shopper wishlists with your marketing campaigns.
-                    Automatically send personalized price-drop and back-in-stock
-                    alerts to drive conversions.
-                  </p>
-                  
-                  <div className="lock-features-list">
-                    <div className="feature-item">
-                      <svg className="feature-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                      <span>Automated Price-Drop Flows</span>
+                  <div className="bp-grid st-klaviyo-fields">
+                    <div className="report-field"><label className="report-filter-label" htmlFor="klaviyoPublicId">Public API key (Site ID)</label><input className="report-input" id="klaviyoPublicId" name="klaviyoPublicId" defaultValue={settings.klaviyoPublicId || ""} autoComplete="off" placeholder="AbC123" /></div>
+                    <div className="report-field"><label className="report-filter-label" htmlFor="klaviyoPrivateKey">Private API key</label>
+                      <div className="st-key"><input className="report-input" id="klaviyoPrivateKey" name="klaviyoPrivateKey" type={showKey ? "text" : "password"} autoComplete="new-password" placeholder={klaviyo ? "Saved - leave blank to keep" : "pk_…"} /><button type="button" className="et-link-btn" onClick={() => setShowKey(value => !value)}>{showKey ? "Hide" : "Show"}</button></div>
                     </div>
-                    <div className="feature-item">
-                      <svg className="feature-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                      <span>Back-in-Stock Alerts</span>
-                    </div>
-                    <div className="feature-item">
-                      <svg className="feature-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
-                      <span>Real-time Profile Sync</span>
-                    </div>
+                    {klaviyo && <label className="rm-check bp-wide" htmlFor="clearKlaviyoKey"><input id="clearKlaviyoKey" type="checkbox" name="clearKlaviyoKey" /> Disconnect Klaviyo (removes the saved private key)</label>}
                   </div>
-
-                  <Link
-                    to="/app/pricing"
-                    className="premium-action-btn upgrade-btn"
-                    style={{ textDecoration: "none" }}
-                  >
-                    <span>Upgrade Plan to Unlock</span>
-                    <svg className="btn-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                      <line x1="5" y1="12" x2="19" y2="12"></line>
-                      <polyline points="12 5 19 12 12 19"></polyline>
-                    </svg>
-                  </Link>
+                  <div><button type="submit" className="report-btn report-btn--primary" disabled={busy}>{busy ? "Saving…" : "Save Klaviyo"}</button></div>
+                  <details className="st-help">
+                    <summary>How to set up Klaviyo</summary>
+                    <ol>
+                      <li>In Klaviyo, open <b>Settings → API keys</b>.</li>
+                      <li>Copy the <b>Public API key (Site ID)</b> into the first box.</li>
+                      <li>Click <b>Create private API key</b> with full access, copy it into the second box and save.</li>
+                      <li>Build flows triggered by these metrics: <b>Wishlist Price Drop</b>, <b>Wishlist Back in Stock</b>, <b>Wishlist Low Stock</b>, <b>Wishlist Out of Stock</b>.</li>
+                    </ol>
+                    <a href="https://help.klaviyo.com" target="_blank" rel="noreferrer">Klaviyo help ↗</a>
+                  </details>
                 </div>
               </div>
-            </div>
-          )}
-
-          {/* ── SETTINGS CONFIGURATION PANEL (Blurred for Free Tier) ── */}
-          <div
-            className={`settings-layout ${isFreePlan ? "locked-layout-preview" : ""}`}
-            style={{
-              opacity: limitStatus?.isExceeded ? 0.6 : 1,
-              pointerEvents: (limitStatus?.isExceeded || isFreePlan) ? "none" : "auto",
-            }}
-          >
-            {/* Configuration Form */}
-            <div className="config-card">
-              <Form method="POST">
-                <h2 className="config-group-title">Klaviyo Connection Settings</h2>
-                <p className="config-group-desc">Connect your store using your secure API credentials generated in your Klaviyo Dashboard.</p>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  <div className="premium-field-wrapper">
-                    <label className="input-label" htmlFor="klaviyoPublicId">Klaviyo Public API Key (Site ID)</label>
-                    <input
-                      id="klaviyoPublicId"
-                      name="klaviyoPublicId"
-                      className="premium-settings-input"
-                      defaultValue={settings.klaviyoPublicId || ""}
-                      placeholder="e.g. AB12CD"
-                    />
-                  </div>
-
-                  <div className="premium-field-wrapper">
-                    <label className="input-label" htmlFor="klaviyoPrivateKey">Klaviyo Private API Key</label>
-                    <div className="private-key-input-wrapper">
-                      <input
-                        id="klaviyoPrivateKey"
-                        name="klaviyoPrivateKey"
-                        type={showKey ? "text" : "password"}
-                        className="premium-settings-input private-key-input"
-                        defaultValue=""
-                        autoComplete="new-password"
-                        placeholder={settings.klaviyoConnected ? "Saved - leave blank to keep" : "pk_xxxxxxxxxxxxxxxx"}
-                      />
-                      <button
-                        type="button"
-                        className="private-key-toggle-btn"
-                        onClick={() => setShowKey(!showKey)}
-                      >
-                        {showKey ? "Hide" : "Show"}
-                      </button>
-                    </div>
-                    <label><input type="checkbox" name="clearKlaviyoKey" /> Disconnect the saved Klaviyo key</label>
-                  </div>
-                </div>
-
-                <div className="section-divider"></div>
-
-                <h2 className="config-group-title">Automation Preferences</h2>
-                <p className="config-group-desc">Select which event logs to sync into your Klaviyo profile flow triggers.</p>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '28px' }}>
-                  
-                  <div className="luxury-checkbox-row">
-                    <div className="checkbox-label-meta">
-                      <span className="checkbox-main-title">Enable Price Drop Notifications</span>
-                      <span className="checkbox-sub-title">Automatically log price drops to trigger discount campaigns</span>
-                    </div>
-                    <label className="settings-toggle-switch" aria-label="Enable price drop notifications">
-                      <input
-                        type="checkbox"
-                        id="priceDropAlerts"
-                        aria-label="Enable price drop notifications"
-                        name="priceDropAlerts"
-                        value="true"
-                        defaultChecked={settings.priceDropAlerts}
-                      />
-                      <span className="settings-toggle-slider"></span>
-                    </label>
-                  </div>
-
-                  <div className="luxury-checkbox-row">
-                    <div className="checkbox-label-meta">
-                      <span className="checkbox-main-title">Enable Back-in-Stock Notifications</span>
-                      <span className="checkbox-sub-title">Notify customer profiles when high-demand inventory restocks</span>
-                    </div>
-                    <label className="settings-toggle-switch" aria-label="Enable back-in-stock notifications">
-                      <input
-                        type="checkbox"
-                        id="restockAlerts"
-                        aria-label="Enable back-in-stock notifications"
-                        name="restockAlerts"
-                        value="true"
-                        defaultChecked={settings.restockAlerts}
-                      />
-                      <span className="settings-toggle-slider"></span>
-                    </label>
-                  </div>
-
-                </div>
-
-                <div className="section-divider"></div>
-
-                <h2 className="config-group-title">Shopify Flow Integration</h2>
-                <p className="config-group-desc">Emit events to Shopify Flow to create custom automation workflows.</p>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '28px' }}>
-                  <div className="luxury-checkbox-row">
-                    <div className="checkbox-label-meta">
-                      <span className="checkbox-main-title">Enable Shopify Flow Triggers</span>
-                      <span className="checkbox-sub-title">Emit events like Added to Wishlist and Price Drops to Shopify Flow</span>
-                    </div>
-                    <label className="settings-toggle-switch" aria-label="Enable Shopify Flow triggers">
-                      <input
-                        type="checkbox"
-                        id="shopifyFlowEnabled"
-                        aria-label="Enable Shopify Flow triggers"
-                        name="shopifyFlowEnabled"
-                        value="true"
-                        defaultChecked={settings.shopifyFlowEnabled}
-                      />
-                      <span className="settings-toggle-slider"></span>
-                    </label>
-                  </div>
-                </div>
-
-                <button type="submit" className="premium-action-btn save-config-btn" disabled={isSaving}>
-                  {isSaving ? "Saving Credentials..." : "Save Configuration"}
-                </button>
-              </Form>
-            </div>
-
-            {/* Sidebar Setup Guide */}
-            <div className="guide-card">
-              <h3 className="guide-title">Integration Steps</h3>
-              <div className="guide-step-list">
-                <div className="guide-step">
-                  Log in to your <b>Klaviyo</b> dashboard.
-                </div>
-                <div className="guide-step">
-                  Navigate to <b>Settings &gt; API Keys</b>.
-                </div>
-                <div className="guide-step">
-                  Locate and copy your <b>Public API Key (Site ID)</b>.
-                </div>
-                <div className="guide-step">
-                  Click <b>Create Private API Key</b> and generate a key with full-access scope.
-                </div>
-              </div>
-
-              <div className="metrics-box">
-                <span className="metrics-box-title">Required Metric Flows</span>
-                <ul className="metrics-list">
-                  <li>Wishlist Price Drop</li>
-                  <li>Wishlist Back in Stock</li>
-                </ul>
-              </div>
-
-              <a href="https://help.klaviyo.com" target="_blank" rel="noreferrer" className="guide-link">
-                View Documentation
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                  <polyline points="12 5 19 12 12 19"></polyline>
-                </svg>
-              </a>
-            </div>
-          </div>
-        </div>
+            </section>
+          </fieldset>
+        </Form>
       </div>
     </s-page>
   );

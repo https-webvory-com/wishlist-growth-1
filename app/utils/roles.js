@@ -4,6 +4,9 @@ const permissions = {
   analyst: ["reports.read", "audit.read"],
   support: ["customers.read"],
 };
+// Pages every signed-in staff member may open, whatever their role.
+const OPEN_PERMISSIONS = new Set(["pricing.read", "help.read"]);
+export const isOpenPermission = permission => OPEN_PERMISSIONS.has(permission);
 export function canRole(role, permission) {
   if (role === "owner" || role === "admin") return true;
   if (role === "legacy") return permission !== "team.manage";
@@ -11,6 +14,7 @@ export function canRole(role, permission) {
 }
 export function permissionForPath(path, method = "GET") {
   if (path === "/app/pricing" || path === "/app/pricing/") return method === "GET" ? "pricing.read" : "billing.manage";
+  if (path === "/app/faq" || path === "/app/faq/") return method === "GET" ? "help.read" : "app.manage";
   if (path === "/app" || path === "/app/") return method === "GET" ? "reports.read" : "billing.manage";
   if (/^\/app\/ad-campaigns(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";
   if (/^\/app\/campaigns(\/|$)/.test(path)) return method === "GET" ? "reports.read" : "marketing.manage";

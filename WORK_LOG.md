@@ -93,10 +93,11 @@ separate delivery paths; see the deployment section before publishing.
 
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
-| Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; the pages of the active category show as tabs above the page (`admin-tabs`; no left sidebar since 2026-12-04); Dashboard (`/app`) first; Customers menu has Customers and Data requests; Marketing menu has Reminders and Email templates (Ad audiences and Ad campaigns are out of the menu since 2026-12-07 and open from the Dashboard cards only while a store has ad connections or Meta campaigns; they highlight Reminders); Reports menu has only Wishlist reports and Campaigns - Collections and Customer value open from Wishlist reports, Profit & ROI from Campaigns, and they highlight that parent (`PARENT_PAGES`, `menuPath`); Intent insights and Sales forecasts were removed; Scheduled reports and Plans & billing (`/app/pricing`) under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
+| Help & FAQ questions, answers and quick-start steps | `app/utils/faq-content.js` (text), `app/routes/app.faq.jsx` (page, search, topic filter) | Each answer's `page` hides it when that page is not in the staff member's menu; keep answers true to the code when a feature changes | Backend release; open `/app/faq` as owner and as a limited role, search and open answers |
+| Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Eight categories (Help added 2026-12-07) with role/plan/rollout-filtered destinations; the pages of the active category show as tabs above the page (`admin-tabs`; no left sidebar since 2026-12-04); Dashboard (`/app`) first; Customers menu has Customers and Data requests; Marketing menu has Reminders and Email templates (Ad audiences and Ad campaigns are out of the menu since 2026-12-07 and open from the Dashboard cards only while a store has ad connections or Meta campaigns; they highlight Reminders); Reports menu has only Wishlist reports and Campaigns - Collections and Customer value open from Wishlist reports, Profit & ROI from Campaigns, and they highlight that parent (`PARENT_PAGES`, `menuPath`); Intent insights and Sales forecasts were removed; Scheduled reports and Plans & billing (`/app/pricing`) under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
 | Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx` (dashboard), `app/routes/app.pricing.jsx` | Parent reads stored plan; while another admin page loads, the layout shows a grey page skeleton (`PageSkeleton`, after 150 ms) and highlights the opening page; pricing checks Shopify live; `/app?charge_id=...` billing returns are forwarded to `/app/pricing`; `webhooks.app.subscriptions_update.jsx` synchronizes subscription changes | Backend release; compare billing states, measure admin LCP and loader timings |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
-| Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/pricing.css` | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
+| Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/analytics.css` (`pr-*` block; `pricing.css` removed 2026-12-07) | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
 | Plan price actually sent to Shopify | `app/billingPlanText/planDetails.js`, `app/shopify.server.js` | `text.js` also displays prices; keep all three consistent | Backend release; test using Shopify test billing |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
@@ -454,18 +455,19 @@ the uninstall handler deletes the store's saved app records.
 | `integrations/advertising/README.md` | Operator client/callback/scope/logging setup, merchant reconnect/rollback behavior and local-vs-live verification limits |
 | `app/utils/ad-sync.server.js`, `app/utils/ad-erasure.server.js`, `app/routes/api.ad-consent.jsx`, `app/routes/app.advertising.jsx` | Purpose-specific consent, source pagination, queued membership additions/removals, scoped leases and bounded erasure identifiers |
 | `app/utils/branding.server.js`, `app/routes/app.branding.jsx`, `app/routes/shared.$token.jsx`, `app/routes/api.branding.jsx`, `integrations/white-label/README.md` | DNS proof/expiry, custom public shared-list rendering, safe brand settings and operator HTTPS setup |
-| `app/utils/agency.server.js`, `app/routes/app.agency.jsx` | Proof-scoped agency client/service records, external fee metadata and authorized CSV export |
+| `app/utils/faq-content.js` | Help & FAQ text: quick-start steps and question/answer sections, each optionally linked to an admin page |
+| `app/utils/agency.server.js`, `app/routes/app.agency.jsx` | Proof-scoped agency client/service records, external fee metadata and authorized CSV export (page "Client records"; not in the menu since 2026-12-07, opened from Stores) |
 | `app/utils/guest-recovery.server.js`, `app/routes/api.guest-recovery.jsx`, `extensions/wishlist-guest-verification/shopify.extension.toml` | Rate-limited subscribed-contact proof request, one-time guest-list recovery and native verification email trigger |
 | `app/utils/recovery-offers.server.js` | Disabled-by-default offer policy (edited on the Reminders page), reserved stable codes, customer/variant-limited Shopify discounts, quota/cooldown and optional scope request |
 | `app/routes/api.creator-earnings.jsx` | Stub kept after creators were removed (2026-12-04): signed-in shoppers get an empty creator list so the old storefront button does not fail |
 | `app/utils/workspace-campaigns.server.js` | Authorized bounded cross-store campaign link creation, per-store proof revalidation, operation retry reuse and completed audits |
 | `app/utils/campaigns.server.js`, `campaigns.js`, `app/routes/app.campaigns.jsx`, `api.campaign.jsx` | Source-label configuration, registered campaign links, seven-day consent-gated owner proofs and assisted-purchase reports |
 | `extensions/theme-extension/assets/campaign.js` | Browser Shopify analytics+marketing permission checks, bounded-wait proof retrieval and consent withdrawal revocation; never sets consent |
-| `app/utils/access.server.js`, `roles.js`, `app/routes/app.team.jsx` | Verified-current-staff role enforcement and protected owner/admin management |
+| `app/utils/access.server.js`, `roles.js`, `app/routes/app.team.jsx` | Verified-current-staff role enforcement and protected owner/admin management; Team page: role cards, member list with role chips, add/change form |
 | `app/utils/admin-navigation.js` | Seven-category admin navigation catalogue, existing role/plan/rollout visibility, active category and sidebar destination selection, parent page for pages opened from inside another page (`menuPath`); does not grant server access |
 | `app/utils/launch-mode.js` | Original-app route allowlist and current roadmap visibility setting |
 | `app/utils/retention.server.js`, `app/routes/app.security.jsx`, `app.audit.jsx` | Bounded opt-in data cleanup, policy management and paginated administrative audit history |
-| `app/utils/workspace.server.js`, `app/routes/app.organization.jsx` | Read-only cross-store summaries with short-lived per-store verified proof |
+| `app/utils/workspace.server.js`, `app/routes/app.organization.jsx` | Read-only cross-store summaries with short-lived per-store verified proof; Stores page: totals row, one card per store, campaign links in a closed box |
 | `app/utils/recommendations.js`, `app/routes/api.recommendations.jsx` | Signed-shop aggregate saved-together/similarity suggestions with a minimum three-peer threshold |
 | `prisma/migrations/20261130050000_background_forecasts/migration.sql` | Tables of the removed Sales forecasts feature; kept so existing databases stay consistent, rows are cleaned up automatically |
 | `tests/forecast-scheduler.test.mjs` | Scheduled worker dispatch through the private installed-shop gate; checks no forecast work is dispatched and old forecast jobs are cleared |
@@ -492,7 +494,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/email.server.js` | Brevo direct email transport and plain-text recovery messages |
 | `app/utils/brevo-config.server.js` | Optional ignored local env loading and exact-shop credential fallback; credentials never go to the storefront |
 | `app/routes/app.reports.jsx` | Authenticated Reports admin screen (Overview, Products, Shoppers and Restock tabs, loading skeleton on period change) and CSV/XLSX downloads |
-| `app/routes/app.experience.jsx` | Authenticated storefront experience controls |
+| `app/routes/app.experience.jsx` | Wishlist features page (menu: Storefront -> Features): one switch per shopper tool that saves on change, store preview sketch, Custom CSS (collapsed), link to Branded shared lists |
 | `app/routes/app.recovery.jsx` | Reminders page: status card with one on/off button, numbers and next step; reminder plan timeline with per-step counts, step details, a link to each step's email design and the 3-day discount policy (with discount permission request); sending service cards and their fields; manual processing in More details |
 | `app/routes/api.lists.jsx` | Signed storefront list management and public token read endpoints |
 | `app/routes/api.activity.jsx` | Signed, Shopify-validated product-view event writes |
@@ -519,12 +521,13 @@ usually returns data or processes an event instead of drawing a screen.
 | `app.jsx` | `/app` layout | Authenticated wrapper, seven sidebar categories and client page links within the selected category; stored plan lookup and nested pages |
 | `app._index.jsx` | `/app` | Dashboard: reuses the `app.analytics.jsx` loader and screen; forwards Shopify billing returns (`charge_id`) to `/app/pricing` |
 | `app.pricing.jsx` | `/app/pricing` | Pricing screen, plan selection, subscription approval, Free-plan selection |
+| `app.faq.jsx` | `/app/faq` | Help & FAQ: quick start, topic chips, live search, accordion answers with links; menu group "Help"; open to every role (`help.read`) and to stores without the roadmap rollout |
 | `app.cancel.jsx` | `/app/cancel` | Explicit POST cancellation; GET does not cancel; returns to `/app/pricing` |
 | `app.analytics.jsx` | `/app/analytics` | Metrics, popular variants, recent activity |
 | `app.customers.jsx` | `/app/customers` | Wishlist customers: totals, group pills, search, sortable table, paging, export and the side details panel |
 | `app.customers.download.jsx` | `/app/customers/download` | CSV export of the chosen group (IDs and counts, no names/emails) through the page loader |
-| `app.customization.jsx` | `/app/customization` | Appearance editor, preview, reset, settings load/save |
-| `app.settings.jsx` | `/app/settings` | Klaviyo/Flow preferences and integration settings |
+| `app.customization.jsx` | `/app/customization` | Appearance editor: header, collapsible "Set up in your theme" steps (app embed, wishlist page, customer accounts), editor tabs, preview, reset, settings load/save |
+| `app.settings.jsx` | `/app/settings` | Alerts & integrations (menu: Settings): status line, price drop and stock alert switches that save on change, Shopify Flow switch, Klaviyo keys and setup help; paid-plan lock banner |
 | `app.template_customize.jsx` | `/app/template_customize` | Email templates: left column 1 pick an email, 2 add your brand (Logo / Top links / Footer links / Social tabs), 3 copy and paste steps; right column a Preview / HTML code switch (email rendered with the brand in a sandboxed iframe, or the full-height code) with a line saying when the email is sent and a link to Reminders or Settings; `?template=` opens one email |
 | `app.data-requests.jsx` | `/app/data-requests` | Lists the shop's privacy exports; `?id=...` downloads a record |
 | `privacy.jsx` | `/privacy` | Public privacy policy page |
@@ -551,7 +554,6 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 
 | File / folder | Responsibility |
 | --- | --- |
-| `app/styles/pricing.css` | Pricing admin screen styles |
 | `app/styles/analytics.css` | Analytics and customer admin screen styles |
 | `app/styles/admin-navigation.css` | Category page tabs above the content (`admin-tabs`), active/focus states, horizontal scroll on narrow screens; page loading skeleton (`app-skel` classes) |
 | `app/styles/settings.css` | Integration and email-template admin screen styles |
@@ -690,7 +692,7 @@ current schema together; an old migration's name alone is not the current table 
 
 ### A. Change only the admin pricing page appearance
 
-1. Open `app/routes/app.pricing.jsx` for markup or `app/styles/pricing.css` for styles.
+1. Open `app/routes/app.pricing.jsx` for markup or the `pr-*` block in `app/styles/analytics.css` for styles.
 2. If changing plan wording, also open `app/billingPlanText/text.js`.
 3. Leave charge values alone unless pricing is intentionally being changed.
 4. Test Free/paid states, monthly/annual tabs, narrow screens, and cancellation dialog.
@@ -7621,3 +7623,229 @@ Live checks (from outside the Shopify admin, https://wishlistgrowth.webvory.com)
 `/app/recovery` and `/app/template_customize` 410 without a Shopify session (route
 present); `/app/offers` 404 (removed). Not verified inside the installed admin: the new
 screens, saving reminder/discount settings, copy to clipboard.
+
+## 2026-12-07: Storefront simplified - Features page, Branded shared lists, shorter Appearance setup (local, designer branch)
+
+Problem: the designer asked what the Storefront category really needs and for an easy,
+interactive design. Experience and Branding were plain checkbox forms with long text,
+and Appearance opened with a large two-column setup block plus two notes.
+
+What a wishlist app needs here: 1) the theme setup (app embed + wishlist page), 2) how
+the hearts, buttons and wishlist page look (Appearance), 3) which optional shopper tools
+are on (Features). Branded shared lists on a custom domain is an advanced extra, so it
+left the menu and opens from Features.
+
+After (admin frontend):
+- Menu Storefront: "Appearance" and "Features" (was Experience; same URL
+  `/app/experience`). Branding left the menu; `/app/branding` still opens (from Features
+  and Agency) and highlights Storefront (`PARENT_PAGES`).
+- Features (`/app/experience`): one card per tool with an icon, a plain description and a
+  switch: floating wishlist button, open as a side panel, product suggestions, sticky
+  button on phones, save guest wishlists. A switch saves at once (the whole form is
+  posted, so the other values are kept). "Open as a side panel" says to turn on the
+  floating button first when that is off. Right side: a drawn store sketch (Desktop /
+  Phone) that shows the tools that are on. Custom CSS is in a closed "Custom CSS" box with
+  its own Save. A card links to Branded shared lists.
+- Branded shared lists (`/app/branding`): a status line (not set up / waiting for your
+  domain / ready but off / live), then three steps on one form (your brand, your domain,
+  turn it on) with a live sketch of the shared-list header in the brand colour, and the
+  CNAME and TXT records with Verify on the right.
+- Appearance (`/app/customization`): page heading "Appearance" with a one-line purpose;
+  the setup block became a collapsible "Set up in your theme" card with three short step
+  tiles (turn on Wishlist Auto-Inject, add the Wishlist Page block, optional customer
+  account block) and the same theme-editor buttons.
+- Appearance editor, second round the same day: four tabs with plain names - "Hearts &
+  grid" (heart colour/position, card borders, grid columns), "Buttons & counter"
+  (product page button, header heart and counter), "Wishlist page" (title, buttons,
+  card actions, empty state, share button) and "Messages & access" (save/remove
+  messages; who can use the wishlist: retail or wholesale, allowed customer tags, hide
+  prices for guests). The last two were one crowded "Page & Toast" tab. Section titles
+  lost jargon ("Wishlist Sanctuary", "PDP"); the button reads "Publish changes".
+  Lighter look: corners 6-8 px (were 10-34 px) and soft shadows on the editor, preview
+  and the Features / Branded shared lists cards.
+- Preview fix: a second copy of the floating share button sat inside the preview
+  header, so it showed cut off at the top in every preview view. It was removed; the
+  share button now shows only in the Wishlist page view (as on the storefront) and uses
+  the chosen icon style (arrow or nodes).
+- Page tabs bar (all admin pages, designer's own change): `.admin-tabs__inner` in
+  `app/styles/admin-navigation.css` no longer has `max-width: 1240px`, so the row of
+  page tabs under the app menu uses the full width of the admin and starts at the left
+  edge on wide screens instead of being centred with the page content. Done on purpose
+  by the designer; committed in 371d604.
+- Controls check: every appearance field the storefront reads (`Customization` model,
+  read by `wishlistIconInProducts.liquid` and `wishlist.js`) has a control on Appearance
+  or Features; the theme blocks have no settings of their own. No control was missing.
+
+Backend: none. Loaders and actions of all three pages are unchanged (same fields, same
+validation, same DNS verification and audit entry). No storefront, theme extension,
+customer-account extension, database, migration, environment or external-service change.
+
+Files: `app/routes/app.experience.jsx` (screen rewritten), `app/routes/app.branding.jsx`
+(screen rewritten; now loads `analytics.css`), `app/routes/app.customization.jsx` (header,
+setup block, tabs, section names, lighter inline styles, preview share button; now also
+loads `analytics.css`; loader/action unchanged), `app/utils/admin-navigation.js`,
+`app/styles/admin-navigation.css` (tabs bar width), `app/styles/analytics.css` (xp-*, bp-*, ap-* blocks), tests
+`tests/admin-markup.test.mjs`, `tests/admin-navigation.test.mjs`,
+`tests/experience-routes.test.mjs`, `tests/guest-capture.test.mjs` (mocks).
+
+Checks run: rendered the three pages with synthetic settings and reviewed the
+screenshots; `npm test` 704/704, `npm run lint`, `npm run typecheck`, `npm run build`
+passed. Not checked: switch saving and the theme-editor buttons inside the installed
+admin, phone width of the admin pages. Known limitation (unchanged): the app cannot tell
+whether the app embed or the wishlist page block is turned on in the theme, so the setup
+steps are always shown (they can be collapsed).
+
+## 2026-12-07: Alerts & integrations page and Workspace (Stores, Team, Client records) simplified (local, designer branch)
+
+Problem: the designer asked to continue with the remaining categories and make each page
+easy to understand. The Settings -> Integrations page was titled "Klaviyo Settings" and
+"Marketing Integrations" although it also holds the price drop and stock alert switches
+and the Shopify Flow switch; free-plan stores saw a large "Unlock Klaviyo Flows" overlay.
+Workspace had three plain pages (Stores, Agency, Team) with long text.
+
+After (admin frontend):
+- Settings menu: "Integrations" is now "Alerts & integrations" (same URL `/app/settings`).
+  The page shows a status line (alerts off / on and through which service / on but no
+  service), "Alerts" with two switches (Price drop; Stock alerts = back in stock, low
+  stock, sold out) each with an "Email design" link to Email templates, and "Where alerts
+  are sent": Shopify Flow switch (free, also used by Reminders and scheduled reports) and
+  a Klaviyo card with Connected / Not connected, the two keys, disconnect, Save and a
+  closed "How to set up Klaviyo" box listing the four alert metrics. Switches save at
+  once (whole form posted, as before). Free plan or reached limit: a short banner with
+  "See plans" and the form is disabled (same rule as before, no overlay). Reminders and
+  Email templates texts now say "Alerts & integrations".
+- Workspace menu: "Stores" and "Team". Agency left the menu; `/app/agency` (client
+  records) still opens from a link on Stores and highlights Workspace.
+- Stores (`/app/organization`): five coloured number tiles (stores, wishlists, products
+  saved, bought after saving, buy rate), then one full-width row per store. Column
+  headers are buttons: click to sort (again to reverse); with more than one store each
+  number has a small bar relative to the best store, and buy rate has its own bar. Paid
+  value stays per currency. A dashed "Add another store" strip gives three steps.
+  Cross-store campaign links stay in a closed box (same form and results), plus a
+  "Why is a store missing?" note linking to Client records.
+- Team (`/app/team`): five role cards saying what each role can do. When roles are set
+  up the cards show how many people have each role; clicking a card filters the member
+  list to that role ("Show everyone" clears it) and picks that role in the form. Member
+  list with role chips, "You" marker and Remove; add/change form explaining where to find
+  a Shopify staff ID, with a one-line hint for the chosen role; the role list still hides
+  owner/admin from non-owners. When roles are not set up, a status line shows the staff
+  ID and a three-step "How to turn on team roles" card.
+- Client records (`/app/agency`): same look as the other pages. Pill links to Stores,
+  branding and the CSV export; one card per client store (name, service plan, active
+  chip, wishlists, bought, paid per currency, fee note only when billing is allowed) and
+  an "Add or update a client" form beside it; empty state when there are no records. The
+  "records do not grant store access / fee is only a note" text moved into a closed
+  details box. Same fields, form names and action as before.
+
+Backend: none. Loaders and actions of these pages are unchanged. No storefront, theme
+extension, customer-account extension, database, migration, environment or
+external-service change.
+
+Files: `app/routes/app.settings.jsx`, `app/routes/app.organization.jsx`,
+`app/routes/app.team.jsx`, `app/routes/app.agency.jsx` (screens rewritten; settings, team
+and agency now load `analytics.css`), `app/routes/app.recovery.jsx` and `app/routes/app.template_customize.jsx`
+(link texts), `app/utils/admin-navigation.js`, `app/styles/analytics.css` (st-*, ws-*,
+tm-*, ag-* blocks), tests `tests/admin-markup.test.mjs`, `tests/admin-navigation.test.mjs`,
+`tests/admin-client-navigation.test.mjs` (Stores link text now starts with an arrow),
+`tests/team-management.test.mjs` (stylesheet mock).
+
+Checks run: rendered the four pages with synthetic data (example store names, staff IDs;
+one store and two stores; team set up and not set up) and reviewed the screenshots; `npm test` 704/704, `npm run lint`, `npm run typecheck`,
+`npm run build` passed. Not checked inside the installed admin: switch saving, Klaviyo
+save, team role save/remove, client record save, column sorting and role-card filtering
+in the real browser (only server-rendered markup was checked). The designer saw a React "removeChild" Application Error on
+the settings page in the local dev app while the file was being edited (hot reload);
+not reproduced after the change - to be rechecked with a full page reload.
+
+## 2026-12-07: Settings pages redesigned (Plans & billing, Scheduled reports, POS & Hydrogen, Data retention, Audit history) (local, designer branch)
+
+Problem: the designer asked to finish the pages inside Settings. Plans & billing used a
+separate large marketing-style design (`pricing.css`) and did not show how much of the
+plan was used; Data retention, POS & Hydrogen and Audit history were plain forms with
+long text and raw codes (audit rows showed JSON and ISO times).
+
+After (admin frontend only):
+- Plans & billing (`/app/pricing`): same look as the other pages. A "Current plan" card
+  shows the plan and a usage bar ("412 of 500" wishlist saves; green, amber from 80%,
+  red when reached, "Unlimited" on unlimited plans) with the reset text. When the limit
+  is reached a "View plans" button scrolls to the plans. Monthly/Annual switch ("2 months
+  free"), three plan cards with "Current plan"/"Most popular" ribbons, per-month price on
+  annual, "Start free trial" on paid plans, and a closed "Billing questions" box. An
+  upgrade error from Shopify is now shown as a banner (was only logged). Same buttons,
+  fetchers, cancel dialog and actions as before. `app/styles/pricing.css` deleted (only
+  this page used it).
+- Scheduled reports: status line (Shopify Flow off / schedules on) with a link to Alerts
+  & integrations, "Quick picks" that fill the form, and a live sentence describing what
+  will be sent. Form fields and actions unchanged.
+- POS & Hydrogen: two selectable cards (tabs) with On/Off status; POS panel has three
+  setup steps, the user ID box shows each ID as a chip (non-numbers in red, save blocked),
+  and a switch; Hydrogen panel shows key/encryption status chips, switch, rotate
+  checkbox and a closed "How the connection is secured" box. A new server key has a Copy
+  button. Form names and actions unchanged.
+- Data retention: status line, switch, one row per record type with number box and
+  preset chips (3 months, 6 months, 1 year, 2 years), an "Always kept" note, and a
+  separate red "Run cleanup now" card that asks for confirmation. Cleanup results show
+  as three counts.
+- Audit history: readable timeline (plain action names, "Staff 42"/"Store admin",
+  formatted UTC time, details as small chips), an action dropdown that filters at once,
+  Previous/Next with page number, and the recording note in a closed box.
+
+Backend: none. Loaders and actions unchanged. No storefront, theme extension,
+customer-account extension, database, migration, environment or external-service change.
+
+Files: `app/routes/app.pricing.jsx`, `app/routes/app.report-schedules.jsx`,
+`app/routes/app.connections.jsx`, `app/routes/app.security.jsx`, `app/routes/app.audit.jsx`
+(all now load `analytics.css`), `app/styles/analytics.css` (dr-*, cn-*, au-*, rs-*, pr-*
+blocks), `app/styles/pricing.css` (deleted), tests `tests/admin-markup.test.mjs`
+(connections layout class, new test for plan usage, retention presets and audit entries).
+
+Checks run: rendered the five pages with synthetic data and reviewed screenshots;
+`npm test` 705/705, `npm run lint`, `npm run typecheck`, `npm run build` passed.
+Not checked inside the installed admin: upgrade/cancel, saving each form, the POS/Hydrogen
+tab switch, audit filter auto-submit and quick picks in a real browser.
+
+## 2026-12-07: Help & FAQ page added (local, designer branch)
+
+Problem: the designer asked for an FAQ tab that explains the whole app, so a new merchant
+or staff member can answer their own questions (setup, storefront, reports, reminders,
+plans, team, settings).
+
+After (admin frontend):
+- New menu group "Help" with the page "Help & FAQ" (`/app/faq`). Top: "How can we help?"
+  with a live search box; a "New here? Start with these 4 steps" card (app embed
+  "Wishlist Auto-Inject", "Wishlist Page" block, Appearance, alerts), each with a link;
+  topic chips with counts (Getting started, Wishlist on your store, Dashboard & reports,
+  Customers & privacy, Alerts reminders & emails, Plans & billing, Team & stores, POS
+  headless & history); questions open and close on click; searching opens all matches.
+- An answer linked to a page is shown only when that page is in the staff member's menu
+  (role, plan and roadmap rollout), so the FAQ never points at a hidden page.
+- Answers were checked against the code: embed/block names, guest merge on login,
+  sharing adds items to the viewer's list and counts towards the limit, six storefront
+  languages, attribution only via wishlist add-to-cart or campaign links, per-currency
+  totals, plan prices/limits and reset rules, storefront hiding at the limit, alert
+  triggers (low stock = 5 or fewer, tracked inventory only), reminder timing and consent,
+  role permissions, uninstall deletes all store data, POS/headless sales not attributed.
+- Alerts & integrations: the Alerts card subtitle said alerts go only to shoppers who
+  "allow marketing"; the code sends price/stock email alerts to signed-in shoppers who
+  saved the product without a marketing-consent check, so the text now says "Sent to
+  signed-in shoppers who saved the product." (Behaviour unchanged; whether a consent
+  check should be added is an open product/legal question.)
+
+Backend: `app/utils/roles.js` adds the permission `help.read` for `/app/faq` (GET) and
+`isOpenPermission` (pricing and help are open to every role); `app/utils/access.server.js`
+and `app/utils/admin-navigation.js` use it; `app/utils/launch-mode.js` lists `/app/faq`
+as an original page so it shows without the roadmap rollout. No storefront, theme
+extension, customer-account extension, database, migration, environment or
+external-service change.
+
+Files: `app/routes/app.faq.jsx` (new), `app/utils/faq-content.js` (new),
+`app/utils/roles.js`, `app/utils/access.server.js`, `app/utils/admin-navigation.js`,
+`app/utils/launch-mode.js`, `app/routes/app.settings.jsx` (one sentence),
+`app/styles/analytics.css` (fq-* block), tests `tests/admin-markup.test.mjs` (FAQ render
+and page filtering), `tests/admin-navigation.test.mjs` (eight categories, 18 pages, FAQ
+for every role and without rollout).
+
+Checks run: rendered the FAQ with synthetic page lists and reviewed the screenshot;
+`npm test` 707/707, `npm run lint`, `npm run typecheck`, `npm run build` passed.
+Not checked inside the installed admin: search and open/close in a real browser, menu
+visibility per role on a live store. Answers must be updated when features change.

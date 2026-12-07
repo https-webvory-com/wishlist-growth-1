@@ -1,10 +1,12 @@
-import { Form, useActionData, useLoaderData } from "react-router";
+import { Form, useActionData, useLoaderData, useNavigation } from "react-router";
+import { useState } from "react";
 import { randomBytes } from "node:crypto";
 import db from "../db.server";
 import { authenticate } from "../shopify.server";
 import { credentialVaultReady, sealCredential } from "../utils/credential-vault.server";
 import { withWishlistLock } from "../utils/wishlist-store.server";
-import styles from "../styles/settings.css?url";
+import styles from "../styles/analytics.css?url";
+import { formatCount } from "../components/ReportKit";
 export const links = () => [{ rel: "stylesheet", href: styles }];
 export async function loader({ request }) {
   const { session } = await authenticate.admin(request);
@@ -34,9 +36,97 @@ export async function action({ request }) {
 }
 export default function Connections() {
   const value = useLoaderData(), result = useActionData();
-  return <s-page inlineSize="large" heading="Storefront Connections"><div className="settings-dashboard-container"><div className="settings-header"><h1 className="settings-title">POS &amp; Hydrogen Connections</h1><p className="settings-subtitle">Connect authenticated staff and your trusted headless storefront server.</p></div>
-    {result?.error && <s-banner tone="critical">{result.error}</s-banner>}{result?.success && <s-banner tone="success">Connection settings saved.</s-banner>}{result?.serverKey && <s-section heading="New server key"><p>This key is shown only in this save response. Store it in your Hydrogen server secret storage. It grants trusted server access to customers in this shop; never put it in browser code, logs, URLs or a public repository.</p><label htmlFor="generated-server-key">Server key</label><input className="premium-settings-input" id="generated-server-key" value={result.serverKey} readOnly type="password" autoComplete="off" /></s-section>}
-    <s-section heading="Hydrogen / headless"><p>Shop: {value.shop}. {value.headlessConnected ? "A server key is saved." : "No server key is saved."} {value.vaultReady ? "Credential encryption is configured." : "Configure credential encryption on the app server before generating a key."}</p><p>Your server must derive customer identity from a verified Shopify customer-account session and manage a private guest-session cookie. Requests use an HMAC signature, one-minute timestamp and single-use nonce. Never let browser input choose the signed customer identity. Use the supplied server adapter and setup guide in integrations/hydrogen. Country-specific prices and availability come from your Storefront API context.</p><Form method="post"><input type="hidden" name="intent" value="headless" /><p><label><input type="checkbox" name="enabled" defaultChecked={value.headlessEnabled} /> Enable trusted server wishlist access</label></p><p><label><input type="checkbox" name="rotate" /> Generate or rotate the server key (previous key stops working)</label></p><s-button type="submit" variant="primary">Save headless connection</s-button></Form></s-section>
-    <s-section heading="Shopify POS"><p>Only approved authenticated POS users can read or change a selected customer&apos;s wishlist. This permission belongs to the authenticated POS account, not the staff member currently using a PIN. Install the POS extension and test it on a device after publication.</p><Form method="post"><input type="hidden" name="intent" value="pos" /><label className="input-label" htmlFor="pos-users">Approved POS user IDs (comma-separated)</label><textarea className="premium-settings-input" id="pos-users" name="users" defaultValue={value.posUsers} maxLength={3300} /><p><label><input type="checkbox" name="enabled" defaultChecked={value.posEnabled} /> Enable approved POS user access</label></p><s-button type="submit" variant="primary">Save POS access</s-button></Form></s-section>
-  </div></s-page>;
+  const navigation = useNavigation(); const busy = navigation.state !== "idle";
+  const [tab, setTab] = useState("pos");
+  const [posOn, setPosOn] = useState(Boolean(value.posEnabled));
+  const [headlessOn, setHeadlessOn] = useState(Boolean(value.headlessEnabled));
+  const [users, setUsers] = useState(value.posUsers || "");
+  const [copied, setCopied] = useState(false);
+  const ids = [...new Set(users.split(/[\s,]+/).filter(Boolean))];
+  const badIds = ids.filter(id => !/^[1-9]\d{0,31}$/.test(id));
+  const cards = [
+    ["pos", "🛍", "Shopify POS", "Staff see and edit a customer's wishlist at the counter.", value.posEnabled, value.posEnabled ? `On · ${formatCount(ids.length)} approved ${ids.length === 1 ? "user" : "users"}` : "Off"],
+    ["headless", "⚡", "Hydrogen / headless", "A custom storefront server reads and saves wishlists.", value.headlessEnabled, value.headlessEnabled ? "On · server key saved" : value.headlessConnected ? "Off · server key saved" : "Off"],
+  ];
+  async function copyKey() {
+    try { await navigator.clipboard.writeText(result.serverKey); setCopied(true); } catch { setCopied(false); }
+  }
+  return (
+    <s-page inlineSize="large" heading="POS & Hydrogen">
+      <div className="analytics-dashboard rp-page">
+        <div className="dash-head"><div className="dashboard-header">
+          <h1 className="dashboard-title">POS &amp; Hydrogen</h1>
+          <p className="dashboard-subtitle">Use wishlists outside your online store: at your shop counter with Shopify POS, or on a custom Hydrogen storefront. Most stores don&apos;t need this.</p>
+        </div></div>
+        {result?.error && <s-banner tone="critical">{result.error}</s-banner>}
+        {result?.success && <s-banner tone="success">Connection settings saved.</s-banner>}
+        {result?.serverKey && (
+          <section className="table-card rp-card cn-key">
+            <div className="card-title-bar"><div><h2 className="panel-title">New server key</h2><p className="rp-sub">This key is shown only in this save response. Store it in your Hydrogen server secret storage. It grants trusted server access to customers in this shop; never put it in browser code, logs, URLs or a public repository.</p></div></div>
+            <label className="report-filter-label" htmlFor="generated-server-key">Server key</label>
+            <div className="st-key"><input className="report-input" id="generated-server-key" value={result.serverKey} readOnly type="password" autoComplete="off" /><button type="button" className="report-btn" onClick={copyKey}>{copied ? "Copied" : "Copy key"}</button></div>
+          </section>
+        )}
+
+        <div className="cn-tabs" role="tablist" aria-label="Connection">
+          {cards.map(([id, icon, title, text, on, status]) => (
+            <button key={id} type="button" role="tab" id={`cn-tab-${id}`} aria-controls={`cn-panel-${id}`} aria-selected={tab === id} className={`cn-tab${tab === id ? " is-active" : ""}`} onClick={() => setTab(id)}>
+              <span className="xp-icon" aria-hidden="true">{icon}</span>
+              <span className="xp-text"><strong>{title}</strong><small>{text}</small></span>
+              <span className={`st-chip${on ? " is-ok" : ""}`}>{status}</span>
+            </button>
+          ))}
+        </div>
+
+        <section className="table-card rp-card" role="tabpanel" id="cn-panel-pos" aria-labelledby="cn-tab-pos" hidden={tab !== "pos"}>
+          <div className="card-title-bar"><div><h2 className="panel-title">Shopify POS</h2><p className="rp-sub">Only approved authenticated POS users can read or change a selected customer&apos;s wishlist. This permission belongs to the authenticated POS account, not the staff member currently using a PIN.</p></div></div>
+          <ol className="ap-steps cn-steps">
+            <li><span className="et-step">1</span><div><strong>Add the app to POS</strong><small>Install Shopify POS on the device. The Wishlist action shows on a customer&apos;s details screen.</small></div></li>
+            <li><span className="et-step">2</span><div><strong>Add POS user IDs</strong><small>Find them in Shopify admin → Settings → Users. Paste them below.</small></div></li>
+            <li><span className="et-step">3</span><div><strong>Turn on and test</strong><small>Save, then open a customer in POS, tap the wishlist action and check it.</small></div></li>
+          </ol>
+          <Form method="post" className="tm-form">
+            <input type="hidden" name="intent" value="pos" />
+            <div className="report-field">
+              <label className="report-filter-label" htmlFor="pos-users">Approved POS user IDs (comma-separated)</label>
+              <textarea className="report-input cn-users" id="pos-users" name="users" value={users} onChange={event => setUsers(event.target.value)} maxLength={3300} placeholder="12345, 67890" />
+              {ids.length > 0 && <div className="ag-tags cn-ids">{ids.slice(0, 20).map(id => <span key={id} className={`st-chip${badIds.includes(id) ? " is-bad" : ""}`}>{id}</span>)}{ids.length > 20 && <span className="st-chip">+{ids.length - 20} more</span>}</div>}
+              {badIds.length > 0 && <small className="cn-error">Only numbers are allowed. Check the red IDs.</small>}
+            </div>
+            <label className={`xp-feature${posOn ? " is-on" : ""}`} htmlFor="pos-enabled">
+              <span className="xp-icon" aria-hidden="true">✓</span>
+              <span className="xp-text"><strong>Enable approved POS user access</strong><small>{ids.length ? `${formatCount(ids.length)} ${ids.length === 1 ? "user" : "users"} will have access.` : "Add at least one user ID first."}</small></span>
+              <span className="xp-switch"><input type="checkbox" role="switch" id="pos-enabled" name="enabled" checked={posOn} onChange={event => setPosOn(event.target.checked)} /><span aria-hidden="true" /></span>
+            </label>
+            <div><button type="submit" className="report-btn report-btn--primary" disabled={busy || badIds.length > 0 || (posOn && !ids.length)}>{busy ? "Saving…" : "Save POS access"}</button></div>
+          </Form>
+        </section>
+
+        <section className="table-card rp-card" role="tabpanel" id="cn-panel-headless" aria-labelledby="cn-tab-headless" hidden={tab !== "headless"}>
+          <div className="card-title-bar"><div><h2 className="panel-title">Hydrogen / headless</h2><p className="rp-sub">For developers. Your Hydrogen server talks to the app with a secret server key.</p></div></div>
+          <div className="ag-tags cn-facts">
+            <span className="st-chip">Shop: {value.shop}</span>
+            <span className={`st-chip${value.headlessConnected ? " is-ok" : ""}`}>{value.headlessConnected ? "A server key is saved" : "No server key is saved"}</span>
+            <span className={`st-chip${value.vaultReady ? " is-ok" : " is-bad"}`}>{value.vaultReady ? "Credential encryption is configured" : "Credential encryption not configured"}</span>
+          </div>
+          {!value.vaultReady && <p className="rp-muted">Configure credential encryption on the app server before generating a key.</p>}
+          <Form method="post" className="tm-form">
+            <input type="hidden" name="intent" value="headless" />
+            <label className={`xp-feature${headlessOn ? " is-on" : ""}`} htmlFor="headless-enabled">
+              <span className="xp-icon" aria-hidden="true">🔑</span>
+              <span className="xp-text"><strong>Enable trusted server wishlist access</strong><small>{value.headlessConnected ? "Your server can read and save wishlists with its key." : "Generate a server key below at the same time."}</small></span>
+              <span className="xp-switch"><input type="checkbox" role="switch" id="headless-enabled" name="enabled" checked={headlessOn} onChange={event => setHeadlessOn(event.target.checked)} /><span aria-hidden="true" /></span>
+            </label>
+            <label className="rm-check" htmlFor="headless-rotate"><input id="headless-rotate" type="checkbox" name="rotate" /> Generate or rotate the server key (previous key stops working)</label>
+            <div><button type="submit" className="report-btn report-btn--primary" disabled={busy}>{busy ? "Saving…" : "Save headless connection"}</button></div>
+          </Form>
+          <details className="st-help">
+            <summary>How the connection is secured</summary>
+            <p>Your server must derive customer identity from a verified Shopify customer-account session and manage a private guest-session cookie. Requests use an HMAC signature, one-minute timestamp and single-use nonce. Never let browser input choose the signed customer identity.</p>
+            <p>Use the supplied server adapter and setup guide in integrations/hydrogen. Country-specific prices and availability come from your Storefront API context.</p>
+          </details>
+        </section>
+      </div>
+    </s-page>
+  );
 }

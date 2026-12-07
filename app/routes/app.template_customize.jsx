@@ -86,7 +86,7 @@ const TEMPLATE_GROUPS = [
 ];
 const TEMPLATE_NAMES = Object.fromEntries(TEMPLATE_GROUPS.flatMap(group => group.items));
 // When each email is sent, and the page where it is turned on and timed.
-const REMINDERS = ["Reminders", "/app/recovery"], ALERTS = ["Settings", "/app/settings"];
+const REMINDERS = ["Reminders", "/app/recovery"], ALERTS = ["Alerts & integrations", "/app/settings"];
 const SENT_WHEN = {
   reminder_24h: ["1 hour and 1 day after a shopper saves a product", REMINDERS, "1d"],
   reminder_3d: ["3 days after a save, with the discount code if it is on", REMINDERS, "3d"],
