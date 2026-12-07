@@ -920,6 +920,29 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:bf8917ec4e5aaff3a9e582b7db8295ba52b2c4f8 -->
+### Push bf8917e: recorded 2026-12-07T05:38:25.891Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/bf8917ec4e5aaff3a9e582b7db8295ba52b2c4f8).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/edfb265e0ef5e3f929f81ed59f34146ab0e729f6...bf8917ec4e5aaff3a9e582b7db8295ba52b2c4f8).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [bf8917e](https://github.com/https-webvory-com/wishlist-growth-1/commit/bf8917ec4e5aaff3a9e582b7db8295ba52b2c4f8) Merge branch 'designer' of https://github.com/https-webvory-com/wishlist-growth-1 into designer
+- [32686ca](https://github.com/https-webvory-com/wishlist-growth-1/commit/32686caec2787586a3f98dcee0463756cd5a35bc) docs: record Marketing release \[skip ci\]
+- [34929e5](https://github.com/https-webvory-com/wishlist-growth-1/commit/34929e5efeaf96e3ce1e9f089a9ef71d4630e45e) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:edfb265e0ef5e3f929f81ed59f34146ab0e729f6 -->
 ### Push edfb265: recorded 2026-12-07T05:28:52.142Z
 
