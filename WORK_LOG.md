@@ -7901,3 +7901,23 @@ Checks run: rendered the FAQ with synthetic page lists and reviewed the screensh
 `npm test` 707/707, `npm run lint`, `npm run typecheck`, `npm run build` passed.
 Not checked inside the installed admin: search and open/close in a real browser, menu
 visibility per role on a live store. Answers must be updated when features change.
+
+## 2026-12-07: Storefront, Workspace, Settings and Help & FAQ released (observed deploy)
+
+Released from designer commit 4d0ed25 to main as a0971d0 (file-level copy; excluded
+`prisma/schema.prisma`, `shopify.app.toml`, `shopify.web.toml`). Contents: Storefront
+(Features, Branded shared lists, Appearance setup), page tabs bar, Alerts &
+integrations, Workspace (Stores, Team, Client records), Settings pages (Plans & billing,
+Scheduled reports, POS & Hydrogen, Data retention, Audit history) and the new Help & FAQ
+page with the `help.read` permission. No theme or extension change, so no
+`shopify app deploy` was needed.
+
+Checks in the release worktree before push: `npm ci`, `npx prisma generate`,
+`npm run lint`, `npm run typecheck`, `npm test` 707/707, `npm run build` passed.
+GitHub Actions "Deploy Wishlist" run 47795561072: completed, success.
+Live check (https://wishlistgrowth.webvory.com, no Shopify session): `/app/faq`,
+`/app/pricing`, `/app/security`, `/app/audit`, `/app/connections`,
+`/app/report-schedules`, `/app/organization`, `/app/team`, `/app/agency` return 410
+(route present); an unknown `/app/...` path returns 404.
+Not verified inside an installed store admin: the redesigned screens, saving forms,
+upgrade/cancel, FAQ search and menu visibility per role.
