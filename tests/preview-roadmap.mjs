@@ -27,7 +27,6 @@ for (const [route, data] of [
   ["app.experience", { floatingLauncher: true, wishlistDrawer: true, stickyMobile: true }],
   ["app.team", { configured: true, members: [{ id: "m1", staffId: "123", role: "owner" }], access: { role: "owner" } }],
   ["app.security", { policy: { enabled: false } }],
-  ["app.offers", { enabled: false, percent: 10, hours: 24, cap: 10, access: false, grants: 0 }],
   ["app.connections", { shop: "fixture.myshopify.com", posUsers: "12", headlessEnabled: false, posEnabled: false, vaultReady: false }],
   ["app.advertising", { connections: [], canConnect: true, canManage: true, vaultReady: false }],
   ["app.branding", { portal: null, target: null }],

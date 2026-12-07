@@ -69,23 +69,27 @@ async function loadOverview(shop, { roadmapFeaturesEnabled, appSettings, totalWi
   if (!roadmapFeaturesEnabled) return { modules, attention };
 
   const weekAhead = new Date(now.getTime() + 7 * DAY);
-  const [campaigns, connections, schedules, backInStock, lowStock] = await Promise.all([
+  const [campaigns, connections, metaCampaigns, schedules, backInStock, lowStock] = await Promise.all([
     db.campaign.count({ where: { shop, active: true, provider: { not: "creator" } } }),
     db.adConnection.findMany({ where: { shop }, select: { provider: true, enabled: true, lastStatus: true, tokenExpiresAt: true } }),
+    db.adCampaignDraft.count({ where: { shop, status: { not: "draft" } } }),
     db.reportSchedule.findMany({ where: { shop }, select: { enabled: true, lastStatus: true } }),
     db.wishlistEvent.count({ where: { shop, eventType: "back_in_stock", createdAt: { gte: new Date(now.getTime() - 7 * DAY) } } }),
     db.wishlistItem.count({ where: { wishlist: { shop }, lastInventoryCount: { gt: 0, lte: 3 } } }),
   ]);
 
   const recovery = Boolean(appSettings?.recoveryEnabled);
-  modules.push({ id: "recovery", title: "Recovery emails", href: "/app/recovery", value: recovery ? "Sending reminders" : "Not sending", status: recovery ? ["good", "Active"] : ["neutral", "Paused"], hint: "Reminders for saved items that were not bought" });
+  modules.push({ id: "recovery", title: "Wishlist reminders", href: "/app/recovery", value: recovery ? "Sending reminders" : "Not sending", status: recovery ? ["good", "Active"] : ["neutral", "Paused"], hint: "Reminders for saved items that were not bought" });
   modules.push({ id: "campaigns", title: "Campaign links", href: "/app/campaigns", value: `${campaigns} active`, status: campaigns ? ["good", "Tracking"] : ["neutral", "None yet"], hint: "Orders assisted by your email and ad links" });
 
   const failing = connections.filter(row => row.enabled && !AD_OK_STATUSES.has(row.lastStatus));
   const expired = connections.filter(row => row.tokenExpiresAt && new Date(row.tokenExpiresAt) <= now);
   const expiring = connections.filter(row => row.tokenExpiresAt && new Date(row.tokenExpiresAt) > now && new Date(row.tokenExpiresAt) <= weekAhead);
   const adStatus = failing.length || expired.length ? ["critical", "Needs attention"] : expiring.length ? ["warning", "Expiring"] : connections.length ? ["good", "Connected"] : ["neutral", "Not connected"];
-  modules.push({ id: "advertising", title: "Advertising audiences", href: "/app/advertising", value: `${connections.length} connected`, status: adStatus, hint: "Meta, Google, TikTok and Pinterest audiences" });
+  // Ad audiences and Meta campaigns left the menu on 2026-12-07. Their cards stay only
+  // while a store still has a connection or a campaign sent to Meta, so it can be managed.
+  if (connections.length) modules.push({ id: "advertising", title: "Advertising audiences", href: "/app/advertising", value: `${connections.length} connected`, status: adStatus, hint: "No longer in the menu. Disconnect when you no longer need it" });
+  if (metaCampaigns) modules.push({ id: "ad-campaigns", title: "Meta ad campaigns", href: "/app/ad-campaigns", value: `${metaCampaigns} sent to Meta`, status: ["warning", "Check spend"], hint: "No longer in the menu. Pause or stop them in Meta Ads Manager" });
   const providerNames = rows => rows.map(row => AD_PROVIDER_LABELS[row.provider] || row.provider).join(", ");
   if (failing.length) attention.push({ tone: "critical", text: `${providerNames(failing)} audience sync failed.`, href: "/app/advertising", action: "Check connection" });
   if (expired.length) attention.push({ tone: "critical", text: `${providerNames(expired)} sign-in has expired.`, href: "/app/advertising", action: "Reconnect" });
