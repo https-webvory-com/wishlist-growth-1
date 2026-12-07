@@ -7788,6 +7788,11 @@ After (admin frontend):
   header, so it showed cut off at the top in every preview view. It was removed; the
   share button now shows only in the Wishlist page view (as on the storefront) and uses
   the chosen icon style (arrow or nodes).
+- Page tabs bar (all admin pages, designer's own change): `.admin-tabs__inner` in
+  `app/styles/admin-navigation.css` no longer has `max-width: 1240px`, so the row of
+  page tabs under the app menu uses the full width of the admin and starts at the left
+  edge on wide screens instead of being centred with the page content. Done on purpose
+  by the designer; committed in 371d604.
 - Controls check: every appearance field the storefront reads (`Customization` model,
   read by `wishlistIconInProducts.liquid` and `wishlist.js`) has a control on Appearance
   or Features; the theme blocks have no settings of their own. No control was missing.
@@ -7800,7 +7805,7 @@ Files: `app/routes/app.experience.jsx` (screen rewritten), `app/routes/app.brand
 (screen rewritten; now loads `analytics.css`), `app/routes/app.customization.jsx` (header,
 setup block, tabs, section names, lighter inline styles, preview share button; now also
 loads `analytics.css`; loader/action unchanged), `app/utils/admin-navigation.js`,
-`app/styles/analytics.css` (xp-*, bp-*, ap-* blocks), tests
+`app/styles/admin-navigation.css` (tabs bar width), `app/styles/analytics.css` (xp-*, bp-*, ap-* blocks), tests
 `tests/admin-markup.test.mjs`, `tests/admin-navigation.test.mjs`,
 `tests/experience-routes.test.mjs`, `tests/guest-capture.test.mjs` (mocks).
 
