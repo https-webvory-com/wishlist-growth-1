@@ -166,8 +166,11 @@ test("baseline analytics hides roadmap reconciliation totals", async () => {
 test("new admin screens reuse the existing design classes and named controls", async () => {
   const reports = await renderRoute("app.reports", { ...summarizeReports([], [], 30), days: 30 });
   assert.match(reports, /class="analytics-dashboard rp-page"/); assert.match(reports, /aria-label="Reporting period"/); assert.match(reports, /name="days" value="30" class="period-seg-btn is-active"/); assert.match(reports, /aria-label="Report section filter"/); assert.match(reports, /Conversion funnel/);
-  const experience = await renderRoute("app.experience", {});
-  assert.match(experience, /class="settings-dashboard-container"/); assert.match(experience, /id="wishlist-custom-css"/); assert.match(experience, /name="floatingLauncher"/);
+  const experience = await renderRoute("app.experience", { floatingLauncher: true });
+  assert.match(experience, /class="analytics-dashboard rp-page"/); assert.match(experience, /id="wishlist-custom-css"/); assert.match(experience, /name="floatingLauncher"/);
+  assert.match(experience, /role="switch" id="xp-floatingLauncher" name="floatingLauncher" checked=""/); assert.match(experience, /1 of 5 on/);
+  assert.doesNotMatch(experience, /first\./); assert.match(await renderRoute("app.experience", {}), /Turn on “Floating wishlist button” first\./); assert.match(experience, /href="\/app\/branding"/);
+  assert.match(experience, /class="xp-launcher"/); assert.doesNotMatch(experience, /class="xp-panel"/); // preview follows the switches
   const recovery = await renderRoute("app.recovery", { enabled: false, connected: false, jobs: [] });
   assert.match(recovery, /class="analytics-dashboard rp-page"/); assert.match(recovery, /name="enabled"/); assert.match(recovery, /1 hour, 24 hours, 3 days, and 7 days/);
   assert.match(recovery, /Shopify Email \+ Flow \(recommended\)/); assert.doesNotMatch(recovery, /id="brevo-key"/); assert.match(recovery, /No separate email API key is required/);
@@ -247,7 +250,9 @@ test("advertising UI distinguishes membership acceptance and hides credential fo
 
 test("brand and agency screens reuse settings styles and distinguish domain proof and fee records", async () => {
   const brand = await renderRoute("app.branding", { portal: null, target: null });
-  assert.match(brand, /class="settings-dashboard-container"/); assert.match(brand, /hosting operator must configure routing and HTTPS/); assert.match(brand, /for="brand-domain"/);
+  assert.match(brand, /class="analytics-dashboard rp-page"/); assert.match(brand, /hosting operator must configure routing and HTTPS/); assert.match(brand, /for="brand-domain"/); assert.match(brand, /Not set up yet/);
+  const pending = await renderRoute("app.branding", { portal: { name: "Shop", accent: "#112233", domain: "wishlist.shop.example", challenge: "c1", enabled: true, verifiedUntil: null }, target: "app.example" });
+  assert.match(pending, /Waiting for your domain/); assert.match(pending, /wishlist-growth=c1/); assert.match(pending, /name="intent" value="verify"/);
   const agency = await renderRoute("app.agency", { rows: [], writable: ["fixture.myshopify.com"], canBill: false });
   assert.match(agency, /class="settings-dashboard-container"/); assert.match(agency, /do not grant store access/); assert.doesNotMatch(agency, /name="fee"/);
 });

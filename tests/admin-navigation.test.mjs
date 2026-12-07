@@ -10,13 +10,16 @@ const pages = groups => groups.flatMap(group => group.pages.map(item => item.hre
 
 test("the menu keeps a wishlist-focused set of pages in seven categories without duplicates", () => {
   const groups = adminNavigation(full), hrefs = pages(groups);
-  assert.equal(groups.length, 7); assert.equal(hrefs.length, 19); assert.equal(new Set(hrefs).size, hrefs.length);
-  for (const href of ["/app", "/app/pricing", "/app/data-requests", "/app/reports", "/app/campaigns", "/app/organization", "/app/agency", "/app/experience", "/app/recovery", "/app/report-schedules", "/app/settings", "/app/customers", "/app/customization", "/app/template_customize", "/app/team", "/app/security", "/app/connections", "/app/branding", "/app/audit"]) assert.ok(hrefs.includes(href), href);
+  assert.equal(groups.length, 7); assert.equal(hrefs.length, 18); assert.equal(new Set(hrefs).size, hrefs.length);
+  for (const href of ["/app", "/app/pricing", "/app/data-requests", "/app/reports", "/app/campaigns", "/app/organization", "/app/agency", "/app/experience", "/app/recovery", "/app/report-schedules", "/app/settings", "/app/customers", "/app/customization", "/app/template_customize", "/app/team", "/app/security", "/app/connections", "/app/audit"]) assert.ok(hrefs.includes(href), href);
   assert.deepEqual(groups.find(group => group.id === "reports").pages.map(item => item.label), ["Wishlist reports", "Campaigns"]);
   assert.ok(groups.find(group => group.id === "settings").pages.some(item => item.href === "/app/report-schedules"));
   assert.deepEqual(groups.find(group => group.id === "customers").pages.map(item => item.label), ["Customers", "Data requests"]);
   assert.ok(!hrefs.includes("/app/segments") && !hrefs.includes("/app/creators") && !hrefs.includes("/app/offers"));
   assert.deepEqual(groups.find(group => group.id === "marketing").pages.map(item => item.label), ["Reminders", "Email templates"]);
+  assert.deepEqual(groups.find(group => group.id === "storefront").pages.map(item => item.label), ["Appearance", "Features"]);
+  // Branded shared lists left the menu; it opens from Wishlist features inside Storefront.
+  assert.ok(!hrefs.includes("/app/branding")); assert.equal(menuPath("/app/branding"), "/app/experience"); assert.equal(activeAdminGroup(groups, "/app/branding").id, "storefront");
   // Ad pages left the menu but still open (from the Dashboard) inside Marketing.
   for (const href of ["/app/advertising", "/app/ad-campaigns"]) { assert.ok(!hrefs.includes(href), href); assert.equal(menuPath(href), "/app/recovery"); assert.equal(activeAdminGroup(groups, href).id, "marketing"); }
   // Pages opened from inside a report page are not in the menu but keep its category and highlight.

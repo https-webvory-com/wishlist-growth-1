@@ -19,8 +19,7 @@ const groups = [
   ] },
   { id: "storefront", label: "Storefront", pages: [
     page("/app/customization", "Appearance"),
-    page("/app/experience", "Experience", { roadmap: true }),
-    page("/app/branding", "Branding", { roadmap: true, plan: false }),
+    page("/app/experience", "Features", { roadmap: true }),
   ] },
   { id: "workspace", label: "Workspace", pages: [
     page("/app/organization", "Stores", { roadmap: true }),
@@ -47,6 +46,8 @@ const PARENT_PAGES = {
   // ad connections, so they can be disconnected and running Meta campaigns stopped.
   "/app/advertising": "/app/recovery",
   "/app/ad-campaigns": "/app/recovery",
+  // Hidden from the menu (2026-12-07); opened from Wishlist features and Agency.
+  "/app/branding": "/app/experience",
 };
 
 export function menuPath(pathname) {

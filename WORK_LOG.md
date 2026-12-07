@@ -492,7 +492,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/email.server.js` | Brevo direct email transport and plain-text recovery messages |
 | `app/utils/brevo-config.server.js` | Optional ignored local env loading and exact-shop credential fallback; credentials never go to the storefront |
 | `app/routes/app.reports.jsx` | Authenticated Reports admin screen (Overview, Products, Shoppers and Restock tabs, loading skeleton on period change) and CSV/XLSX downloads |
-| `app/routes/app.experience.jsx` | Authenticated storefront experience controls |
+| `app/routes/app.experience.jsx` | Wishlist features page (menu: Storefront -> Features): one switch per shopper tool that saves on change, store preview sketch, Custom CSS (collapsed), link to Branded shared lists |
 | `app/routes/app.recovery.jsx` | Reminders page: status card with one on/off button, numbers and next step; reminder plan timeline with per-step counts, step details, a link to each step's email design and the 3-day discount policy (with discount permission request); sending service cards and their fields; manual processing in More details |
 | `app/routes/api.lists.jsx` | Signed storefront list management and public token read endpoints |
 | `app/routes/api.activity.jsx` | Signed, Shopify-validated product-view event writes |
@@ -523,7 +523,7 @@ usually returns data or processes an event instead of drawing a screen.
 | `app.analytics.jsx` | `/app/analytics` | Metrics, popular variants, recent activity |
 | `app.customers.jsx` | `/app/customers` | Wishlist customers: totals, group pills, search, sortable table, paging, export and the side details panel |
 | `app.customers.download.jsx` | `/app/customers/download` | CSV export of the chosen group (IDs and counts, no names/emails) through the page loader |
-| `app.customization.jsx` | `/app/customization` | Appearance editor, preview, reset, settings load/save |
+| `app.customization.jsx` | `/app/customization` | Appearance editor: header, collapsible "Set up in your theme" steps (app embed, wishlist page, customer accounts), editor tabs, preview, reset, settings load/save |
 | `app.settings.jsx` | `/app/settings` | Klaviyo/Flow preferences and integration settings |
 | `app.template_customize.jsx` | `/app/template_customize` | Email templates: left column 1 pick an email, 2 add your brand (Logo / Top links / Footer links / Social tabs), 3 copy and paste steps; right column a Preview / HTML code switch (email rendered with the brand in a sandboxed iframe, or the full-height code) with a line saying when the email is sent and a link to Reminders or Settings; `?template=` opens one email |
 | `app.data-requests.jsx` | `/app/data-requests` | Lists the shop's privacy exports; `?id=...` downloads a record |
@@ -7688,3 +7688,69 @@ Live checks (from outside the Shopify admin, https://wishlistgrowth.webvory.com)
 `/app/recovery` and `/app/template_customize` 410 without a Shopify session (route
 present); `/app/offers` 404 (removed). Not verified inside the installed admin: the new
 screens, saving reminder/discount settings, copy to clipboard.
+
+## 2026-12-07: Storefront simplified - Features page, Branded shared lists, shorter Appearance setup (local, designer branch)
+
+Problem: the designer asked what the Storefront category really needs and for an easy,
+interactive design. Experience and Branding were plain checkbox forms with long text,
+and Appearance opened with a large two-column setup block plus two notes.
+
+What a wishlist app needs here: 1) the theme setup (app embed + wishlist page), 2) how
+the hearts, buttons and wishlist page look (Appearance), 3) which optional shopper tools
+are on (Features). Branded shared lists on a custom domain is an advanced extra, so it
+left the menu and opens from Features.
+
+After (admin frontend):
+- Menu Storefront: "Appearance" and "Features" (was Experience; same URL
+  `/app/experience`). Branding left the menu; `/app/branding` still opens (from Features
+  and Agency) and highlights Storefront (`PARENT_PAGES`).
+- Features (`/app/experience`): one card per tool with an icon, a plain description and a
+  switch: floating wishlist button, open as a side panel, product suggestions, sticky
+  button on phones, save guest wishlists. A switch saves at once (the whole form is
+  posted, so the other values are kept). "Open as a side panel" says to turn on the
+  floating button first when that is off. Right side: a drawn store sketch (Desktop /
+  Phone) that shows the tools that are on. Custom CSS is in a closed "Custom CSS" box with
+  its own Save. A card links to Branded shared lists.
+- Branded shared lists (`/app/branding`): a status line (not set up / waiting for your
+  domain / ready but off / live), then three steps on one form (your brand, your domain,
+  turn it on) with a live sketch of the shared-list header in the brand colour, and the
+  CNAME and TXT records with Verify on the right.
+- Appearance (`/app/customization`): page heading "Appearance" with a one-line purpose;
+  the setup block became a collapsible "Set up in your theme" card with three short step
+  tiles (turn on Wishlist Auto-Inject, add the Wishlist Page block, optional customer
+  account block) and the same theme-editor buttons.
+- Appearance editor, second round the same day: four tabs with plain names - "Hearts &
+  grid" (heart colour/position, card borders, grid columns), "Buttons & counter"
+  (product page button, header heart and counter), "Wishlist page" (title, buttons,
+  card actions, empty state, share button) and "Messages & access" (save/remove
+  messages; who can use the wishlist: retail or wholesale, allowed customer tags, hide
+  prices for guests). The last two were one crowded "Page & Toast" tab. Section titles
+  lost jargon ("Wishlist Sanctuary", "PDP"); the button reads "Publish changes".
+  Lighter look: corners 6-8 px (were 10-34 px) and soft shadows on the editor, preview
+  and the Features / Branded shared lists cards.
+- Preview fix: a second copy of the floating share button sat inside the preview
+  header, so it showed cut off at the top in every preview view. It was removed; the
+  share button now shows only in the Wishlist page view (as on the storefront) and uses
+  the chosen icon style (arrow or nodes).
+- Controls check: every appearance field the storefront reads (`Customization` model,
+  read by `wishlistIconInProducts.liquid` and `wishlist.js`) has a control on Appearance
+  or Features; the theme blocks have no settings of their own. No control was missing.
+
+Backend: none. Loaders and actions of all three pages are unchanged (same fields, same
+validation, same DNS verification and audit entry). No storefront, theme extension,
+customer-account extension, database, migration, environment or external-service change.
+
+Files: `app/routes/app.experience.jsx` (screen rewritten), `app/routes/app.branding.jsx`
+(screen rewritten; now loads `analytics.css`), `app/routes/app.customization.jsx` (header,
+setup block, tabs, section names, lighter inline styles, preview share button; now also
+loads `analytics.css`; loader/action unchanged), `app/utils/admin-navigation.js`,
+`app/styles/analytics.css` (xp-*, bp-*, ap-* blocks), tests
+`tests/admin-markup.test.mjs`, `tests/admin-navigation.test.mjs`,
+`tests/experience-routes.test.mjs`, `tests/guest-capture.test.mjs` (mocks).
+
+Checks run: rendered the three pages with synthetic settings and reviewed the
+screenshots; `npm test` 704/704, `npm run lint`, `npm run typecheck`, `npm run build`
+passed. Not checked: switch saving and the theme-editor buttons inside the installed
+admin, phone width of the admin pages. Known limitation (unchanged): the app cannot tell
+whether the app embed or the wishlist page block is turned on in the theme, so the setup
+steps are always shown (they can be collapsed).

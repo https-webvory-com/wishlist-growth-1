@@ -8,9 +8,9 @@ import ts from "typescript";
 test("guest capture settings persist per authenticated shop and default to disabled", async () => {
   const writes = [];
   const api = await load("app/routes/app.experience.jsx", {
-    "react-router": { Form() {}, useActionData() {}, useLoaderData() {}, useNavigation() {} },
-    "react/jsx-runtime": { jsx() {}, jsxs() {} },
-    "../styles/settings.css?url": { default: "settings.css" },
+    "react-router": { Form() {}, Link() {}, useActionData() {}, useLoaderData() {}, useNavigation() {}, useSubmit() {} },
+    "react/jsx-runtime": { jsx() {}, jsxs() {}, Fragment() {} },
+    "../styles/analytics.css?url": { default: "analytics.css" },
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => ({ session: { shop: "fixture.myshopify.com" } }) } },
     [path.join(root, "app/db.server.js")]: { default: { customization: { upsert: async query => writes.push(query) } } },
   }, {}, { transform: (source, filename) => filename.endsWith(".jsx") ? ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext } }).outputText : source });

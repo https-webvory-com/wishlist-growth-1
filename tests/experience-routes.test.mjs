@@ -24,8 +24,8 @@ test("Shopify recovery can be enabled without external credentials and does not 
 test("experience saves are isolated to the authenticated merchant and preserve unrelated settings", async () => {
   let query;
   const api = await load("app/routes/app.experience.jsx", {
-    "react-router": { Form() {}, useActionData() {}, useLoaderData() {}, useNavigation() {} },
-    "../styles/settings.css?url": { default: "settings.css" },
+    "react-router": { Form() {}, Link() {}, useActionData() {}, useLoaderData() {}, useNavigation() {}, useSubmit() {} },
+    "../styles/analytics.css?url": { default: "analytics.css" },
     [shopifyPath]: { authenticate: { admin: async () => ({ session: { shop: "a.myshopify.com" } }) } },
     [dbPath]: { default: { customization: { upsert: async input => { query = input; } } } },
   }, {}, { transform: source => source.slice(0, source.indexOf("export default function")) });
