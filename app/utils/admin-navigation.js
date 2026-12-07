@@ -1,4 +1,4 @@
-import { canRole, permissionForPath } from "./roles.js";
+import { canRole, isOpenPermission, permissionForPath } from "./roles.js";
 
 const page = (href, label, options = {}) => ({ href, label, plan: true, roadmap: false, ...options });
 const groups = [
@@ -23,16 +23,18 @@ const groups = [
   ] },
   { id: "workspace", label: "Workspace", pages: [
     page("/app/organization", "Stores", { roadmap: true }),
-    page("/app/agency", "Agency", { roadmap: true }),
     page("/app/team", "Team", { roadmap: true, plan: false, unconfigured: true }),
   ] },
   { id: "settings", label: "Settings", pages: [
     page("/app/pricing", "Plans & billing", { plan: false }),
-    page("/app/settings", "Integrations"),
+    page("/app/settings", "Alerts & integrations"),
     page("/app/report-schedules", "Scheduled reports", { roadmap: true }),
     page("/app/connections", "POS & Hydrogen", { roadmap: true, plan: false }),
     page("/app/security", "Data retention", { roadmap: true, plan: false }),
     page("/app/audit", "Audit history", { roadmap: true, plan: false }),
+  ] },
+  { id: "help", label: "Help", pages: [
+    page("/app/faq", "Help & FAQ", { plan: false }),
   ] },
 ];
 
@@ -48,6 +50,8 @@ const PARENT_PAGES = {
   "/app/ad-campaigns": "/app/recovery",
   // Hidden from the menu (2026-12-07); opened from Wishlist features and Agency.
   "/app/branding": "/app/experience",
+  // Hidden from the menu (2026-12-07); opened from Stores ("Client records").
+  "/app/agency": "/app/organization",
 };
 
 export function menuPath(pathname) {
@@ -61,7 +65,7 @@ export function adminNavigation({ access, hasPlan, roadmapFeaturesEnabled }) {
   const role = access?.role || "legacy";
   return groups.map(group => ({ ...group, pages: group.pages.filter(item =>
     (!item.plan || hasPlan) && (!item.roadmap || roadmapFeaturesEnabled) &&
-    (permissionForPath(item.href) === "pricing.read" || canRole(role, permissionForPath(item.href)) || item.unconfigured && !access?.configured)
+    (isOpenPermission(permissionForPath(item.href)) || canRole(role, permissionForPath(item.href)) || item.unconfigured && !access?.configured)
   ).map(({ href, label }) => ({ href, label })) })).filter(group => group.pages.length);
 }
 

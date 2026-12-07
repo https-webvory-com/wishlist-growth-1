@@ -178,7 +178,12 @@ test("new admin screens reuse the existing design classes and named controls", a
 
 test("team, retention and schedule forms retain the settings layout and labelled inputs", async () => {
   const team = await renderRoute("app.team", { configured: true, members: [], access: { role: "owner" } });
-  assert.match(team, /class="settings-dashboard-container"/); assert.match(team, /for="team-staff"/); assert.match(team, /for="team-role"/);
+  assert.match(team, /class="analytics-dashboard rp-page"/); assert.match(team, /for="team-staff"/); assert.match(team, /for="team-role"/); assert.match(team, /Settings → Users/);
+  const members = await renderRoute("app.team", { configured: true, members: [{ id: "m1", staffId: "42", role: "marketing" }], access: { role: "admin", staffId: "42" } });
+  assert.match(members, /Staff 42/); assert.match(members, />You</); assert.match(members, /Remove access for staff 42/); assert.doesNotMatch(members, /data-value="owner"|value="owner"/);
+  assert.match(await renderRoute("app.team", { configured: false, members: [], access: { staffId: "7" } }), /Team roles are not turned on yet/);
+  const stores = await renderRoute("app.organization", { stores: [{ shop: "one.myshopify.com", wishlists: 3, adds: 10, purchases: 2, paid: [{ currency: "USD", amount: "40.00" }] }, { shop: "two.myshopify.com", wishlists: 1, adds: 0, purchases: 0, paid: [] }], writable: [] });
+  assert.match(stores, />2<\/strong><span>Stores/); assert.match(stores, />20%<\/strong><span>Buy rate/); assert.match(stores, /USD 40</); assert.match(stores, /No paid orders yet/); assert.match(stores, /href="\/app\/agency"/);
   const security = await renderRoute("app.security", { policy: {} });
   assert.match(security, /for="retention-guestDays"/); assert.match(security, /ADD and PURCHASE records remain/);
   const schedules = await renderRoute("app.report-schedules", { schedules: [], flowEnabled: false, nextDefault: "2026-10-28T12:00" });
@@ -240,7 +245,7 @@ test("browser recovery explains explicit opt-in, consent expiry and unsupported 
 
 test("ecosystem connections preserve dashboard style and explain trusted customer identity", async () => {
   const html = await renderRoute("app.connections", { shop: "a.myshopify.com", posUsers: "12", headlessEnabled: false, posEnabled: false });
-  assert.match(html, /class="settings-dashboard-container"/); assert.match(html, /htmlFor="pos-users"|for="pos-users"/); assert.match(html, /verified Shopify customer-account session/); assert.match(html, /not the staff member currently using a PIN/);
+  assert.match(html, /class="analytics-dashboard rp-page"/); assert.match(html, /htmlFor="pos-users"|for="pos-users"/); assert.match(html, /role="tab"/); assert.match(html, /verified Shopify customer-account session/); assert.match(html, /not the staff member currently using a PIN/);
 });
 
 test("advertising UI distinguishes membership acceptance and hides credential forms from analysts", async () => {
@@ -254,7 +259,7 @@ test("brand and agency screens reuse settings styles and distinguish domain proo
   const pending = await renderRoute("app.branding", { portal: { name: "Shop", accent: "#112233", domain: "wishlist.shop.example", challenge: "c1", enabled: true, verifiedUntil: null }, target: "app.example" });
   assert.match(pending, /Waiting for your domain/); assert.match(pending, /wishlist-growth=c1/); assert.match(pending, /name="intent" value="verify"/);
   const agency = await renderRoute("app.agency", { rows: [], writable: ["fixture.myshopify.com"], canBill: false });
-  assert.match(agency, /class="settings-dashboard-container"/); assert.match(agency, /do not grant store access/); assert.doesNotMatch(agency, /name="fee"/);
+  assert.match(agency, /class="analytics-dashboard rp-page"/); assert.match(agency, /do not grant store access/); assert.match(agency, /No client records yet/); assert.doesNotMatch(agency, /name="fee"/);
 });
 
 test("dashboard explains activity in plain language and shows the whole-app overview", async () => {
@@ -342,4 +347,24 @@ test("dashboard shows the paused banner and an urgent upgrade button when the pl
   assert.match(html, /lifetime limit of <b>500<\/b> wishlist actions for the Free plan/);
   assert.match(html, /class="plan-card-link is-urgent"[^>]*>Upgrade Plan</);
   assert.match(html, /Lifetime Actions: 500 \/ 500/);
+});
+
+test("settings pages show plan usage, retention presets and readable audit entries", async () => {
+  const pricing = await renderRoute("app.pricing", { currentPlan: "Free", hasPlan: true, shop: "fixture.myshopify.com", limitStatus: { planName: "Free", limit: 500, used: 450, isExceeded: false, type: "lifetime", resetDate: null } });
+  assert.match(pricing, /450 of 500/); assert.match(pricing, /aria-valuenow="90"/); assert.match(pricing, /pr-current is-warn/); assert.match(pricing, /Current plan<\/span>/);
+  const full = await renderRoute("app.pricing", { currentPlan: "Free", hasPlan: true, shop: "fixture.myshopify.com", limitStatus: { planName: "Free", limit: 500, used: 500, isExceeded: true, type: "lifetime", resetDate: null } });
+  assert.match(full, /pr-current is-bad/); assert.match(full, /View plans/);
+  const security = await renderRoute("app.security", { policy: { enabled: false, activityDays: 180, guestDays: 365, auditDays: 730 } });
+  assert.match(security, /Automatic cleanup is off/); assert.match(security, /aria-pressed="true"[^>]*>6 months/); assert.match(security, /value="Apply retention now"|disabled=""[^>]*>Apply retention now/);
+  const audit = await renderRoute("app.audit", { page: 1, action: "", hasNext: false, entries: [{ id: "a1", createdAt: "2026-12-01T10:00:00.000Z", actor: "42", action: "team_role_saved", target: "team", details: { role: "marketing" } }] });
+  assert.match(audit, /Team role saved/); assert.match(audit, /Staff 42/); assert.match(audit, /role: marketing/); assert.doesNotMatch(audit, /Previous|Next/);
+});
+
+test("help and FAQ page shows setup steps and only answers for pages the staff member can open", async () => {
+  const all = ["/app", "/app/pricing", "/app/customization", "/app/experience", "/app/settings", "/app/team", "/app/connections", "/app/faq"];
+  const html = await renderRoute("app.faq", { pages: all });
+  assert.match(html, /How can we help\?/); assert.match(html, /aria-label="Search questions"/); assert.match(html, /Wishlist Auto-Inject/); assert.match(html, /Can staff use wishlists in Shopify POS\?/);
+  assert.match(html, /aria-expanded="false"/); assert.match(html, /href="\/app\/pricing"/);
+  const limited = await renderRoute("app.faq", { pages: ["/app/pricing", "/app/faq"] });
+  assert.doesNotMatch(limited, /Shopify POS\?|Open Features|Open Team|Open Appearance/); assert.match(limited, /What plans are there\?/); assert.match(limited, /Can shoppers share their wishlist\?/);
 });

@@ -131,7 +131,7 @@ const MOMENTS = [
 function nextStep(data) {
   const provider = data.provider || "shopify";
   const missing = {
-    klaviyo: !data.connected && "Connect Klaviyo in Settings → Integrations.",
+    klaviyo: !data.connected && "Connect Klaviyo in Settings → Alerts & integrations.",
     brevo: !(data.brevoConnected && data.sender) && "Add your Brevo key and a verified sender below.",
     mailchimp: !data.mailchimpConnected && "Add your Mailchimp key and audience below.",
     omnisend: !data.omnisendConnected && "Add your Omnisend key below.",
@@ -284,7 +284,7 @@ function ProviderFields({ provider, data }) {
       </ol>
     </div>
   );
-  if (provider === "klaviyo") return <div className="rm-provider"><p>{data.connected ? "Klaviyo is connected." : "Connect Klaviyo in Settings → Integrations first."} Build Wishlist Reminder and Abandoned Wishlist Alert flows in Klaviyo and use recoveryHours for each step.</p></div>;
+  if (provider === "klaviyo") return <div className="rm-provider"><p>{data.connected ? "Klaviyo is connected." : "Connect Klaviyo in Settings → Alerts & integrations first."} Build Wishlist Reminder and Abandoned Wishlist Alert flows in Klaviyo and use recoveryHours for each step.</p></div>;
   if (provider === "brevo") return (
     <div className="rm-provider rm-grid">
       {field("brevo-key", "Brevo API key", { name: "brevoApiKey", type: "password", autoComplete: "new-password", placeholder: data.brevoConnected ? "Saved - leave blank to keep" : "Enter API key" })}

@@ -1,4 +1,5 @@
-import { Form, useActionData, useLoaderData } from "react-router";
+import { Form, Link, useActionData, useLoaderData } from "react-router";
+import { useState } from "react";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { validateReportSchedule } from "../utils/report-schedules.server";
@@ -42,21 +43,35 @@ export async function action({ request }) {
 export default function ReportSchedules() {
   const { schedules, flowEnabled, nextDefault } = useLoaderData(); const result = useActionData();
   const active = schedules.filter(row => row.enabled).length;
+  const [pick, setPick] = useState({ report: "products", format: "csv", days: "30", intervalDays: "7" });
+  const set = (name, value) => setPick(current => ({ ...current, [name]: value }));
+  const label = (name, value) => SCHEDULE_FIELDS.find(field => field[0] === name)[2].find(option => option[0] === value)?.[1] || value;
+  const status = !flowEnabled ? ["is-warn", "Shopify Flow is off", "Schedules can be created but not turned on until Shopify Flow is on."]
+    : active ? ["is-on", `${active} ${active === 1 ? "schedule is" : "schedules are"} on`, "Report links go out through Shopify Flow on the set days."]
+    : ["", "No schedule is on", "Create one below or turn on a paused one."];
   return (
     <s-page inlineSize="large" heading="Scheduled Reports">
       <div className="analytics-dashboard rp-page">
         <ReportHeader title="Scheduled reports" subtitle="Send your team a link to a fresh report on a regular day, through Shopify Flow." />
         {result?.success && <s-banner tone="success">Report schedule saved.</s-banner>}
         {result?.error && <s-banner tone="critical">{result.error}</s-banner>}
-        {!flowEnabled && <s-banner tone="warning">Shopify Flow is off, so schedules can be created but not turned on. Enable Shopify Flow in Settings or Recovery first.</s-banner>}
+        <section className={`table-card rp-card bp-status ${status[0]}`}><span className="bp-dot" aria-hidden="true" /><div><strong>{status[1]}</strong><small>{status[2]}</small></div>{!flowEnabled && <Link className="report-btn bp-status-action" to="/app/settings">Turn on in Alerts &amp; integrations</Link>}</section>
 
         <Card title="New schedule" sub="Pick a report and how often it should go out. You can pause or delete it later.">
           <Form method="post">
             <input type="hidden" name="intent" value="create" />
+            <div className="rs-presets" role="group" aria-label="Quick picks">
+              <span className="report-filter-label">Quick picks</span>
+              {PRESETS.map(([title, values]) => {
+                const on = Object.entries(values).every(([key, value]) => pick[key] === value);
+                return <button key={title} type="button" className={`dr-preset${on ? " is-active" : ""}`} aria-pressed={on} onClick={() => setPick(values)}>{title}</button>;
+              })}
+            </div>
             <div className="report-form-grid">
-              {SCHEDULE_FIELDS.map(([name, label, options]) => <div className="report-field" key={name}><label className="report-filter-label" htmlFor={`schedule-${name}`}>{label}</label><CustomSelect id={`schedule-${name}`} name={name} options={options.map(([value, text]) => ({ value, label: text }))} /></div>)}
+              {SCHEDULE_FIELDS.map(([name, text, options]) => <div className="report-field" key={name}><label className="report-filter-label" htmlFor={`schedule-${name}`}>{text}</label><CustomSelect id={`schedule-${name}`} name={name} value={pick[name]} onChange={value => set(name, value)} options={options.map(([value, optionText]) => ({ value, label: optionText }))} /></div>)}
               <div className="report-field"><label className="report-filter-label" htmlFor="schedule-first">First run (UTC)</label><CustomDateTime id="schedule-first" name="nextRunAt" defaultValue={nextDefault} /></div>
             </div>
+            <p className="rs-summary"><span aria-hidden="true">✉</span> Sends a link to the <b>{label("report", pick.report)}</b> report ({label("days", pick.days).toLowerCase()}, {label("format", pick.format)}) <b>{label("intervalDays", pick.intervalDays).toLowerCase()}</b>.</p>
             <label className="rp-confirm"><input type="checkbox" name="enabled" defaultChecked={flowEnabled} disabled={!flowEnabled} /> <span>Turn it on now{flowEnabled ? "" : " (needs Shopify Flow)"}</span></label>
             <button type="submit" className="report-btn report-btn--primary">Create schedule</button>
           </Form>
@@ -103,6 +118,11 @@ export default function ReportSchedules() {
 
 const REPORT_OPTIONS = [["products", "Product performance"], ["customers", "Customer intent"], ["inventory", "Inventory demand"], ["options", "Size/color options"], ["collections", "Collection performance"], ["campaigns", "Campaign attribution"], ["cohorts", "Owner cohorts and retention"]];
 const REPORT_NAMES = Object.fromEntries(REPORT_OPTIONS);
+const PRESETS = [
+  ["Weekly product report", { report: "products", format: "csv", days: "7", intervalDays: "7" }],
+  ["Monthly inventory demand", { report: "inventory", format: "xlsx", days: "30", intervalDays: "30" }],
+  ["Daily customer intent", { report: "customers", format: "csv", days: "7", intervalDays: "1" }],
+];
 const REPEAT_NAMES = { 1: "Every day", 7: "Every week", 30: "Every 30 days" };
 const SCHEDULE_FIELDS = [["report", "Report", REPORT_OPTIONS], ["format", "Format", [["csv", "CSV"], ["xlsx", "Excel"]]], ["days", "Reporting window", [["7", "Last 7 days"], ["30", "Last 30 days"], ["90", "Last 90 days"], ["365", "Last 12 months"]]], ["intervalDays", "Repeat", [["1", "Every day"], ["7", "Every week"], ["30", "Every 30 days"]]]];
 

@@ -20,7 +20,7 @@ for (const scenario of [
   }, auditEntry: { create: async query => writes.push(query) } };
   const api = await load("app/routes/app.team.jsx", {
     "react-router": { Form() {}, useActionData() {}, useLoaderData() {} }, "react/jsx-runtime": { jsx() {}, jsxs() {}, Fragment: Symbol.for("react.fragment") },
-    "../styles/settings.css?url": { default: "settings.css" },
+    "../styles/analytics.css?url": { default: "analytics.css" },
     [path.join(root, "app/db.server.js")]: { default: {} },
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => ({ session: { shop: "fixture.myshopify.com" }, access: { configured: true, role: scenario.actor, staffId: "123" } }) } },
     [path.join(root, "app/utils/wishlist-store.server.js")]: { withWishlistLock: async (shop, callback) => { assert.equal(shop, "fixture.myshopify.com"); return callback(tx); } },
