@@ -8107,3 +8107,12 @@ tests `tests/email-brand-slots.test.mjs` (new).
 Checks run: `npm test` 713/713, `npm run lint`, `npm run typecheck`, `npm run build`
 passed. Not checked: the migration on Postgres, the webhook metafield writes against a
 real store, and the real Flow/Shopify Email rendering of the new blocks.
+
+## 2026-12-07: Email brand slots released to main (observed deploy)
+
+Release commit `fb0b87d` on `main` (files from designer commit `efeff9e`; `prisma/schema.prisma`
+on `main` got the same 10 Postgres columns by hand). Checks in the release copy: `npm ci`,
+`prisma generate`, lint, typecheck, `npm test` 713/713, build passed. GitHub Actions
+"Deploy Wishlist" run 47811573012 finished with success (observed). The migration
+`20261207120000_email_brand_slots` runs with the deploy. Not yet verified in an installed
+store's admin: the Email templates page and a real email with the new links.
