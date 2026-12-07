@@ -8,9 +8,9 @@ const shopifyPath = path.join(root, "app/shopify.server.js");
 test("Shopify recovery can be enabled without external credentials and does not erase optional provider settings", async () => {
   let saved;
   const api = await load("app/routes/app.recovery.jsx", {
-    "react-router": { Form() {}, useActionData() {}, useLoaderData() {}, useNavigation() {} },
+    "react-router": { Form() {}, Link() {}, useActionData() {}, useLoaderData() {}, useNavigation() {}, useRevalidator() {} }, "@shopify/app-bridge-react": { useAppBridge() {} },
     react: { createElement() {}, useEffect() {}, useId() {}, useRef() {}, useState() {} },
-    "../styles/settings.css?url": { default: "settings.css" },
+    "../styles/settings.css?url": { default: "settings.css" }, "../styles/analytics.css?url": { default: "analytics.css" },
     [shopifyPath]: { authenticate: { admin: async () => ({ session: { shop: "a.myshopify.com" } }) } },
     [dbPath]: { default: { settings: { findUnique: async () => ({}), upsert: async query => { saved = query; } } } },
     [path.join(root, "app/utils/planLimit.server.js")]: { requireIntegrationAccess: async () => {} },

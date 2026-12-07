@@ -10,12 +10,15 @@ const pages = groups => groups.flatMap(group => group.pages.map(item => item.hre
 
 test("the menu keeps a wishlist-focused set of pages in seven categories without duplicates", () => {
   const groups = adminNavigation(full), hrefs = pages(groups);
-  assert.equal(groups.length, 7); assert.equal(hrefs.length, 22); assert.equal(new Set(hrefs).size, hrefs.length);
-  for (const href of ["/app", "/app/pricing", "/app/data-requests", "/app/reports", "/app/campaigns", "/app/advertising", "/app/ad-campaigns", "/app/organization", "/app/agency", "/app/experience", "/app/recovery", "/app/offers", "/app/report-schedules", "/app/settings", "/app/customers", "/app/customization", "/app/template_customize", "/app/team", "/app/security", "/app/connections", "/app/branding", "/app/audit"]) assert.ok(hrefs.includes(href), href);
+  assert.equal(groups.length, 7); assert.equal(hrefs.length, 19); assert.equal(new Set(hrefs).size, hrefs.length);
+  for (const href of ["/app", "/app/pricing", "/app/data-requests", "/app/reports", "/app/campaigns", "/app/organization", "/app/agency", "/app/experience", "/app/recovery", "/app/report-schedules", "/app/settings", "/app/customers", "/app/customization", "/app/template_customize", "/app/team", "/app/security", "/app/connections", "/app/branding", "/app/audit"]) assert.ok(hrefs.includes(href), href);
   assert.deepEqual(groups.find(group => group.id === "reports").pages.map(item => item.label), ["Wishlist reports", "Campaigns"]);
   assert.ok(groups.find(group => group.id === "settings").pages.some(item => item.href === "/app/report-schedules"));
   assert.deepEqual(groups.find(group => group.id === "customers").pages.map(item => item.label), ["Customers", "Data requests"]);
-  assert.ok(!hrefs.includes("/app/segments") && !hrefs.includes("/app/creators"));
+  assert.ok(!hrefs.includes("/app/segments") && !hrefs.includes("/app/creators") && !hrefs.includes("/app/offers"));
+  assert.deepEqual(groups.find(group => group.id === "marketing").pages.map(item => item.label), ["Reminders", "Email templates"]);
+  // Ad pages left the menu but still open (from the Dashboard) inside Marketing.
+  for (const href of ["/app/advertising", "/app/ad-campaigns"]) { assert.ok(!hrefs.includes(href), href); assert.equal(menuPath(href), "/app/recovery"); assert.equal(activeAdminGroup(groups, href).id, "marketing"); }
   // Pages opened from inside a report page are not in the menu but keep its category and highlight.
   for (const [href, parent] of [["/app/collection-reports", "/app/reports"], ["/app/customer-value", "/app/reports"], ["/app/campaign-profit", "/app/campaigns"]]) {
     assert.ok(!hrefs.includes(href), href); assert.equal(menuPath(href), parent); assert.equal(activeAdminGroup(groups, href).id, "reports");
@@ -34,7 +37,7 @@ test("category entry points and secondary pages obey each staff role rather than
     }
   }
   const analyst = adminNavigation({ ...full, access: { role: "analyst", configured: true } });
-  assert.equal(analyst.find(group => group.id === "marketing").pages[0].href, "/app/advertising");
+  assert.equal(analyst.find(group => group.id === "marketing"), undefined); // reminders and templates need marketing.manage
   assert.ok(!pages(analyst).includes("/app/recovery")); assert.ok(!pages(analyst).includes("/app/report-schedules"));
   assert.deepEqual(pages(adminNavigation({ ...full, access: { role: "unassigned", configured: true } })), ["/app/pricing"]);
 });

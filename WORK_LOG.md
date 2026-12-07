@@ -93,7 +93,7 @@ separate delivery paths; see the deployment section before publishing.
 
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
-| Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; the pages of the active category show as tabs above the page (`admin-tabs`; no left sidebar since 2026-12-04); Dashboard (`/app`) first; Reports menu has only Wishlist reports and Campaigns - Collections and Customer value open from Wishlist reports, Profit & ROI from Campaigns, and they highlight that parent (`PARENT_PAGES`, `menuPath`); Intent insights and Sales forecasts were removed; Scheduled reports and Plans & billing (`/app/pricing`) under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
+| Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Seven categories with role/plan/rollout-filtered destinations; the pages of the active category show as tabs above the page (`admin-tabs`; no left sidebar since 2026-12-04); Dashboard (`/app`) first; Customers menu has Customers and Data requests; Marketing menu has Reminders and Email templates (Ad audiences and Ad campaigns are out of the menu since 2026-12-07 and open from the Dashboard cards only while a store has ad connections or Meta campaigns; they highlight Reminders); Reports menu has only Wishlist reports and Campaigns - Collections and Customer value open from Wishlist reports, Profit & ROI from Campaigns, and they highlight that parent (`PARENT_PAGES`, `menuPath`); Intent insights and Sales forecasts were removed; Scheduled reports and Plans & billing (`/app/pricing`) under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
 | Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx` (dashboard), `app/routes/app.pricing.jsx` | Parent reads stored plan; while another admin page loads, the layout shows a grey page skeleton (`PageSkeleton`, after 150 ms) and highlights the opening page; pricing checks Shopify live; `/app?charge_id=...` billing returns are forwarded to `/app/pricing`; `webhooks.app.subscriptions_update.jsx` synchronizes subscription changes | Backend release; compare billing states, measure admin LCP and loader timings |
 | Which features are visible during the original-app launch | `app/utils/launch-mode.js`, `app/routes/app.jsx`, `app/utils/access.server.js`, `app/utils/storefront.server.js`, theme blocks, `scripts/start-services.mjs` | Roadmap features are currently hidden; the original admin and signed storefront routes remain available | Backend and theme-extension release; check navigation, direct URLs, wishlist add/remove and worker state |
 | Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/pricing.css` | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
@@ -117,7 +117,7 @@ separate delivery paths; see the deployment section before publishing.
 | Intent insights (removed 2026-12-04) | Code deleted (`app.insights.jsx`, `intent-model.js`) | No database tables of its own | Restore from git history before 2026-12-04 if ever needed |
 | Scheduled report links and automatic jobs | `app/routes/app.report-schedules.jsx`, `app/utils/report-schedules.server.js`, `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | ReportSchedule, internal.jobs route, wishlist-report-ready Flow extension, Docker start command | Migrate/release backend/extensions; publish staff Flow workflow; verify actual delivery |
 | Mobile drawer, launcher, sticky controls, custom CSS | `app/routes/app.experience.jsx`, `extensions/theme-extension/assets/experience.js`, `experience.css` | New Customization fields and theme embed/page blocks | Migrate, release backend and theme extension; desktop/mobile browser checks |
-| Recovery sequence, provider, credentials, and queue | `app/routes/app.recovery.jsx`, `app/utils/recovery.server.js`, `email.server.js`, `brevo-config.server.js`, `recovery-schedule.js` | `RecoveryJob`, `EmailPreference`, Settings, `internal.recovery.jsx`, `scripts/run-recovery.mjs` | Migrate/release backend; configure worker and provider; verify consent, suppression, unsubscribe, and actual test inbox delivery |
+| Reminders page (menu name since 2026-12-07; was Recovery): sequence, provider, credentials, queue and the 3-day discount | `app/routes/app.recovery.jsx` (screen, Reminders CSS block in `app/styles/analytics.css`), `app/utils/recovery.server.js`, `email.server.js`, `brevo-config.server.js`, `recovery-schedule.js` | `RecoveryJob`, `EmailPreference`, Settings, `internal.recovery.jsx`, `scripts/run-recovery.mjs` | Migrate/release backend; configure worker and provider; verify consent, suppression, unsubscribe, and actual test inbox delivery |
 | Optional Mailchimp/Omnisend reminders | `app/utils/recovery-providers.server.js`, `app/routes/app.recovery.jsx`, `app/utils/recovery.server.js` | Secret Settings fields, provider membership/consent lookup, selected provider automation and job retry status | Apply recovery_providers migration; configure accounts later, publish automation, verify live subscription suppression and delivery |
 | Optional SMS recovery | `app/utils/sms.server.js`, `app/utils/credential-vault.server.js`, `app/routes/app.recovery.jsx`, `app/utils/recovery.server.js` | Twilio sender, encrypted token, channel-specific Shopify consent, existing queue; SMS replaces email recovery | Apply sms_recovery migration; configure server encryption and sender later; verify sender registration, consent, STOP and delivery on a test account |
 | Optional browser push recovery | `app/utils/push.server.js`, `app/utils/push-worker.js`, `app/routes/api.push.jsx`, `app/routes/api.push-worker.jsx`, `app/routes/app.recovery.jsx` | Existing experience drawer, signed customer, encrypted PushSubscription, consent withdrawal and expiry | Apply browser_push migration; configure VAPID/server encryption keys; release backend/theme; verify proxy worker and browser/device delivery |
@@ -126,7 +126,7 @@ separate delivery paths; see the deployment section before publishing.
 | Shopify POS and Hydrogen server access | `app/routes/app.connections.jsx`, `app/routes/api.pos-wishlist.jsx`, `app/routes/api.headless.jsx`, `app/utils/headless-auth.server.js` | `extensions/pos-wishlist`, `integrations/hydrogen`, shared `wishlist-actions.server.js`, signed staff/server identities | Migrate ecosystem_connections; publish POS extension, approve users, configure trusted backend and test actual stores/devices |
 | Exact Markets presentment prices | `extensions/theme-extension/assets/markets.js`, `wishlist.js`, `experience.js` | Wishlist page loads markets.js before wishlist.js; locale-aware Shopify Ajax data resolves the exact saved variant | Publish theme assets/blocks; verify exact variants across configured countries/currencies and failures |
 | Four-provider audience sign-in and access lifecycle | `app/utils/ad-oauth.server.js`, `app/utils/ad-oauth-providers.server.js`, `app/utils/ad-oauth-business.server.js`, `app/utils/ad-oauth-launch.server.js`, `app/utils/ad-oauth-launch.js`, provider OAuth routes, `app/routes/app.advertising.jsx` | Same-origin authenticated POST, browser-bound state/roles, provider-specific exchange, encrypted renewal and Meta expiry | Apply google_ad_oauth, ad_refresh_expiry and meta_oauth_version migrations; follow `integrations/advertising/README.md`; configure provider clients and upstream log redaction before live verification |
-| Meta creative, publication, lifecycle and reports | `app/routes/app.ad-campaigns.jsx`, `app/utils/ad-campaigns.server.js`, `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js`, `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js` | Explicit spending/budget confirmation, revision checks, pause-first budget updates, provider report snapshots; `app/styles/ad-campaigns.css` | Apply meta_campaign_drafts and meta_campaign_controls migrations; configure approved Meta/Page assets; release and verify provider; see `integrations/advertising/CAMPAIGNS.md` |
+| Meta creative, publication, lifecycle and reports (hidden from the menu since 2026-12-07; Dashboard card while campaigns were sent to Meta) | `app/routes/app.ad-campaigns.jsx`, `app/utils/ad-campaigns.server.js`, `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js`, `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js` | Explicit spending/budget confirmation, revision checks, pause-first budget updates, provider report snapshots; `app/styles/ad-campaigns.css` | Apply meta_campaign_drafts and meta_campaign_controls migrations; configure approved Meta/Page assets; release and verify provider; see `integrations/advertising/CAMPAIGNS.md` |
 | Choose or upload Meta campaign images | `app/utils/meta-campaign-assets.server.js`, `app/routes/app.ad-campaigns.jsx` | Exact connected-account library pages, rights-confirmed PNG/JPEG uploads, streamed body limit, identifier-only audit; `tests/meta-campaign-assets.test.mjs` | Backend release only, no migration; verify real Meta permissions/upload and library results before claiming provider compatibility |
 | Review Meta traffic cost against a merchant target | `app/utils/campaign-review.js`, `app/routes/app.ad-campaigns.jsx` | Cached report/status freshness, exact cost-per-click comparison, CTR/CPM, minimum samples and unresolved-control checks; `tests/campaign-review.test.mjs` | Backend/admin release only; no migration/provider writes; not an automatic bidder, purchase profitability or causal lift |
 | Download admin CSV, Excel or privacy JSON without losing authentication | `app/components/AdminDownload.js`, `app/utils/admin-download.js`, eight `app/routes/app.*.download.jsx` resource routes | Reports, collections, customer value, campaign reports/profit, customers (replaced segments 2026-12-04), agency and data requests; `tests/admin-download.test.mjs`, `tests/preview-admin-download.mjs` | Backend/admin release only; authenticated same-origin fetch, validated attachment/type, 25 MiB limit, 45-second timeout and visible retry errors; verify installed downloads |
@@ -135,12 +135,12 @@ separate delivery paths; see the deployment section before publishing.
 | Activate the designated verification store | `.github/workflows/activate-wishlist-verification.yml`, `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py` | Fixed store only; migration/installation and inactive-automation preflight; preserve other stores/settings; private atomic env update and container rollback; serialized with backend deploy | Deploy helpers first, then dispatch activation; recovery/guest messaging, reports, retention, audience sync and unresolved campaigns must be off before activation; inspect live result afterward |
 | Stop Meta campaigns after rollback or uninstall | `app/utils/meta-campaign-stop-records.server.js`, `app/utils/meta-campaign-stops.server.js`, `app/utils/ad-campaign-guard.server.js` | `app/utils/privacy.server.js`, `app/utils/access.server.js`, `app/routes/internal.jobs.jsx`, `scripts/scheduled-jobs.mjs` | Verify stop-only worker, credential expiry/operator review and connection-change restrictions; no live stop was performed |
 | Request log privacy | `scripts/private-request-logs.mjs`, `scripts/start-services.mjs`, package start command | Morgan URL token omits all query strings; routes/status/timing remain logged | Backend release; built smoke verifies actual callback logs omit synthetic code; upstream logging requires operator configuration |
-| Advertising connections, consent and audience membership | `app/routes/app.advertising.jsx`, `app/routes/api.ad-consent.jsx`, `app/utils/ad-providers.server.js`, `app/utils/ad-sync.server.js` | AdConnection/AdConsent/AdMembership, provider constants, encrypted credentials/identifiers, scheduler and privacy cleanup | Apply advertising_audiences migration; configure accounts later; verify provider contract, matching, removal and token expiry |
+| Advertising connections, consent and audience membership (hidden from the menu since 2026-12-07; Dashboard card while connected) | `app/routes/app.advertising.jsx`, `app/routes/api.ad-consent.jsx`, `app/utils/ad-providers.server.js`, `app/utils/ad-sync.server.js` | AdConnection/AdConsent/AdMembership, provider constants, encrypted credentials/identifiers, scheduler and privacy cleanup | Apply advertising_audiences migration; configure accounts later; verify provider contract, matching, removal and token expiry |
 | Branded public sharing and custom domains | `app/routes/app.branding.jsx`, `app/routes/shared.$token.jsx`, `app/routes/api.branding.jsx`, `app/utils/branding.server.js` | BrandPortal, DNS ownership proof, signed share-origin response, hosting guide | Apply branding_agency migration; configure actual CNAME/TXT and HTTPS routing; verify public/private/expired-host behavior |
 | Agency/reseller client records | `app/routes/app.agency.jsx`, `app/utils/agency.server.js` | AgencyClient, verified multi-store reporting/marketing access and separate fee-record permission | Release backend; verify proof expiry, scoped records/exports and external-fee bookkeeping; no automatic billing |
 | Verified guest email recovery without account sign-in | `app/utils/guest-recovery.server.js`, `app/routes/api.guest-recovery.jsx`, `extensions/wishlist-guest-verification/` | GuestEmailProof/GuestRecovery, existing native email consent, guest capture UI, reminder queue and privacy | Migrate verified_guest_recovery; publish verification Flow trigger/email; test fragment-link consumption, rotation, consent and inbox |
 | Settings responses and private-key editing | `app/utils/browser-settings.server.js`, `app/routes/app.settings.jsx`, `app/routes/app.template_customize.jsx` | Positive browser field allowlist; empty private key preserves, explicit disconnect removes | Backend release; inspect loader/action responses and existing template/alert configuration |
-| Automatic three-day recovery offers | `app/routes/app.offers.jsx`, `app/utils/recovery-offers.server.js`, `app/utils/recovery.server.js` | RecoveryOffer reservations, optional discount scopes, consent, daily cap/customer cooldown, provider templates | Apply recovery_offers migration; publish optional scope/Flow fields; merchant grants access and opts in; test customer/variant restriction and redemption |
+| Automatic three-day recovery offers (settings card on the Reminders page since 2026-12-07; `/app/offers` removed) | `app/routes/app.recovery.jsx` (`intent=offer`), `app/utils/recovery-offers.server.js`, `app/utils/recovery.server.js` | RecoveryOffer reservations, optional discount scopes, consent, daily cap/customer cooldown, provider templates | Apply recovery_offers migration; publish optional scope/Flow fields; merchant grants access and opts in; test customer/variant restriction and redemption |
 | Creator collections and affiliate earnings: REMOVED 2026-12-04 | Only `app/routes/api.creator-earnings.jsx` remains, returning an empty list for storefront themes that still show the old "My creator earnings" button | Database tables (Creator, AffiliateEarning, AffiliatePayout) and their privacy cleanup in `app/utils/privacy.server.js` are kept; dormant creator links in `api.lists.jsx`, `shared.$token.jsx`, `campaigns.server.js` and `experience.js` stay inert without creator rows | Delete the stub route after the theme extension is redeployed; dropping the tables needs a separate migration |
 | Cross-store registered campaign creation | `app/utils/workspace-campaigns.server.js`, `app/routes/app.organization.jsx` | Per-store staff proof and marketing role, campaign operation uniqueness, shop transaction locks and audits | Apply workspace_campaign_operations migration; fresh authorized access to each store; test expiry, partial outcomes and duplicate retries |
 | Saved-demand stock coverage and review suggestions | `app/utils/reports.js`, `app/routes/app.reports.jsx` | Last inventory snapshot and current saved variants; a variant Shopify still sells at 0 stock (snapshot `available`) counts as unknown stock, not sold out; not projected sales or purchase orders | Backend release; unknown/negative/sufficient/untracked stock and CSV/Excel columns |
@@ -152,7 +152,7 @@ separate delivery paths; see the deployment section before publishing.
 | Integration settings screen or toggles | `app/routes/app.settings.jsx`, `app/styles/settings.css` | `Settings` database model and server plan checks | Backend release; save/reload and check enabled/disabled states |
 | Customization editor controls or preview | `app/routes/app.customization.jsx` | Much of this screen's styling is the `PremiumStyles` block inside that same file | Backend release; check preview, reset/cancel, Save, and reload |
 | Which customization fields are saved | Action and loader in `app/routes/app.customization.jsx` | `Customization` model and storefront consumption of each field | Backend release; database migration too if a new stored field is added |
-| Email template editor screen | `app/routes/app.template_customize.jsx`, `app/styles/settings.css` | `app/constants/emailTemplates.js` contains the template HTML | Backend release; choose a template, inspect/copy HTML, save settings |
+| Email templates screen (pick an email, brand tabs, copy steps, real preview) | `app/routes/app.template_customize.jsx`, `app/utils/email-preview.js` (fills the templates' Liquid with brand values and a sample product for the preview), `app/styles/analytics.css` (Email templates block), `tests/email-preview.test.mjs` | `app/constants/emailTemplates.js` contains the template HTML | Backend release; choose a template, inspect/copy HTML, save settings |
 | Email HTML structure/content | `app/constants/emailTemplates.js` | Flow `.flow` templates and customer metafields used for actual delivery | Backend release plus update the installed Flow/email setup when needed; send a test email |
 | Customer data requests page or export links | `app/routes/app.data-requests.jsx` | `webhooks.customers.data_request.jsx` creates records; `privacy.server.js` gathers the data | Backend release; use a test privacy request and download its export |
 | Login page or login error wording | `app/routes/auth.login/route.jsx`, `app/routes/auth.login/error.server.jsx` | `app/shopify.server.js` owns Shopify authentication setup | Backend release; test a valid store and an invalid store name |
@@ -456,7 +456,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/branding.server.js`, `app/routes/app.branding.jsx`, `app/routes/shared.$token.jsx`, `app/routes/api.branding.jsx`, `integrations/white-label/README.md` | DNS proof/expiry, custom public shared-list rendering, safe brand settings and operator HTTPS setup |
 | `app/utils/agency.server.js`, `app/routes/app.agency.jsx` | Proof-scoped agency client/service records, external fee metadata and authorized CSV export |
 | `app/utils/guest-recovery.server.js`, `app/routes/api.guest-recovery.jsx`, `extensions/wishlist-guest-verification/shopify.extension.toml` | Rate-limited subscribed-contact proof request, one-time guest-list recovery and native verification email trigger |
-| `app/utils/recovery-offers.server.js`, `app/routes/app.offers.jsx` | Disabled-by-default offer policy, reserved stable codes, customer/variant-limited Shopify discounts, quota/cooldown and optional scope request |
+| `app/utils/recovery-offers.server.js` | Disabled-by-default offer policy (edited on the Reminders page), reserved stable codes, customer/variant-limited Shopify discounts, quota/cooldown and optional scope request |
 | `app/routes/api.creator-earnings.jsx` | Stub kept after creators were removed (2026-12-04): signed-in shoppers get an empty creator list so the old storefront button does not fail |
 | `app/utils/workspace-campaigns.server.js` | Authorized bounded cross-store campaign link creation, per-store proof revalidation, operation retry reuse and completed audits |
 | `app/utils/campaigns.server.js`, `campaigns.js`, `app/routes/app.campaigns.jsx`, `api.campaign.jsx` | Source-label configuration, registered campaign links, seven-day consent-gated owner proofs and assisted-purchase reports |
@@ -469,6 +469,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/recommendations.js`, `app/routes/api.recommendations.jsx` | Signed-shop aggregate saved-together/similarity suggestions with a minimum three-peer threshold |
 | `prisma/migrations/20261130050000_background_forecasts/migration.sql` | Tables of the removed Sales forecasts feature; kept so existing databases stay consistent, rows are cleaned up automatically |
 | `tests/forecast-scheduler.test.mjs` | Scheduled worker dispatch through the private installed-shop gate; checks no forecast work is dispatched and old forecast jobs are cleared |
+| `app/utils/email-preview.js` | Admin-only preview of the Shopify Email templates: the Liquid subset they use (values, `default` filter, if/else/endif with != and/or), the same fallbacks the app writes to customer metafields, HTML-escaped output |
 | `app/utils/segments.js` | Seven explicit app-intent audience definitions (used as the Customers page groups and by Ad audiences) |
 | `app/utils/customers.server.js` | Customers page data: wishlist owners from the database, group counts, search, sort, 25-row paging, contacts for visible rows only, ID-only CSV export, one customer's saved items/purchases with live prices |
 | `app/utils/gifts.server.js` | Paid registry quantity reconciliation, refund uncertainty and timestamp/replay guards |
@@ -492,7 +493,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/brevo-config.server.js` | Optional ignored local env loading and exact-shop credential fallback; credentials never go to the storefront |
 | `app/routes/app.reports.jsx` | Authenticated Reports admin screen (Overview, Products, Shoppers and Restock tabs, loading skeleton on period change) and CSV/XLSX downloads |
 | `app/routes/app.experience.jsx` | Authenticated storefront experience controls |
-| `app/routes/app.recovery.jsx` | Authenticated recovery configuration, connection-presence indicators, queue counts, manual processing |
+| `app/routes/app.recovery.jsx` | Reminders page: status card with one on/off button, numbers and next step; reminder plan timeline with per-step counts, step details, a link to each step's email design and the 3-day discount policy (with discount permission request); sending service cards and their fields; manual processing in More details |
 | `app/routes/api.lists.jsx` | Signed storefront list management and public token read endpoints |
 | `app/routes/api.activity.jsx` | Signed, Shopify-validated product-view event writes |
 | `app/routes/api.unsubscribe.jsx` | Shop-bound email opt-out confirmation and POST mutation |
@@ -524,7 +525,7 @@ usually returns data or processes an event instead of drawing a screen.
 | `app.customers.download.jsx` | `/app/customers/download` | CSV export of the chosen group (IDs and counts, no names/emails) through the page loader |
 | `app.customization.jsx` | `/app/customization` | Appearance editor, preview, reset, settings load/save |
 | `app.settings.jsx` | `/app/settings` | Klaviyo/Flow preferences and integration settings |
-| `app.template_customize.jsx` | `/app/template_customize` | Email HTML preview/copy and branding/navigation settings |
+| `app.template_customize.jsx` | `/app/template_customize` | Email templates: left column 1 pick an email, 2 add your brand (Logo / Top links / Footer links / Social tabs), 3 copy and paste steps; right column a Preview / HTML code switch (email rendered with the brand in a sandboxed iframe, or the full-height code) with a line saying when the email is sent and a link to Reminders or Settings; `?template=` opens one email |
 | `app.data-requests.jsx` | `/app/data-requests` | Lists the shop's privacy exports; `?id=...` downloads a record |
 | `privacy.jsx` | `/privacy` | Public privacy policy page |
 | `api.wishlist.jsx` | `/api/wishlist` | Read/shared-read, add, remove, cart event, bulk import, merge, metadata sync |
@@ -609,6 +610,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `workspace-campaigns.test.mjs` | Writer-only authorization, foreign targets, expiry during processing, idempotent retries and explicit per-store failures |
 | `recovery-offers.test.mjs` | Opt-in/permission/limit/job guards, scoped discount inputs, code retry/crash reuse, expiry and malformed/rejected provider handling |
 | `recommendations.test.mjs`, `segments.test.mjs` | Aggregate suppression and explicit audience membership |
+| `email-preview.test.mjs` | Every template renders with no leftover Liquid, brand values and defaults, logo vs store name, empty social links hidden, if/else and escaping |
 | `customers.test.mjs` | Customers page: owner-only list, totals, groups, sort/paging, invalid params, search, Shopify outage fallback, details with live prices, PII-free export, render |
 | `report-schedules.test.mjs`, `gifts.test.mjs`, `guest-capture.test.mjs` | Schedule dispatch/auth/lifecycle, registry paid/refund uncertainty, native consent and per-shop opt-in capture |
 | `helpers/render-admin.mjs` | Shared actual-route SSR renderer for regression assertions and local preview |
@@ -7437,3 +7439,125 @@ Not yet done or verified: the Customers page inside the installed store's admin 
 real customers (list, groups, search, panel, export). The storefront "My creator
 earnings" button disappears only after the theme extension is redeployed with
 `shopify app deploy`; until then it shows an empty list from the stub endpoint.
+
+## 2026-12-07: Marketing simplified - Reminders page with the discount inside, ad pages out of the menu (local, designer branch)
+
+Problem: Marketing had five pages. Recovery and Recovery offers were two pages for one
+feature (the offer only changes the 3-day reminder), the Recovery page was one long block
+of setup text, and Ad audiences / Ad campaigns (Meta, Google, TikTok, Pinterest) are not
+wishlist features. Ads could not simply be deleted: a store may still have a connection or
+a campaign on Meta that it needs to stop.
+
+After (admin frontend):
+- Marketing menu: Reminders and Email templates.
+- Reminders page (`/app/recovery`, same URL), three blocks top to bottom:
+  1. Status card: "Reminders are on/off" with one "Turn on reminders" / "Turn off"
+     button (saves the current service settings with reminders on or off), four numbers
+     (sent, waiting, failed, discount) and a "Next:" line saying what is still missing
+     for the chosen service (the Shopify Flow workflow cannot be checked from the app, so
+     it is always a reminder to verify).
+  2. "The reminder plan": a timeline "Shopper saves a product" -> 1 hour -> 1 day ->
+     3 days -> 7 days. Each step is a card with its name and its own sent / waiting
+     counts (the loader now groups reminder jobs by step and status). Clicking a step
+     opens its details below: what it is for, who it is sent to, when it is skipped
+     (bought, removed, unsubscribed), which email design it uses and an "Edit this email"
+     button that opens that email on Email templates (`?template=`). Other services show
+     that the service designs the message. The 3-day step holds the discount (former
+     Recovery offers page: permission button, on/off, percent, hours, daily cap).
+     `?step=1h|1d|3d|7d` opens a step directly. The page no longer shows the email
+     itself: the designer found the same email preview on both pages confusing, so
+     Reminders is "when and how" and Email templates is "how it looks".
+  3. "How reminders are sent": the current service with a short description and a
+     "Change" button that opens all services as selectable cards; only the chosen
+     service's fields show (Shopify Email shows the 4-step Flow setup); guest reminders
+     switch; Save.
+  Send-now buttons, skipped count and the long rules are in a closed "More details" box.
+  The designer reviewed two earlier versions the same day (one column with number cards;
+  then settings plus a status side panel) and found them crowded and hard to understand,
+  so they were replaced before release.
+- `/app/offers` is deleted (404). Its settings and audit record are saved from the
+  Reminders page (`intent=offer`, same `recovery_offer_policy_saved` audit entry).
+- Ad audiences and Ad campaigns are out of the menu but still work by URL. The Dashboard
+  shows "Advertising audiences" only when the store has ad connections and a new "Meta
+  ad campaigns" card only when campaigns were sent to Meta, so those stores can still
+  disconnect or check spend. Alerts about failed or expiring ad sign-ins stay.
+- Dashboard recovery card is now titled "Wishlist reminders".
+
+Backend: the Reminders loader also reads the offer settings and the 30-day offer count;
+the action accepts `intent=offer` with the same validation, permission check and audit as
+the old offers page. Reminder saving is unchanged. Scheduled jobs (reminders, product
+alerts, ad sync, Meta campaign stops) are unchanged.
+
+No storefront, customer-account extension, database, migration, environment or
+external-service change. Analysts (reports.read only) no longer see a Marketing tab,
+because both remaining pages need marketing.manage; ad pages still open for them by URL.
+
+Files: `app/routes/app.recovery.jsx` (rewritten screen; save logic unchanged; offer
+intent added), deleted `app/routes/app.offers.jsx`, `app/utils/admin-navigation.js`,
+`app/utils/dashboard.server.js`, `app/routes/app.analytics.jsx` (card slot),
+`app/styles/analytics.css` (Reminders block, ad-campaigns icon). Tests: `admin-markup`
+(recovery pages, offer card), `admin-navigation` (19 menu pages, Marketing = Reminders +
+Email templates, ad pages highlight Reminders), `experience-routes` and
+`recovery-provider-settings` (mocks for the new imports and the offer count).
+
+Checks run: rendered the page with reminders on (3-day step with the discount open, synthetic
+per-step counts) and off (no discount permission) and reviewed the screenshots. `npm run lint`, `npm run
+typecheck`, `npm test` 700/700 passed. Not checked: the page inside the installed store
+(CustomSelect styling comes from `global.css`, not in the preview), the discount
+permission request in Shopify, a phone-width layout.
+
+## 2026-12-07: Email templates page - pick, brand, copy, with a real preview (local, designer branch)
+
+Problem: the designer found the Email templates page too long and unclear: it was not
+obvious what the page does or how to use it. The old page was an 850 px column with a
+dark HTML code box always open and one long form of 22 fields. A first redesign the same
+day (brand card + small layout sketch, template list below) still left a large gap and
+did not explain the purpose, so it was replaced before release.
+
+After (admin frontend, `/app/template_customize`): full-width page, light borders, two
+columns.
+- Left, three numbered steps: 1 "Pick an email" (chips grouped as Reminders: 1 / 3 / 7
+  days after a save, and Product alerts: back in stock, price drop, low stock, out of
+  stock); 2 "Add your brand" (tabs Logo / Top links / Footer links / Social; empty fields
+  show the default the email will use in grey; one "Save brand" button); 3 "Use it in
+  Shopify" (three short paste steps naming the chosen email, "Copy email" button and a
+  "View the HTML code" link).
+- Right, sticky: a Preview / HTML code switch. Preview shows the chosen email as the
+  shopper will see it, with the typed brand values and a sample product, updating while
+  typing. HTML code shows the copied code in the full panel height with its own Copy
+  button (it was a small box in the narrow left column).
+
+How the preview works: new `app/utils/email-preview.js` fills the small Liquid subset the
+templates use (`{{ value }}`, `| default:`, `{% if %}` with `!=` and `and`/`or`,
+`{% else %}`, `{% endif %}`), using the same fallbacks the app writes to customer
+metafields (for example an empty top link 1 shows "NEW ARRIVALS"; empty social links get
+no icon). Output is HTML-escaped and shown in an iframe with an empty `sandbox`, so the
+template cannot run scripts or navigate the admin. Only the preview uses it; the copied
+HTML is the unchanged template. The frame gets a thin, light scrollbar style (preview only; not
+part of the copied HTML); the brand tab row's scrollbar is thin too.
+
+Each page has one job: Email templates is how the emails look; Reminders (timing,
+on/off, discount) and Settings (product alerts on/off) decide when they go out. Under
+the preview title a line says when the chosen email is sent with a link to the page that
+turns it on (reminders open Reminders at that step, product alerts open Settings).
+Reminder chips are named "1-day / 3-day / 7-day reminder". `?template=<id>` opens a
+given email (Reminders' "Edit this email" uses it); an unknown id falls back to the
+1-day reminder.
+
+Backend: loader also returns the store name (shop domain without `.myshopify.com`) for
+the preview and the checked `template` from the URL; the save action is unchanged. Template HTML unchanged. No storefront,
+customer-account extension, database, migration, environment or external-service change.
+
+Files: `app/routes/app.template_customize.jsx` (screen rewritten; loader adds `shopName`;
+action unchanged), new `app/utils/email-preview.js`, `app/styles/analytics.css` (Email
+templates block; the page now loads `analytics.css` instead of `settings.css`), new
+`tests/email-preview.test.mjs`, `tests/browser-settings.test.mjs` (stylesheet mock).
+
+Checks run: rendered the page with synthetic brand values and reviewed the screenshot.
+After the one-job-per-page change: `npm test` 704/704 (new test for per-step counts,
+the Edit this email link, no email frame on Reminders, and the sent-when links on Email
+templates), eslint on the changed files, `npm run typecheck` and `npm run build` passed.
+Not checked: copy to clipboard and the save toast inside the installed admin, phone width,
+how Shopify Email itself renders the pasted HTML. Existing limitation (not changed): the
+brand and product metafields the templates read are written by the product-update
+webhook for alert emails; whether reminder emails get fresh values was not verified.

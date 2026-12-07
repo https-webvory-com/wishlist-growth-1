@@ -14,10 +14,7 @@ const groups = [
     page("/app/data-requests", "Data requests", { plan: false }),
   ] },
   { id: "marketing", label: "Marketing", pages: [
-    page("/app/recovery", "Recovery", { roadmap: true }),
-    page("/app/offers", "Recovery offers", { roadmap: true }),
-    page("/app/advertising", "Ad audiences", { roadmap: true }),
-    page("/app/ad-campaigns", "Ad campaigns", { roadmap: true }),
+    page("/app/recovery", "Reminders", { roadmap: true }),
     page("/app/template_customize", "Email templates"),
   ] },
   { id: "storefront", label: "Storefront", pages: [
@@ -46,6 +43,10 @@ const PARENT_PAGES = {
   "/app/collection-reports": "/app/reports",
   "/app/customer-value": "/app/reports",
   "/app/campaign-profit": "/app/campaigns",
+  // Hidden from the menu (2026-12-07) but still open from the Dashboard while a store has
+  // ad connections, so they can be disconnected and running Meta campaigns stopped.
+  "/app/advertising": "/app/recovery",
+  "/app/ad-campaigns": "/app/recovery",
 };
 
 export function menuPath(pathname) {

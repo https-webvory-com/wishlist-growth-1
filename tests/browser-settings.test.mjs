@@ -15,7 +15,7 @@ test("positive settings projection hides all current and future secret fields", 
 for (const route of ["app.settings", "app.template_customize"]) test(`${route} loader/action cannot serialize private provider fields`, async () => {
   const writes = [];
   const api = await load(`app/routes/${route}.jsx`, {
-    react: { useState() {}, useEffect() {}, useCallback() {} }, "react/jsx-runtime": { jsx() {}, jsxs() {}, Fragment: Symbol.for("react.fragment") }, "react-router": { Form() {}, Link() {}, useActionData() {}, useLoaderData() {}, useNavigation() {}, useSubmit() {} }, "@shopify/app-bridge-react": { useAppBridge() {} }, "../styles/settings.css?url": { default: "settings.css" },
+    react: { useState() {}, useEffect() {}, useCallback() {} }, "react/jsx-runtime": { jsx() {}, jsxs() {}, Fragment: Symbol.for("react.fragment") }, "react-router": { Form() {}, Link() {}, useActionData() {}, useLoaderData() {}, useNavigation() {}, useSubmit() {} }, "@shopify/app-bridge-react": { useAppBridge() {} }, "../styles/settings.css?url": { default: "settings.css" }, "../styles/analytics.css?url": { default: "analytics.css" },
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => ({ session: { shop: settings.shop } }) } },
     [path.join(root, "app/db.server.js")]: { default: { settings: { findUnique: async () => settings, upsert: async query => { writes.push(query); return settings; } }, plan: { findUnique: async () => null } } },
     [path.join(root, "app/utils/planLimit.server.js")]: { requireIntegrationAccess: async () => {}, checkPlanLimit() {} },

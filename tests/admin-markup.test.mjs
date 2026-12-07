@@ -85,9 +85,23 @@ test("integration switches have meaningful accessible names", async () => {
   for (const label of ["Enable price drop notifications", "Enable back-in-stock notifications", "Enable Shopify Flow triggers"]) assert.ok(html.includes(`aria-label="${label}"`));
 });
 
-test("email template code has an accessible name and field id", async () => {
-  const html = await renderRoute("app.template_customize", { settings: {} });
-  assert.match(html, /<textarea[^>]*id="email-template-html"[^>]*aria-label="Selected email template HTML"/);
+test("email templates show a sandboxed preview first, with the HTML code one click away", async () => {
+  const html = await renderRoute("app.template_customize", { settings: {}, shopName: "fixture" });
+  assert.match(html, /<iframe[^>]*sandbox=""/); assert.match(html, /aria-pressed="true"[^>]*>Preview</); assert.match(html, />HTML code</);
+  assert.match(html, /Pick an email/); assert.match(html, /Add your brand/); assert.match(html, /Copy email/);
+  assert.match(html, /FIXTURE|fixture/); // store name in the preview
+  assert.match(html, /1 hour and 1 day after a shopper saves a product/); assert.match(html, /href="\/app\/recovery\?step=1d"/);
+  const alert = await renderRoute("app.template_customize", { settings: {}, shopName: "fixture", template: "price_drop" });
+  assert.match(alert, /aria-pressed="true"[^>]*>Price drop</); assert.match(alert, /href="\/app\/settings"/);
+});
+
+test("the reminder plan counts each step and links to that step's email design", async () => {
+  const jobs = [[1, "sent", 4], [24, "sent", 9], [24, "pending", 2], [72, "sending", 1]].map(([hours, status, all]) => ({ hours, status, _count: { _all: all } }));
+  const html = await renderRoute("app.recovery", { provider: "shopify", enabled: true, jobs, step: "1d" });
+  assert.match(html, /4 sent · 0 waiting/); assert.match(html, /9 sent · 2 waiting/); assert.match(html, /0 sent · 1 waiting/);
+  assert.match(html, />13<\/strong><span>Sent/); assert.match(html, /href="\/app\/template_customize\?template=reminder_24h"/);
+  assert.doesNotMatch(html, /<iframe/); // the email itself is shown on Email templates
+  assert.doesNotMatch(await renderRoute("app.recovery", { provider: "klaviyo", enabled: false, jobs: [] }), /template_customize/);
 });
 
 test("analytics usage names the actual quota window and shows its numeric allowance", async () => {
@@ -155,8 +169,8 @@ test("new admin screens reuse the existing design classes and named controls", a
   const experience = await renderRoute("app.experience", {});
   assert.match(experience, /class="settings-dashboard-container"/); assert.match(experience, /id="wishlist-custom-css"/); assert.match(experience, /name="floatingLauncher"/);
   const recovery = await renderRoute("app.recovery", { enabled: false, connected: false, jobs: [] });
-  assert.match(recovery, /class="settings-dashboard-container"/); assert.match(recovery, /name="enabled"/); assert.match(recovery, /1 hour, 24 hours, 3 days, and 7 days/);
-  assert.match(recovery, /Shopify Messaging \+ Flow/); assert.doesNotMatch(recovery, /id="brevo-key"/); assert.match(recovery, /No separate email API key is required/);
+  assert.match(recovery, /class="analytics-dashboard rp-page"/); assert.match(recovery, /name="enabled"/); assert.match(recovery, /1 hour, 24 hours, 3 days, and 7 days/);
+  assert.match(recovery, /Shopify Email \+ Flow \(recommended\)/); assert.doesNotMatch(recovery, /id="brevo-key"/); assert.match(recovery, /No separate email API key is required/);
 });
 
 test("team, retention and schedule forms retain the settings layout and labelled inputs", async () => {
@@ -201,9 +215,10 @@ test("optional recovery providers expose labelled empty secret inputs and cross-
   assert.match(html, /Create registered links/); assert.match(html, /for="workspace-campaign-name"/); assert.match(html, /for="workspace-campaign-provider"/);
 });
 
-test("recovery offers remain opt-in with labelled limits and a separate permission request", async () => {
-  const html = await renderRoute("app.offers", { enabled: false, percent: 10, hours: 24, cap: 10, access: false, grants: 0 });
-  assert.match(html, /Grant discount access/); assert.match(html, /name="enabled"/); assert.doesNotMatch(html, /name="enabled"[^>]*checked/);
+test("the reminder discount stays opt-in on the Reminders page with labelled limits and a separate permission request", async () => {
+  const html = await renderRoute("app.recovery", { provider: "shopify", enabled: false, jobs: [], step: "3d", offer: { enabled: false, percent: 10, hours: 24, cap: 10, access: false, grants: 0 } });
+  assert.doesNotMatch(await renderRoute("app.recovery", { provider: "shopify", enabled: false, jobs: [] }), /name="intent" value="offer"/); // only on the 3-day step
+  assert.match(html, /Grant discount access/); assert.match(html, /name="intent" value="offer"/); assert.doesNotMatch(html, /name="enabled"[^>]*checked/);
   for (const id of ["recoveryOfferPercent", "recoveryOfferLifetimeHours", "recoveryOfferDailyCap"]) assert.ok(html.includes(`for="${id}"`));
   assert.match(html, /ordinary reminder continues without an offer/); assert.match(html, /already created codes remain valid until expiry/);
 });
@@ -211,13 +226,13 @@ test("recovery offers remain opt-in with labelled limits and a separate permissi
 test("SMS recovery uses existing dashboard styles, labelled blank credentials and explicit channel limits", async () => {
   const html = await renderRoute("app.recovery", { provider: "twilio", enabled: false, jobs: [], smsConnected: true, smsVaultReady: true });
   for (const id of ["twilio-account", "twilio-token", "twilio-from"]) assert.ok(html.includes(`for="${id}"`));
-  assert.match(html, /class="settings-dashboard-container"/); assert.match(html, /SMS replaces the email recovery sequence/); assert.match(html, /not automatically retried/);
+  assert.match(html, /class="analytics-dashboard rp-page"/); assert.match(html, /SMS replaces the email recovery sequence/); assert.match(html, /not automatically retried/);
   assert.doesNotMatch(html, /value="AC[a-f0-9]{32}"/);
 });
 
 test("browser recovery explains explicit opt-in, consent expiry and unsupported live checks", async () => {
   const html = await renderRoute("app.recovery", { provider: "push", enabled: false, jobs: [], pushReady: false });
-  assert.match(html, /class="settings-dashboard-container"/); assert.match(html, /three browsers/); assert.match(html, /90 days/); assert.match(html, /service worker registration must be verified/);
+  assert.match(html, /class="analytics-dashboard rp-page"/); assert.match(html, /three browsers/); assert.match(html, /90 days/); assert.match(html, /service worker registration must be verified/);
 });
 
 test("ecosystem connections preserve dashboard style and explain trusted customer identity", async () => {
