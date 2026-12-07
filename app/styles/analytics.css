@@ -3191,7 +3191,7 @@ a.rp-pill { text-decoration: none; }
 .rp-table-tools .rp-clear { text-decoration: none; }
 
 /* Customer details panel */
-.rp-drawer-layer { position: fixed; inset: 0; z-index: 80; }
+.rp-drawer-layer { position: fixed; inset: 0; z-index: 80; overscroll-behavior: contain; }
 .rp-drawer-backdrop {
   position: absolute;
   inset: 0;
@@ -3262,7 +3262,7 @@ a.rp-pill { text-decoration: none; }
 .rp-drawer-tab.is-active { color: #4338ca; font-weight: 600; }
 .rp-drawer-tab.is-active::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; background: #4f46e5; border-radius: 2px 2px 0 0; }
 .rp-drawer-tab:focus-visible { outline: 2px solid #4f46e5; outline-offset: -2px; border-radius: 6px; }
-.rp-drawer-list { flex: 1 1 auto; overflow-y: auto; margin: 0 -22px; padding: 4px 22px 22px; }
+.rp-drawer-list { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; margin: 0 -22px; padding: 4px 22px 22px; }
 .rp-drawer-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
 .rp-drawer-item .rp-product-text { flex: 1 1 auto; }
 .rp-drawer-price { flex: none; font-size: 0.86rem; font-weight: 600; color: #0f172a; }

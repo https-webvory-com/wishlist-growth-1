@@ -8116,3 +8116,18 @@ on `main` got the same 10 Postgres columns by hand). Checks in the release copy:
 "Deploy Wishlist" run 47811573012 finished with success (observed). The migration
 `20261207120000_email_brand_slots` runs with the deploy. Not yet verified in an installed
 store's admin: the Email templates page and a real email with the new links.
+
+## 2026-12-07: Customers side panel no longer scrolls the page behind it (local, designer branch)
+
+Problem: on Customers, with a customer's side panel open, scrolling inside the panel also
+scrolled the customer list behind it.
+
+After (admin frontend only): while the panel is open the page behind it is locked
+(`overflow: hidden` on `html` and `body`, restored when the panel closes), and the panel's
+item list uses `overscroll-behavior: contain`, so reaching its end does not pass the scroll
+on. No backend, storefront, extension, database or configuration change.
+
+Files: `app/routes/app.customers.jsx` (`CustomerDrawer`), `app/styles/analytics.css`
+(`.rp-drawer-layer`, `.rp-drawer-list`).
+
+Checks run: eslint on the page, `npm test` 713/713. Not yet checked in the Shopify admin.
