@@ -216,7 +216,7 @@ result in `WORK_LOG.md`:
 
 ## Step 8 - Turn the new pages on for all stores
 
-**Status:** In progress (code done, server setting pending) · **Size:** Small (setting) · **Priority:** The owner chose to turn it on for every store now (public app)
+**Status:** In progress (on for every store from the deploy; watching) · **Size:** Small (setting) · **Priority:** The owner chose to turn it on for every store now (public app)
 
 Many pages (Wishlist reports, Campaigns, Reminders, Features, Stores, Team, Scheduled
 reports, POS & Hydrogen, Data retention, Audit history) and the background worker only run
@@ -224,7 +224,8 @@ for stores listed in the server setting `APP_ROADMAP_SHOPS`.
 
 - [x] Code: `APP_ROADMAP_ALL_SHOPS=true` turns the rollout on for every installed store,
   including the background worker (2026-12-07, `app/utils/launch-mode.js`).
-- [ ] Set `APP_ROADMAP_ALL_SHOPS=true` in the server `.env` and restart (operator).
+- [x] `APP_ROADMAP_ALL_SHOPS=true` is passed by the deploy workflow (`docker run -e`), so it
+  no longer depends on the server `.env` (2026-12-07).
 - [ ] Decide whether any page should stay hidden for everyone.
 - [ ] Watch errors and job load for a few days after turning it on.
 
