@@ -8213,3 +8213,11 @@ marketing consent (BACKEND_PLAN.md step 1).
 Files: `.github/workflows/docker-image.yml`, `BACKEND_PLAN.md` step 8.
 
 Checks run: workflow YAML parses; `npm test` 713/713 (no test reads the workflow).
+
+
+## 2026-12-07: All-stores rollout released to main (observed deploy)
+
+Release commit `030f703` on `main` (from designer commit `279fc62`; workflow and docs only).
+"Deploy Wishlist" run 47813803703 finished with success (observed), so the container now
+starts with `APP_ROADMAP_ALL_SHOPS=true`. Not yet seen in a store admin: roadmap pages
+(Reports, Reminders and others) on thedressoutletuk.myshopify.com.
