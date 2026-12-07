@@ -924,6 +924,37 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:6634bb4125dfc5c079e8b0c6dc6c67ea5bdcc957 -->
+### Push 6634bb4: recorded 2026-12-07T10:43:33.208Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/6634bb4125dfc5c079e8b0c6dc6c67ea5bdcc957).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/a0971d00a45fe72d39ccd67b78e6f50d8ac26a4d...6634bb4125dfc5c079e8b0c6dc6c67ea5bdcc957).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [6634bb4](https://github.com/https-webvory-com/wishlist-growth-1/commit/6634bb4125dfc5c079e8b0c6dc6c67ea5bdcc957) Fix Dashboard 404 for stores outside the rollout; add APP\_ROADMAP\_ALL\_SHOPS
+- [fd25fe0](https://github.com/https-webvory-com/wishlist-growth-1/commit/fd25fe009629e5c448add2d0e5c6afbd41daabbe) docs: record Storefront, Workspace, Settings and FAQ release \[skip ci\]
+- [221a529](https://github.com/https-webvory-com/wishlist-growth-1/commit/221a5293ced81685c5900f2ed4710f9242c44936) docs: record latest push in project guide
+
+Changed files:
+
+- Added: [BACKEND\_PLAN.md](<BACKEND_PLAN.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/utils/launch-mode.js](<app/utils/launch-mode.js>).
+- Changed: [app/utils/roles.js](<app/utils/roles.js>).
+- Changed: [scripts/check-release-readiness.mjs](<scripts/check-release-readiness.mjs>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [scripts/start-services.mjs](<scripts/start-services.mjs>).
+- Changed: [tests/report-schedules.test.mjs](<tests/report-schedules.test.mjs>).
+- Changed: [tests/rollout.test.mjs](<tests/rollout.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:a0971d00a45fe72d39ccd67b78e6f50d8ac26a4d -->
 ### Push a0971d0: recorded 2026-12-07T09:59:38.802Z
 
