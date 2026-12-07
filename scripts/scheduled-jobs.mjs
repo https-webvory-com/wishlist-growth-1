@@ -1,6 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { setTimeout as delay } from "node:timers/promises";
-import { roadmapShops } from "../app/utils/launch-mode.js";
+import { roadmapAllShops, roadmapShopFilter } from "../app/utils/launch-mode.js";
 const db = new PrismaClient();
 const base = process.env.INTERNAL_APP_URL;
 const secret = process.env.RECOVERY_CRON_SECRET;
@@ -17,7 +17,8 @@ while (!stopped) {
       // Sales forecasts were removed (2026-12-04); clear leftover jobs (and their order
       // IDs) a week after they were requested.
       await db.forecastJob.deleteMany({ where: { requestedAt: { lt: new Date(Date.now() - 7 * 86400000) } } });
-      const enabledShops = { in: roadmapShops(process.env) };
+      const enabledShops = roadmapShopFilter(process.env);
+      const allShops = roadmapAllShops(process.env);
       const [recovery, reports, retention, alerts, audiences, campaignStops, rollbackCampaigns] = await Promise.all([
         db.settings.findMany({ where: { shop: enabledShops, recoveryEnabled: true }, select: { shop: true } }),
         db.reportSchedule.findMany({ where: { shop: enabledShops, enabled: true }, distinct: ["shop"], select: { shop: true } }),
@@ -25,7 +26,8 @@ while (!stopped) {
         db.productAlertJob.findMany({ where: { shop: enabledShops, status: { in: ["pending", "sending"] } }, distinct: ["shop"], select: { shop: true } }),
         db.adConnection.findMany({ where: { OR: [{ eraseRequestedAt: { not: null } }, { shop: enabledShops, enabled: true, lastRunAt: null }, { shop: enabledShops, enabled: true, lastRunAt: { lte: new Date(Date.now() - 3600000) } }, { shop: enabledShops, members: { some: { desired: false, nextAttemptAt: { lte: new Date() } } } }] }, distinct: ["shop"], select: { shop: true } }),
         db.metaCampaignStop.findMany({ where: { nextAttemptAt: { lte: new Date() } }, distinct: ["shop"], select: { shop: true } }),
-        db.adCampaignDraft.findMany({ where: { shop: { notIn: enabledShops.in }, provider: "meta", status: { in: ["active", "controlling", "control_uncertain"] } }, distinct: ["shop"], select: { shop: true } }),
+        // Stores taken out of the rollout get their running Meta campaigns stopped; with APP_ROADMAP_ALL_SHOPS=true no store is outside.
+        allShops ? [] : db.adCampaignDraft.findMany({ where: { shop: { notIn: enabledShops.in }, provider: "meta", status: { in: ["active", "controlling", "control_uncertain"] } }, distinct: ["shop"], select: { shop: true } }),
       ]);
       const tasks = [...[...new Set([...campaignStops, ...rollbackCampaigns].map(row => row.shop))].map(shop => ({ shop, task: "campaign-stops" })), ...recovery.map(row => ({ shop: row.shop, task: "recovery" })), ...alerts.map(row => ({ shop: row.shop, task: "alerts" })), ...audiences.map(row => ({ shop: row.shop, task: "audiences" })), ...reports.map(row => ({ shop: row.shop, task: "reports" })), ...retention.map(row => ({ shop: row.shop, task: "retention" }))];
       const batch = Array.from({ length: Math.min(20, tasks.length) }, (_, i) => tasks[(offset + i) % tasks.length]);

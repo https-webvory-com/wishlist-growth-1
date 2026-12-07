@@ -93,6 +93,7 @@ separate delivery paths; see the deployment section before publishing.
 
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
+| Plan or track backend work (order, status, what is done) | `BACKEND_PLAN.md` | Dated entries here for each finished step | Documentation only |
 | Help & FAQ questions, answers and quick-start steps | `app/utils/faq-content.js` (text), `app/routes/app.faq.jsx` (page, search, topic filter) | Each answer's `page` hides it when that page is not in the staff member's menu; keep answers true to the code when a feature changes | Backend release; open `/app/faq` as owner and as a limited role, search and open answers |
 | Admin navigation/sidebar categories and page links | `app/utils/admin-navigation.js`, `app/routes/app.jsx`, `app/styles/admin-navigation.css` | Eight categories (Help added 2026-12-07) with role/plan/rollout-filtered destinations; the pages of the active category show as tabs above the page (`admin-tabs`; no left sidebar since 2026-12-04); Dashboard (`/app`) first; Customers menu has Customers and Data requests; Marketing menu has Reminders and Email templates (Ad audiences and Ad campaigns are out of the menu since 2026-12-07 and open from the Dashboard cards only while a store has ad connections or Meta campaigns; they highlight Reminders); Reports menu has only Wishlist reports and Campaigns - Collections and Customer value open from Wishlist reports, Profit & ROI from Campaigns, and they highlight that parent (`PARENT_PAGES`, `menuPath`); Intent insights and Sales forecasts were removed; Scheduled reports and Plans & billing (`/app/pricing`) under Settings | Backend/admin release; verify category switching, direct URLs, mobile, active page and restricted staff roles; Shopify owns sidebar overflow |
 | Admin first render and plan status | `app/routes/app.jsx`, `app/routes/app._index.jsx` (dashboard), `app/routes/app.pricing.jsx` | Parent reads stored plan; while another admin page loads, the layout shows a grey page skeleton (`PageSkeleton`, after 150 ms) and highlights the opening page; pricing checks Shopify live; `/app?charge_id=...` billing returns are forwarded to `/app/pricing`; `webhooks.app.subscriptions_update.jsx` synchronizes subscription changes | Backend release; compare billing states, measure admin LCP and loader timings |
@@ -455,6 +456,7 @@ the uninstall handler deletes the store's saved app records.
 | `integrations/advertising/README.md` | Operator client/callback/scope/logging setup, merchant reconnect/rollback behavior and local-vs-live verification limits |
 | `app/utils/ad-sync.server.js`, `app/utils/ad-erasure.server.js`, `app/routes/api.ad-consent.jsx`, `app/routes/app.advertising.jsx` | Purpose-specific consent, source pagination, queued membership additions/removals, scoped leases and bounded erasure identifiers |
 | `app/utils/branding.server.js`, `app/routes/app.branding.jsx`, `app/routes/shared.$token.jsx`, `app/routes/api.branding.jsx`, `integrations/white-label/README.md` | DNS proof/expiry, custom public shared-list rendering, safe brand settings and operator HTTPS setup |
+| `BACKEND_PLAN.md` | Step-by-step backend plan: what already works, ordered steps with tasks, checks and status (update it when a backend step starts or finishes) |
 | `app/utils/faq-content.js` | Help & FAQ text: quick-start steps and question/answer sections, each optionally linked to an admin page |
 | `app/utils/agency.server.js`, `app/routes/app.agency.jsx` | Proof-scoped agency client/service records, external fee metadata and authorized CSV export (page "Client records"; not in the menu since 2026-12-07, opened from Stores) |
 | `app/utils/guest-recovery.server.js`, `app/routes/api.guest-recovery.jsx`, `extensions/wishlist-guest-verification/shopify.extension.toml` | Rate-limited subscribed-contact proof request, one-time guest-list recovery and native verification email trigger |
@@ -7921,3 +7923,69 @@ Live check (https://wishlistgrowth.webvory.com, no Shopify session): `/app/faq`,
 (route present); an unknown `/app/...` path returns 404.
 Not verified inside an installed store admin: the redesigned screens, saving forms,
 upgrade/cancel, FAQ search and menu visibility per role.
+
+## 2026-12-07: Backend plan written (local, designer branch, documentation only)
+
+Problem: the admin redesign is finished and the designer asked where backend work
+should start and for a step-by-step file of what is done and what is left.
+
+After: new `BACKEND_PLAN.md` with how to use it, a status legend, a "before starting"
+note (production schema is Postgres; designer's local schema is SQLite and is left out
+of releases), a table of what already works, and eight ordered steps: 1) marketing
+consent in product alerts, 2) Analytics indexes and cheaper plan-limit count, 3) queued
+and reliable product-update webhook, 4) batched uninstall/privacy deletion, 5) encrypt
+saved provider API keys, 6) monitoring, rate limits and zero-downtime deploy, 7) live
+checks on a test store, 8) turning the roadmap pages on for all stores; plus smaller
+audit items. Each step lists the problem, tasks, tests and the live check.
+
+Basis: a backend audit of the code and this log on 2026-12-07. Checked directly in code:
+no consent or unsubscribe check in `webhooks.products_update.jsx` (reminders have
+both), Klaviyo private key stored as plain text, `Analytics` has no
+`(shop, eventType, createdAt)` index, designer schema provider `sqlite` vs `postgresql` on
+main. Other points (webhook timeout risk, metafield race, inventory webhook need) are
+inferred and marked for checking in the plan.
+
+Effects: none on admin, storefront, extensions, backend, database or external services.
+Files: `BACKEND_PLAN.md` (new), `WORK_LOG.md` (file map and "I want to change..." rows).
+Checks: file paths and names referenced in the plan exist in the repository; no
+application tests needed (documentation only).
+
+## 2026-12-07: Dashboard 404 on stores outside the rollout fixed; option to turn the rollout on for every store (local, designer branch)
+
+Problem: the app showed "404" in Shopify admin on thedressoutletuk.myshopify.com while it
+worked on collection-filter-pro.myshopify.com. The server `.env` lists only
+collection-filter-pro in `APP_ROADMAP_SHOPS`. The Dashboard page (`/app`) is an original
+page, but since 2026-12-04 it loads its numbers from `/app/dashboard-data`, which was not
+in the original-page list, so `authorizeAdminContext` answered 404 for every store
+outside the rollout. The route also fell back to the `app.manage` permission, so
+Marketing and Analyst roles would have been refused. The owner also asked that the app,
+being a public app, work fully for every store that installs it.
+
+After:
+- Backend: `/app/dashboard-data` is an original page (works for every store) and needs
+  `reports.read` like the Dashboard.
+- Backend: new server setting `APP_ROADMAP_ALL_SHOPS=true` turns the roadmap rollout on for
+  every installed store (any valid *.myshopify.com): admin pages, storefront extras
+  (`roadmapFeaturesEnabled`) and the background worker (reminders, alert jobs, report
+  schedules, retention, ad sync) for all stores. `APP_ROADMAP_SHOPS` still works as an
+  exact list; "*" in that list is still ignored on purpose. With all stores on, the
+  worker no longer looks for "stores taken out of the rollout" to stop their Meta
+  campaigns.
+- Storefront: unchanged until the setting is turned on; then extras load for every store,
+  but every Features switch, reminders and guest recovery default to off, so a store's
+  storefront changes only when its merchant switches something on.
+- Admin frontend, extensions, database, migrations: no change.
+
+Configuration needed (operator, server `.env`): add `APP_ROADMAP_ALL_SHOPS=true` and
+restart the container (a deploy restarts it). Without it, only the Dashboard fix applies.
+Known open item that then affects every store: product price/stock alerts do not check
+marketing consent (BACKEND_PLAN.md step 1).
+
+Files: `app/utils/launch-mode.js`, `app/utils/roles.js`, `scripts/scheduled-jobs.mjs`,
+`scripts/start-services.mjs`, `scripts/check-release-readiness.mjs` (message),
+tests `tests/rollout.test.mjs`, `tests/report-schedules.test.mjs`; `BACKEND_PLAN.md`
+step 8.
+
+Checks run: `npm test` 709/709, `npm run lint`, `npm run typecheck`, `npm run build`
+passed. Cause confirmed from code and the store's iframe URL (it loads
+`https://wishlistgrowth.webvory.com/app`); the fix has not yet been seen on the UK store.
