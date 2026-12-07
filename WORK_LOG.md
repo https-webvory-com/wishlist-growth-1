@@ -8035,3 +8035,43 @@ Live check (no Shopify session): `/app/dashboard-data`, `/app`, `/app/faq` retur
 Not yet verified: the Dashboard on thedressoutletuk.myshopify.com inside Shopify admin,
 and whether `APP_ROADMAP_ALL_SHOPS=true` was in the server `.env` when this container was
 created (the operator was adding it; a container reads `.env` only when it is created).
+
+## 2026-12-07: Email brand - logo in use, up to 6 header links, 5 footer links, TikTok and LinkedIn (local, designer branch)
+
+Problem: the Email templates brand section (step 2) had fixed slots and only a link paste
+for the logo. The designer asked to see which logo is used, to add more links with a "+"
+button, and to have more social platforms.
+
+After (admin frontend and storefront-free backend):
+- Logo tab: shows a preview of the logo in use and its file name under the URL field.
+- Top links: up to 6 (rows appear one by one with "+ Add top link"; "Remove last" clears
+  the last row). Footer links: up to 5, same behaviour; they appear before Unsubscribe.
+- Social: a list of the platforms in use, "+ Add a platform" chooses from the rest. New
+  platforms: TikTok and LinkedIn (text links in the email, because their icon image
+  addresses were not verified).
+- Emails (all 7 templates): header links 5-6, footer links 4-5, TikTok and LinkedIn
+  blocks. Blocks show only when the merchant fills them; the webhook writes a single
+  space for an empty label so Liquid treats it as blank.
+- Backend: new Settings columns (headerNav5/6 Label+Url, footerNav4/5 Label+Url,
+  emailSocialTiktok, emailSocialLinkedin, all default ""), migration
+  `prisma/migrations/20261207120000_email_brand_slots`, customer metafields written by
+  `webhooks.products_update.jsx` for the new slots (still in chunks of 25), settings field
+  list, and preview fallbacks.
+- Not done: logo file upload. It needs a new Shopify permission (`write_files`), which
+  every store must approve again. Logo still uses a pasted link (Shopify Content -> Files).
+- Not done: unlimited links. Emails are fixed HTML pasted into Shopify Flow/Email, so there
+  is no loop; the limits are 6 header, 5 footer, 7 social platforms.
+
+Release note (must be done with the release): `prisma/schema.prisma` on `main` (Postgres)
+needs the same 10 new lines; the designer copy is SQLite. Merchants must copy the updated
+HTML again into their Flow/Shopify Email workflows to get the new links.
+
+Files: `app/constants/emailTemplates.js`, `app/routes/webhooks.products_update.jsx`,
+`app/routes/app.template_customize.jsx`, `app/utils/browser-settings.server.js`,
+`app/utils/email-preview.js`, `app/styles/analytics.css` (et-logo-preview, et-add-*,
+et-social-row), `prisma/schema.prisma`, `prisma/migrations/20261207120000_email_brand_slots/`,
+tests `tests/email-brand-slots.test.mjs` (new).
+
+Checks run: `npm test` 713/713, `npm run lint`, `npm run typecheck`, `npm run build`
+passed. Not checked: the migration on Postgres, the webhook metafield writes against a
+real store, and the real Flow/Shopify Email rendering of the new blocks.

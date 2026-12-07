@@ -55,6 +55,16 @@ async function handleWishlistEvent({
       footerNav2Url: "/policies/privacy-policy",
       footerNav3Label: "Unsubscribe",
       footerNav3Url: "#",
+      headerNav5Label: "",
+      headerNav5Url: "",
+      headerNav6Label: "",
+      headerNav6Url: "",
+      footerNav4Label: "",
+      footerNav4Url: "",
+      footerNav5Label: "",
+      footerNav5Url: "",
+      emailSocialTiktok: "",
+      emailSocialLinkedin: "",
     };
   }
   // 3. Set Unified Customer Metafields
@@ -227,6 +237,76 @@ async function handleWishlistEvent({
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
             value: appSettings.footerNav3Url || "#"
+          },
+          {
+            namespace: "wishlist",
+            key: "hnav5_l",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.headerNav5Label || " "
+          },
+          {
+            namespace: "wishlist",
+            key: "hnav5_u",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.headerNav5Url || "#"
+          },
+          {
+            namespace: "wishlist",
+            key: "hnav6_l",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.headerNav6Label || " "
+          },
+          {
+            namespace: "wishlist",
+            key: "hnav6_u",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.headerNav6Url || "#"
+          },
+          {
+            namespace: "wishlist",
+            key: "fnav4_l",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.footerNav4Label || " "
+          },
+          {
+            namespace: "wishlist",
+            key: "fnav4_u",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.footerNav4Url || "#"
+          },
+          {
+            namespace: "wishlist",
+            key: "fnav5_l",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.footerNav5Label || " "
+          },
+          {
+            namespace: "wishlist",
+            key: "fnav5_u",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "single_line_text_field",
+            value: appSettings.footerNav5Url || "#"
+          },
+          {
+            namespace: "wishlist",
+            key: "social_tiktok",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "url",
+            value: appSettings.emailSocialTiktok || "https://hidden.com"
+          },
+          {
+            namespace: "wishlist",
+            key: "social_linkedin",
+            ownerId: `gid://shopify/Customer/${customerId}`,
+            type: "url",
+            value: appSettings.emailSocialLinkedin || "https://hidden.com"
           },
           {
             key: "variant_reference",

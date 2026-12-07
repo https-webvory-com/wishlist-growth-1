@@ -67,12 +67,22 @@ export async function action({ request }) {
       footerNav2Url: formData.get("footerNav2Url") || "",
       footerNav3Label: formData.get("footerNav3Label") || "",
       footerNav3Url: formData.get("footerNav3Url") || "",
+      headerNav5Label: formData.get("headerNav5Label") || "",
+      headerNav5Url: formData.get("headerNav5Url") || "",
+      headerNav6Label: formData.get("headerNav6Label") || "",
+      headerNav6Url: formData.get("headerNav6Url") || "",
+      footerNav4Label: formData.get("footerNav4Label") || "",
+      footerNav4Url: formData.get("footerNav4Url") || "",
+      footerNav5Label: formData.get("footerNav5Label") || "",
+      footerNav5Url: formData.get("footerNav5Url") || "",
 
       emailSocialFacebook: formData.get("emailSocialFacebook") || "",
       emailSocialInstagram: formData.get("emailSocialInstagram") || "",
       emailSocialTwitter: formData.get("emailSocialTwitter") || "",
       emailSocialPinterest: formData.get("emailSocialPinterest") || "",
       emailSocialYoutube: formData.get("emailSocialYoutube") || "",
+      emailSocialTiktok: formData.get("emailSocialTiktok") || "",
+      emailSocialLinkedin: formData.get("emailSocialLinkedin") || "",
     },
   });
 
@@ -97,10 +107,22 @@ const SENT_WHEN = {
   out_of_stock: ["When a saved product sells out", ALERTS],
 };
 const BRAND_TABS = [{ id: "logo", label: "Logo" }, { id: "top", label: "Top links" }, { id: "footer", label: "Footer links" }, { id: "social", label: "Social" }];
-const TOP_LINKS = ["headerNav1", "headerNav2", "headerNav3", "headerNav4"];
-const FOOTER_LINKS = ["footerNav1", "footerNav2", "footerNav3"];
-const SOCIAL = [["emailSocialFacebook", "Facebook"], ["emailSocialInstagram", "Instagram"], ["emailSocialYoutube", "YouTube"], ["emailSocialTwitter", "Twitter / X"], ["emailSocialPinterest", "Pinterest"]];
+const TOP_LINKS = ["headerNav1", "headerNav2", "headerNav3", "headerNav4", "headerNav5", "headerNav6"];
+const FOOTER_LINKS = ["footerNav1", "footerNav2", "footerNav3", "footerNav4", "footerNav5"];
+const SOCIAL = [["emailSocialFacebook", "Facebook"], ["emailSocialInstagram", "Instagram"], ["emailSocialYoutube", "YouTube"], ["emailSocialTwitter", "Twitter / X"], ["emailSocialPinterest", "Pinterest"], ["emailSocialTiktok", "TikTok"], ["emailSocialLinkedin", "LinkedIn"]];
 const FIELD_NAMES = ["emailLogoUrl", ...[...TOP_LINKS, ...FOOTER_LINKS].flatMap(key => [`${key}Label`, `${key}Url`]), ...SOCIAL.map(([name]) => name)];
+
+// Rows to show: up to the last slot in use, at least one.
+function shownCount(keys, values) {
+  let last = 0;
+  keys.forEach((key, index) => { if (String(values?.[`${key}Label`] || "").trim() || String(values?.[`${key}Url`] || "").trim()) last = index + 1; });
+  return Math.max(1, last);
+}
+
+// File name of a logo link, e.g. "logo.png" from https://cdn.shopify.com/s/files/1/…/logo.png?v=1
+function logoFileName(url) {
+  try { return decodeURIComponent(new URL(url).pathname.split("/").pop() || "logo") || "logo"; } catch { return "logo"; }
+}
 
 // Thin, light scrollbar inside the preview frame (the frame is its own document).
 const PREVIEW_STYLE = "<style>html{scrollbar-width:thin;scrollbar-color:#cbd5e1 transparent}::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:6px}::-webkit-scrollbar-thumb:hover{background:#94a3b8}body{margin:0}</style>";
@@ -116,6 +138,10 @@ export default function TemplateCustomize() {
   const [selectedTopic, setSelectedTopic] = useState(template);
   const [isCopied, setIsCopied] = useState(false);
   const [view, setView] = useState("preview");
+  // Links and socials show only the rows in use, plus one more when the merchant clicks "+".
+  const [topShown, setTopShown] = useState(() => shownCount(TOP_LINKS, settings));
+  const [footerShown, setFooterShown] = useState(() => shownCount(FOOTER_LINKS, settings));
+  const [socialShown, setSocialShown] = useState(() => SOCIAL.filter(([name]) => settings[name]).map(([name]) => name));
 
   const handleChange = useCallback((e) => {
     const { name, value } = e.target;
@@ -145,12 +171,40 @@ export default function TemplateCustomize() {
       <input id={name} name={name} className="report-input" value={formState[name]} onChange={handleChange} placeholder={placeholder} autoComplete="off" />
     </div>
   );
-  const linkRows = keys => keys.map((key, index) => (
-    <div className="et-link-row" key={key}>
-      {input(`${key}Label`, `Link ${index + 1} text`)}
-      {input(`${key}Url`, "Goes to")}
-    </div>
-  ));
+  const linkRows = (keys, shown, setShown, title) => (
+    <>
+      {keys.slice(0, shown).map((key, index) => (
+        <div className="et-link-row" key={key}>
+          {input(`${key}Label`, `${title} ${index + 1} text`)}
+          {input(`${key}Url`, "Goes to")}
+        </div>
+      ))}
+      <div className="et-add-row">
+        {shown < keys.length && <button type="button" className="et-add-btn" onClick={() => setShown(shown + 1)}>+ Add {title.toLowerCase()}</button>}
+        {shown > 1 && <button type="button" className="et-link-btn" onClick={() => { const key = keys[shown - 1]; setFormState(prev => ({ ...prev, [`${key}Label`]: "", [`${key}Url`]: "" })); setShown(shown - 1); }}>Remove last {title.toLowerCase()}</button>}
+      </div>
+    </>
+  );
+  const removeSocial = name => { setFormState(prev => ({ ...prev, [name]: "" })); setSocialShown(list => list.filter(item => item !== name)); };
+  const availableSocials = SOCIAL.filter(([name]) => !socialShown.includes(name));
+  const socialRows = (
+    <>
+      {SOCIAL.filter(([name]) => socialShown.includes(name)).map(([name, label]) => (
+        <div className="et-social-row" key={name}>
+          {input(name, label, `https://${label.split(" ")[0].toLowerCase()}.com/yourbrand`)}
+          <button type="button" className="et-link-btn" onClick={() => removeSocial(name)}>Remove</button>
+        </div>
+      ))}
+      {availableSocials.length > 0 && (
+        <div className="et-add-row">
+          <select className="report-input" aria-label="Add a social platform" value="" onChange={event => { const name = event.target.value; if (name) setSocialShown(list => [...list, name]); }}>
+            <option value="">+ Add a platform</option>
+            {availableSocials.map(([name, label]) => <option key={name} value={name}>{label}</option>)}
+          </select>
+        </div>
+      )}
+    </>
+  );
 
   return (
     <s-page inlineSize="large" heading="Email templates">
@@ -191,12 +245,18 @@ export default function TemplateCustomize() {
               <Form method="post" onSubmit={handleSave} className="et-form">
                 <div role="tabpanel" id="et-panel-logo" aria-labelledby="et-tab-logo" hidden={brandTab !== "logo"}>
                   {input("emailLogoUrl", "Logo image URL", "https://cdn.shopify.com/s/files/…/logo.png")}
+                  {formState.emailLogoUrl && /^https:\/\//.test(formState.emailLogoUrl) ? (
+                    <div className="et-logo-preview">
+                      <img src={formState.emailLogoUrl} alt="Logo used in the emails" onError={event => { event.currentTarget.hidden = true; }} />
+                      <div><strong>Logo in use</strong><small>{logoFileName(formState.emailLogoUrl)}</small></div>
+                    </div>
+                  ) : null}
                   <p className="rp-muted">Empty shows your store name. Upload the logo in Shopify → Content → Files and paste its link.</p>
                 </div>
-                <div role="tabpanel" id="et-panel-top" aria-labelledby="et-tab-top" hidden={brandTab !== "top"}>{linkRows(TOP_LINKS)}</div>
-                <div role="tabpanel" id="et-panel-footer" aria-labelledby="et-tab-footer" hidden={brandTab !== "footer"}>{linkRows(FOOTER_LINKS)}</div>
+                <div role="tabpanel" id="et-panel-top" aria-labelledby="et-tab-top" hidden={brandTab !== "top"}>{linkRows(TOP_LINKS, topShown, setTopShown, "Link")}</div>
+                <div role="tabpanel" id="et-panel-footer" aria-labelledby="et-tab-footer" hidden={brandTab !== "footer"}>{linkRows(FOOTER_LINKS, footerShown, setFooterShown, "Footer link")}</div>
                 <div role="tabpanel" id="et-panel-social" aria-labelledby="et-tab-social" hidden={brandTab !== "social"}>
-                  {SOCIAL.map(([name, label]) => input(name, label, `https://${label.split(" ")[0].toLowerCase()}.com/yourbrand`))}
+                  {socialRows}
                   <p className="rp-muted">Empty ones get no icon.</p>
                 </div>
                 <div><button type="submit" className="report-btn report-btn--primary" disabled={isSaving}>{isSaving ? "Saving…" : "Save brand"}</button></div>

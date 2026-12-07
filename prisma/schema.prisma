@@ -296,6 +296,16 @@ model Settings {
   footerNav2Url               String   @default("/policies/privacy-policy")
   footerNav3Label             String   @default("Unsubscribe")
   footerNav3Url               String   @default("#")
+  headerNav5Label             String   @default("")
+  headerNav5Url               String   @default("")
+  headerNav6Label             String   @default("")
+  headerNav6Url               String   @default("")
+  footerNav4Label             String   @default("")
+  footerNav4Url               String   @default("")
+  footerNav5Label             String   @default("")
+  footerNav5Url               String   @default("")
+  emailSocialTiktok           String   @default("")
+  emailSocialLinkedin         String   @default("")
 }
 
 model BrandPortal {
