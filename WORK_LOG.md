@@ -8246,3 +8246,9 @@ tests `tests/email-brand-slots.test.mjs` (new).
 Checks run: `npm test` 713/713, `npm run lint`, `npm run typecheck`, `npm run build`
 passed. Not checked: the migration on Postgres, the webhook metafield writes against a
 real store, and the real Flow/Shopify Email rendering of the new blocks.
+
+## 2026-12-07: Email brand slots released to main (observed deploy)
+
+Release commit `fb0b87d` on `main` from designer commit `efeff9e`; main's Postgres schema got
+the 10 new columns. Checks: lint, typecheck, `npm test` 713/713, build passed. "Deploy Wishlist"
+run 47811573012 finished with success (observed). Not yet verified in an installed store's admin.
