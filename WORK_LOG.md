@@ -920,6 +920,44 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:749deee2ff4e4510ab4de4af85131998fc625e0f -->
+### Push 749deee: recorded 2026-12-07T05:32:04.751Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/749deee2ff4e4510ab4de4af85131998fc625e0f).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/cbfead8d78bec02d65d31b95d95c80006f0498ec...749deee2ff4e4510ab4de4af85131998fc625e0f).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [749deee](https://github.com/https-webvory-com/wishlist-growth-1/commit/749deee2ff4e4510ab4de4af85131998fc625e0f) Marketing: Reminders plan with discount inside, Email templates page, ad pages out of menu
+- [0b2b10f](https://github.com/https-webvory-com/wishlist-growth-1/commit/0b2b10f4c6d9bf77e2ea9d00cb8a54ff8a28cde0) docs: record Customers release \[skip ci\]
+- [0625b68](https://github.com/https-webvory-com/wishlist-growth-1/commit/0625b6868e8d74c27495aed37502c0862cbc154f) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Deleted: app/routes/app.offers.jsx (file no longer exists).
+- Changed: [app/routes/app.recovery.jsx](<app/routes/app.recovery.jsx>).
+- Changed: [app/routes/app.template\_customize.jsx](<app/routes/app.template_customize.jsx>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Changed: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Changed: [app/utils/dashboard.server.js](<app/utils/dashboard.server.js>).
+- Added: [app/utils/email-preview.js](<app/utils/email-preview.js>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/admin-navigation.test.mjs](<tests/admin-navigation.test.mjs>).
+- Changed: [tests/browser-settings.test.mjs](<tests/browser-settings.test.mjs>).
+- Added: [tests/email-preview.test.mjs](<tests/email-preview.test.mjs>).
+- Changed: [tests/experience-routes.test.mjs](<tests/experience-routes.test.mjs>).
+- Changed: [tests/preview-roadmap.mjs](<tests/preview-roadmap.mjs>).
+- Changed: [tests/recovery-provider-settings.test.mjs](<tests/recovery-provider-settings.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:cbfead8d78bec02d65d31b95d95c80006f0498ec -->
 ### Push cbfead8: recorded 2026-12-04T11:34:30.211Z
 
