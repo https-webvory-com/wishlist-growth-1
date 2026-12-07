@@ -924,6 +924,31 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:279fc62d57a698db2298864833ea96f63d06d7a8 -->
+### Push 279fc62: recorded 2026-12-07T11:48:52.452Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/279fc62d57a698db2298864833ea96f63d06d7a8).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/7107adc03455c07c63fbbe5c2e2cb3b2d54c7dda...279fc62d57a698db2298864833ea96f63d06d7a8).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [279fc62](https://github.com/https-webvory-com/wishlist-growth-1/commit/279fc62d57a698db2298864833ea96f63d06d7a8) Deploy: turn the roadmap rollout on for every store
+- [75072a5](https://github.com/https-webvory-com/wishlist-growth-1/commit/75072a5545b4fad8dd0787c328688a98d3525342) docs: record Customers panel fix release \[skip ci\]
+- [b7ac9af](https://github.com/https-webvory-com/wishlist-growth-1/commit/b7ac9af76afc8f894d80e2d84061b2cb38a1f1a0) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [.github/workflows/docker-image.yml](<.github/workflows/docker-image.yml>).
+- Changed: [BACKEND\_PLAN.md](<BACKEND_PLAN.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:7107adc03455c07c63fbbe5c2e2cb3b2d54c7dda -->
 ### Push 7107adc: recorded 2026-12-07T11:34:44.105Z
 
