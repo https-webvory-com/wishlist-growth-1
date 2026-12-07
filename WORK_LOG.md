@@ -8020,3 +8020,18 @@ step 8.
 Checks run: `npm test` 709/709, `npm run lint`, `npm run typecheck`, `npm run build`
 passed. Cause confirmed from code and the store's iframe URL (it loads
 `https://wishlistgrowth.webvory.com/app`); the fix has not yet been seen on the UK store.
+
+## 2026-12-07: Dashboard 404 fix and APP_ROADMAP_ALL_SHOPS released (observed deploy)
+
+Released from designer commit 3d9b75d to main as 6634bb4 (file-level copy; excluded
+`prisma/schema.prisma`, `shopify.app.toml`, `shopify.web.toml`). Contents: Dashboard data
+route open to every store, `APP_ROADMAP_ALL_SHOPS` server setting, `BACKEND_PLAN.md`.
+
+Checks in the release worktree before push: `npm ci`, `npx prisma generate`,
+`npm run lint`, `npm run typecheck`, `npm test` 709/709, `npm run build` passed.
+GitHub Actions "Deploy Wishlist" run 47802958459: completed, success.
+Live check (no Shopify session): `/app/dashboard-data`, `/app`, `/app/faq` return 410
+(route present); an unknown `/app/...` path returns 404.
+Not yet verified: the Dashboard on thedressoutletuk.myshopify.com inside Shopify admin,
+and whether `APP_ROADMAP_ALL_SHOPS=true` was in the server `.env` when this container was
+created (the operator was adding it; a container reads `.env` only when it is created).
