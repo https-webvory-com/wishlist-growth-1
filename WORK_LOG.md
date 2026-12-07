@@ -920,6 +920,39 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:e8dac081fb4fb160c4f7a8e266f2176036b3e5d0 -->
+### Push e8dac08: recorded 2026-12-07T05:58:49.944Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/e8dac081fb4fb160c4f7a8e266f2176036b3e5d0).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/bf8917ec4e5aaff3a9e582b7db8295ba52b2c4f8...e8dac081fb4fb160c4f7a8e266f2176036b3e5d0).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [e8dac08](https://github.com/https-webvory-com/wishlist-growth-1/commit/e8dac081fb4fb160c4f7a8e266f2176036b3e5d0) Merge branch 'designer' of https://github.com/https-webvory-com/wishlist-growth-1 into designer
+- [371d604](https://github.com/https-webvory-com/wishlist-growth-1/commit/371d604a88a8e635a0cb420aff287884eaaf5b62) storefront page created
+- [f3c7edb](https://github.com/https-webvory-com/wishlist-growth-1/commit/f3c7edba54edb27437b9c9770b93d5ac39dc1bef) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.branding.jsx](<app/routes/app.branding.jsx>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/routes/app.experience.jsx](<app/routes/app.experience.jsx>).
+- Changed: [app/styles/admin-navigation.css](<app/styles/admin-navigation.css>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Changed: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/admin-navigation.test.mjs](<tests/admin-navigation.test.mjs>).
+- Changed: [tests/experience-routes.test.mjs](<tests/experience-routes.test.mjs>).
+- Changed: [tests/guest-capture.test.mjs](<tests/guest-capture.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:bf8917ec4e5aaff3a9e582b7db8295ba52b2c4f8 -->
 ### Push bf8917e: recorded 2026-12-07T05:38:25.891Z
 
