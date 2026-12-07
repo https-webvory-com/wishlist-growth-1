@@ -922,6 +922,52 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:11448eac4559b61d1c8eb6dcbfc9275450f83309 -->
+### Push 11448ea: recorded 2026-12-07T09:57:27.215Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/11448eac4559b61d1c8eb6dcbfc9275450f83309).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/eb9bb8360d760104e2608f995d1b24dc294982fa...11448eac4559b61d1c8eb6dcbfc9275450f83309).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [11448ea](https://github.com/https-webvory-com/wishlist-growth-1/commit/11448eac4559b61d1c8eb6dcbfc9275450f83309) Merge branch 'designer' of https://github.com/https-webvory-com/wishlist-growth-1 into designer
+- [4d0ed25](https://github.com/https-webvory-com/wishlist-growth-1/commit/4d0ed2585dcc3979cbbbec8fe0b3fd9741273557) Settings pages, Workspace pages and Help &amp; FAQ redesigned
+- [c834635](https://github.com/https-webvory-com/wishlist-growth-1/commit/c8346358ca0f2b96258bf03e77e1d057effbcd34) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.agency.jsx](<app/routes/app.agency.jsx>).
+- Changed: [app/routes/app.audit.jsx](<app/routes/app.audit.jsx>).
+- Changed: [app/routes/app.connections.jsx](<app/routes/app.connections.jsx>).
+- Added: [app/routes/app.faq.jsx](<app/routes/app.faq.jsx>).
+- Changed: [app/routes/app.organization.jsx](<app/routes/app.organization.jsx>).
+- Changed: [app/routes/app.pricing.jsx](<app/routes/app.pricing.jsx>).
+- Changed: [app/routes/app.recovery.jsx](<app/routes/app.recovery.jsx>).
+- Changed: [app/routes/app.report-schedules.jsx](<app/routes/app.report-schedules.jsx>).
+- Changed: [app/routes/app.security.jsx](<app/routes/app.security.jsx>).
+- Changed: [app/routes/app.settings.jsx](<app/routes/app.settings.jsx>).
+- Changed: [app/routes/app.team.jsx](<app/routes/app.team.jsx>).
+- Changed: [app/routes/app.template\_customize.jsx](<app/routes/app.template_customize.jsx>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Deleted: app/styles/pricing.css (file no longer exists).
+- Changed: [app/utils/access.server.js](<app/utils/access.server.js>).
+- Changed: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Added: [app/utils/faq-content.js](<app/utils/faq-content.js>).
+- Changed: [app/utils/launch-mode.js](<app/utils/launch-mode.js>).
+- Changed: [app/utils/roles.js](<app/utils/roles.js>).
+- Changed: [tests/admin-client-navigation.test.mjs](<tests/admin-client-navigation.test.mjs>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/admin-navigation.test.mjs](<tests/admin-navigation.test.mjs>).
+- Changed: [tests/team-management.test.mjs](<tests/team-management.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:eb9bb8360d760104e2608f995d1b24dc294982fa -->
 ### Push eb9bb83: recorded 2026-12-07T06:01:09.472Z
 
