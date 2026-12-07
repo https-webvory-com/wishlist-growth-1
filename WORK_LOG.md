@@ -8252,3 +8252,18 @@ real store, and the real Flow/Shopify Email rendering of the new blocks.
 Release commit `fb0b87d` on `main` from designer commit `efeff9e`; main's Postgres schema got
 the 10 new columns. Checks: lint, typecheck, `npm test` 713/713, build passed. "Deploy Wishlist"
 run 47811573012 finished with success (observed). Not yet verified in an installed store's admin.
+
+## 2026-12-07: Customers side panel no longer scrolls the page behind it (local, designer branch)
+
+Problem: on Customers, with a customer's side panel open, scrolling inside the panel also
+scrolled the customer list behind it.
+
+After (admin frontend only): while the panel is open the page behind it is locked
+(`overflow: hidden` on `html` and `body`, restored when the panel closes), and the panel's
+item list uses `overscroll-behavior: contain`, so reaching its end does not pass the scroll
+on. No backend, storefront, extension, database or configuration change.
+
+Files: `app/routes/app.customers.jsx` (`CustomerDrawer`), `app/styles/analytics.css`
+(`.rp-drawer-layer`, `.rp-drawer-list`).
+
+Checks run: eslint on the page, `npm test` 713/713. Not yet checked in the Shopify admin.

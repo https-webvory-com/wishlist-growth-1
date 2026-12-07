@@ -155,6 +155,13 @@ function CustomerDrawer({ detail, closeTo, groupLabel }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [navigate, closeTo]);
+  // While the panel is open the page behind it must not scroll.
+  useEffect(() => {
+    const nodes = [document.documentElement, document.body];
+    const before = nodes.map(node => node.style.overflow);
+    nodes.forEach(node => { node.style.overflow = "hidden"; });
+    return () => nodes.forEach((node, index) => { node.style.overflow = before[index]; });
+  }, []);
   const list = tab === "saved" ? detail.items : detail.purchases;
   return (
     <div className="rp-drawer-layer">
