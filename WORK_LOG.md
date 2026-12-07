@@ -8302,3 +8302,25 @@ copy: `npm ci`, `prisma generate`, lint, typecheck, `npm test` 713/713, build pa
 brand slots release `fb0b87d` was deployed by run 47810890881 (success), not 47811573012 as
 written above; that number was recorded before the run was looked up. Not yet checked in
 the Shopify admin.
+
+## 2026-12-07: Roadmap pages turned on for every store from the deploy workflow (designer branch)
+
+Problem: on thedressoutletuk.myshopify.com the admin showed only original pages (for
+example Marketing had only Email templates; Reminders and Reports were hidden). The server
+`.env` lists only collection-filter-pro in `APP_ROADMAP_SHOPS`, and `APP_ROADMAP_ALL_SHOPS`
+had not been added there. The owner wants every page on every installed store.
+
+After: the deploy workflow starts the container with `-e APP_ROADMAP_ALL_SHOPS=true` after
+`--env-file .env`, so the explicit value wins and every deploy keeps the rollout on for all
+stores. Effects once deployed: admin frontend shows every roadmap page on every store
+(still filtered by plan and role); storefront extras load for every store, with each
+feature still off until its merchant switches it on; the background worker runs reminders,
+alert jobs, report schedules, retention and ad sync for all stores. No database, migration,
+extension or application code change. To turn it off again, remove that line and deploy.
+
+Known open item that now affects every store: product price/stock alerts do not check
+marketing consent (BACKEND_PLAN.md step 1).
+
+Files: `.github/workflows/docker-image.yml`, `BACKEND_PLAN.md` step 8.
+
+Checks run: workflow YAML parses; `npm test` 713/713 (no test reads the workflow).

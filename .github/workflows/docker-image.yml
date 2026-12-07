@@ -134,6 +134,7 @@ jobs:
             --log-opt max-file=3 \
             -p 3000:3000 \
             --env-file .env \
+            -e APP_ROADMAP_ALL_SHOPS=true \
             $ECR_REGISTRY/$IMAGE_NAME:latest
 
           # A started container may still fail migrations or crash before serving HTTP.
