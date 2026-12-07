@@ -924,6 +924,37 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:3d9b75dfe74040bae8999ef16f976c86bd8bab2d -->
+### Push 3d9b75d: recorded 2026-12-07T10:41:36.495Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/3d9b75dfe74040bae8999ef16f976c86bd8bab2d).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/11448eac4559b61d1c8eb6dcbfc9275450f83309...3d9b75dfe74040bae8999ef16f976c86bd8bab2d).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [3d9b75d](https://github.com/https-webvory-com/wishlist-growth-1/commit/3d9b75dfe74040bae8999ef16f976c86bd8bab2d) Fix Dashboard 404 outside the rollout; add APP\_ROADMAP\_ALL\_SHOPS; backend plan
+- [97dfa09](https://github.com/https-webvory-com/wishlist-growth-1/commit/97dfa095e0514755eecb1ade5da7b60636ed77b3) docs: record Storefront, Workspace, Settings and FAQ release \[skip ci\]
+- [faebed5](https://github.com/https-webvory-com/wishlist-growth-1/commit/faebed56fc4ec67a8626e52fe257d7a1a0dffead) docs: record latest push in project guide
+
+Changed files:
+
+- Added: [BACKEND\_PLAN.md](<BACKEND_PLAN.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/utils/launch-mode.js](<app/utils/launch-mode.js>).
+- Changed: [app/utils/roles.js](<app/utils/roles.js>).
+- Changed: [scripts/check-release-readiness.mjs](<scripts/check-release-readiness.mjs>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [scripts/start-services.mjs](<scripts/start-services.mjs>).
+- Changed: [tests/report-schedules.test.mjs](<tests/report-schedules.test.mjs>).
+- Changed: [tests/rollout.test.mjs](<tests/rollout.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:11448eac4559b61d1c8eb6dcbfc9275450f83309 -->
 ### Push 11448ea: recorded 2026-12-07T09:57:27.215Z
 
