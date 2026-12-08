@@ -9196,3 +9196,27 @@ list in `app/utils/planLimit.server.js` is now TDO (`thedressoutlet`), TDO UK
 (`collection-filter-pro`), all `.myshopify.com`. The domains came from the TDO dashboard
 store list and the repo. Every other store follows its billing plan. Test updated in
 `tests/plan-tiers.test.mjs`.
+
+## 2026-12-08: Plan tiers, alerts by worker, encrypted keys, uninstall/privacy and DB indexes released to main (observed)
+
+Release commit `25c2be2` on `main` (from designer `61059d3`; `shopify.app.toml` and
+`shopify.web.toml` not included; main's Postgres `schema.prisma` got only the new models
+`PriceDropDigestItem`, `StockAlertJob` and `UninstalledShop`, the fields
+`Wishlist.priceDropDigestAt`, `WishlistItem.priceDropDigest`/`stockAlertJobs` and the two
+Analytics indexes; `WORK_LOG.md` merged keeping both branches' push history). Pushed 18:07
+IST.
+
+Checks in the release copy (own `npm ci`, no linked node_modules): `prisma generate`,
+`prisma validate` (Postgres schema, dummy local URL), lint, typecheck, `npm test` 785/785
+(PGlite migration chain included), build passed.
+
+Observed: at 18:13 IST the live server served a new build (`/assets/manifest-e56c9faa.js`).
+Its Plans & billing bundle has the "That page is part of the ... plan" banner and the new
+plan feature lists; its layout bundle has the menu plan badge (`admin-tabs__lock`). The
+app starting means `prisma migrate deploy` finished (it runs before the server starts).
+The Actions run itself was not viewed (no GitHub CLI on this computer).
+
+Not yet checked on a live store: a Free/Starter store seeing locked pages, the owner's
+stores with full access, stock alerts and price drop digest sent by the worker, an
+uninstall. Server env `RECOVERY_CREDENTIAL_KEY` still to be confirmed by the owner (without
+it, email keys stay plain text as before).
