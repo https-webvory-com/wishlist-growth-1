@@ -964,6 +964,51 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:61059d3f5064d183f2b45caffbfa964cc4fb99c1 -->
+### Push 61059d3: recorded 2026-12-08T12:35:06.585Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/61059d3f5064d183f2b45caffbfa964cc4fb99c1).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/3f273ab6c23b1798abae2909828f25868d0e17ad...61059d3f5064d183f2b45caffbfa964cc4fb99c1).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [61059d3](https://github.com/https-webvory-com/wishlist-growth-1/commit/61059d3f5064d183f2b45caffbfa964cc4fb99c1) Merge branch 'designer' of https://github.com/https-webvory-com/wishlist-growth-1 into designer
+- [a9e0ae4](https://github.com/https-webvory-com/wishlist-growth-1/commit/a9e0ae44e88bb112f30b9058c5bd1dda37457fbe) Pages by plan (Free/Starter/Pro), full access for the owner's stores, Custom Free kept on uninstall
+- [f2298a6](https://github.com/https-webvory-com/wishlist-growth-1/commit/f2298a62a8b48665ffc5ed2020066b0b15736eb8) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/billingPlanText/text.js](<app/billingPlanText/text.js>).
+- Changed: [app/routes/app.advertising.jsx](<app/routes/app.advertising.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Changed: [app/routes/app.pricing.jsx](<app/routes/app.pricing.jsx>).
+- Changed: [app/routes/app.report-schedules.jsx](<app/routes/app.report-schedules.jsx>).
+- Changed: [app/styles/admin-navigation.css](<app/styles/admin-navigation.css>).
+- Changed: [app/utils/access.server.js](<app/utils/access.server.js>).
+- Changed: [app/utils/ad-campaigns.server.js](<app/utils/ad-campaigns.server.js>).
+- Changed: [app/utils/ad-sync.server.js](<app/utils/ad-sync.server.js>).
+- Changed: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Changed: [app/utils/meta-campaign-assets.server.js](<app/utils/meta-campaign-assets.server.js>).
+- Changed: [app/utils/meta-campaign-controls.server.js](<app/utils/meta-campaign-controls.server.js>).
+- Added: [app/utils/plan-tiers.js](<app/utils/plan-tiers.js>).
+- Changed: [app/utils/planLimit.server.js](<app/utils/planLimit.server.js>).
+- Changed: [app/utils/privacy.server.js](<app/utils/privacy.server.js>).
+- Changed: [app/utils/report-schedules.server.js](<app/utils/report-schedules.server.js>).
+- Changed: [tests/access-and-retention.test.mjs](<tests/access-and-retention.test.mjs>).
+- Changed: [tests/admin-download-routes.test.mjs](<tests/admin-download-routes.test.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+- Changed: [tests/meta-campaign-controls.test.mjs](<tests/meta-campaign-controls.test.mjs>).
+- Added: [tests/plan-tiers.test.mjs](<tests/plan-tiers.test.mjs>).
+- Changed: [tests/shop-uninstall.test.mjs](<tests/shop-uninstall.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:3f273ab6c23b1798abae2909828f25868d0e17ad -->
 ### Push 3f273ab: recorded 2026-12-08T12:11:16.271Z
 
