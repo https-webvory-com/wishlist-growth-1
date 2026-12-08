@@ -964,6 +964,85 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:25c2be2f0045c4315e02e6bef61da579cdc3a86c -->
+### Push 25c2be2: recorded 2026-12-08T12:37:48.607Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/25c2be2f0045c4315e02e6bef61da579cdc3a86c).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/78416d8fdaf0bc526da223cde1b73b4ea4eab32c...25c2be2f0045c4315e02e6bef61da579cdc3a86c).
+
+Commits:
+
+- [25c2be2](https://github.com/https-webvory-com/wishlist-growth-1/commit/25c2be2f0045c4315e02e6bef61da579cdc3a86c) Release: price drop digest, stock alerts by worker, encrypted email keys, plan tiers, uninstall/privacy, DB indexes
+
+Changed files:
+
+- Changed: [BACKEND\_PLAN.md](<BACKEND_PLAN.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/billingPlanText/text.js](<app/billingPlanText/text.js>).
+- Changed: [app/constants/emailTemplates.js](<app/constants/emailTemplates.js>).
+- Changed: [app/graphQl/query.js](<app/graphQl/query.js>).
+- Changed: [app/routes/api.plan-status.jsx](<app/routes/api.plan-status.jsx>).
+- Changed: [app/routes/app.advertising.jsx](<app/routes/app.advertising.jsx>).
+- Changed: [app/routes/app.jsx](<app/routes/app.jsx>).
+- Changed: [app/routes/app.pricing.jsx](<app/routes/app.pricing.jsx>).
+- Changed: [app/routes/app.recovery.jsx](<app/routes/app.recovery.jsx>).
+- Changed: [app/routes/app.report-schedules.jsx](<app/routes/app.report-schedules.jsx>).
+- Changed: [app/routes/app.settings.jsx](<app/routes/app.settings.jsx>).
+- Changed: [app/routes/app.template\_customize.jsx](<app/routes/app.template_customize.jsx>).
+- Changed: [app/routes/internal.jobs.jsx](<app/routes/internal.jobs.jsx>).
+- Changed: [app/routes/webhooks.app.uninstalled.jsx](<app/routes/webhooks.app.uninstalled.jsx>).
+- Changed: [app/routes/webhooks.products\_update.jsx](<app/routes/webhooks.products_update.jsx>).
+- Changed: [app/styles/admin-navigation.css](<app/styles/admin-navigation.css>).
+- Changed: [app/utils/access.server.js](<app/utils/access.server.js>).
+- Changed: [app/utils/ad-campaigns.server.js](<app/utils/ad-campaigns.server.js>).
+- Changed: [app/utils/ad-sync.server.js](<app/utils/ad-sync.server.js>).
+- Changed: [app/utils/admin-navigation.js](<app/utils/admin-navigation.js>).
+- Added: [app/utils/customer-email.js](<app/utils/customer-email.js>).
+- Changed: [app/utils/email-consent.server.js](<app/utils/email-consent.server.js>).
+- Changed: [app/utils/email-preview.js](<app/utils/email-preview.js>).
+- Changed: [app/utils/faq-content.js](<app/utils/faq-content.js>).
+- Added: [app/utils/flow-alert.server.js](<app/utils/flow-alert.server.js>).
+- Changed: [app/utils/guest-recovery.server.js](<app/utils/guest-recovery.server.js>).
+- Changed: [app/utils/meta-campaign-assets.server.js](<app/utils/meta-campaign-assets.server.js>).
+- Changed: [app/utils/meta-campaign-controls.server.js](<app/utils/meta-campaign-controls.server.js>).
+- Added: [app/utils/plan-tiers.js](<app/utils/plan-tiers.js>).
+- Changed: [app/utils/planLimit.server.js](<app/utils/planLimit.server.js>).
+- Added: [app/utils/price-drop-digest.server.js](<app/utils/price-drop-digest.server.js>).
+- Changed: [app/utils/privacy.server.js](<app/utils/privacy.server.js>).
+- Changed: [app/utils/product-alerts.server.js](<app/utils/product-alerts.server.js>).
+- Changed: [app/utils/recovery.server.js](<app/utils/recovery.server.js>).
+- Changed: [app/utils/report-schedules.server.js](<app/utils/report-schedules.server.js>).
+- Added: [app/utils/settings-secrets.server.js](<app/utils/settings-secrets.server.js>).
+- Added: [app/utils/stock-alerts.server.js](<app/utils/stock-alerts.server.js>).
+- Changed: [app/utils/wishlist-actions.server.js](<app/utils/wishlist-actions.server.js>).
+- Changed: [app/utils/wishlist-rules.js](<app/utils/wishlist-rules.js>).
+- Added: [prisma/migrations/20261208120000\_price\_drop\_digest/migration.sql](<prisma/migrations/20261208120000_price_drop_digest/migration.sql>).
+- Added: [prisma/migrations/20261208130000\_stock\_alert\_jobs/migration.sql](<prisma/migrations/20261208130000_stock_alert_jobs/migration.sql>).
+- Added: [prisma/migrations/20261208140000\_analytics\_indexes/migration.sql](<prisma/migrations/20261208140000_analytics_indexes/migration.sql>).
+- Added: [prisma/migrations/20261208150000\_uninstalled\_shop/migration.sql](<prisma/migrations/20261208150000_uninstalled_shop/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [tests/access-and-retention.test.mjs](<tests/access-and-retention.test.mjs>).
+- Changed: [tests/admin-download-routes.test.mjs](<tests/admin-download-routes.test.mjs>).
+- Changed: [tests/browser-settings.test.mjs](<tests/browser-settings.test.mjs>).
+- Changed: [tests/customer-and-privacy.test.mjs](<tests/customer-and-privacy.test.mjs>).
+- Changed: [tests/experience-routes.test.mjs](<tests/experience-routes.test.mjs>).
+- Changed: [tests/forecast-scheduler.test.mjs](<tests/forecast-scheduler.test.mjs>).
+- Changed: [tests/guest-email-recovery.test.mjs](<tests/guest-email-recovery.test.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+- Changed: [tests/internal-jobs.test.mjs](<tests/internal-jobs.test.mjs>).
+- Changed: [tests/meta-campaign-controls.test.mjs](<tests/meta-campaign-controls.test.mjs>).
+- Added: [tests/plan-tiers.test.mjs](<tests/plan-tiers.test.mjs>).
+- Added: [tests/price-drop-digest.test.mjs](<tests/price-drop-digest.test.mjs>).
+- Changed: [tests/product-channel-alerts.test.mjs](<tests/product-channel-alerts.test.mjs>).
+- Changed: [tests/product-webhooks.test.mjs](<tests/product-webhooks.test.mjs>).
+- 11 additional changed files; use the comparison link.
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:3f273ab6c23b1798abae2909828f25868d0e17ad -->
 ### Push 3f273ab: recorded 2026-12-08T12:11:16.271Z
 
