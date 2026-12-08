@@ -22,7 +22,7 @@ while (!stopped) {
       await encryptSavedKeys(db).catch(error => console.error("Saved key encryption failed:", error?.message || error));
       const enabledShops = roadmapShopFilter(process.env);
       const allShops = roadmapAllShops(process.env);
-      const [recovery, reports, retention, alerts, audiences, campaignStops, rollbackCampaigns, digests, stockAlerts] = await Promise.all([
+      const [recovery, reports, retention, alerts, audiences, campaignStops, rollbackCampaigns, digests, stockAlerts, uninstalled, gone] = await Promise.all([
         db.settings.findMany({ where: { shop: enabledShops, recoveryEnabled: true }, select: { shop: true } }),
         db.reportSchedule.findMany({ where: { shop: enabledShops, enabled: true }, distinct: ["shop"], select: { shop: true } }),
         db.dataPolicy.findMany({ where: { shop: enabledShops, enabled: true }, select: { shop: true } }),
@@ -34,8 +34,18 @@ while (!stopped) {
         // Stock alerts and price drop digests are the original email alerts, so every store, not only the rollout.
         db.priceDropDigestItem.findMany({ where: { queuedAt: { lte: new Date(Date.now() - 3600000) } }, distinct: ["shop"], select: { shop: true } }),
         db.stockAlertJob.findMany({ where: { nextAttemptAt: { lte: new Date() } }, distinct: ["shop"], select: { shop: true } }),
+        // Uninstalled stores whose shop/redact did not come within 7 days (privacy fallback).
+        db.uninstalledShop.findMany({ where: { uninstalledAt: { lte: new Date(Date.now() - 7 * 86400000) } }, select: { shop: true }, take: 20 }),
+        // Every store currently uninstalled: no emails or reports for them (ad cleanup still runs).
+        db.uninstalledShop.findMany({ select: { shop: true } }),
       ]);
-      const tasks = [...[...new Set([...campaignStops, ...rollbackCampaigns].map(row => row.shop))].map(shop => ({ shop, task: "campaign-stops" })), ...recovery.map(row => ({ shop: row.shop, task: "recovery" })), ...alerts.map(row => ({ shop: row.shop, task: "alerts" })), ...[...new Set([...stockAlerts, ...digests].map(row => row.shop))].map(shop => ({ shop, task: "email-alerts" })), ...audiences.map(row => ({ shop: row.shop, task: "audiences" })), ...reports.map(row => ({ shop: row.shop, task: "reports" })), ...retention.map(row => ({ shop: row.shop, task: "retention" }))];
+      // A store that installed the app again has a session again: drop its marker right away.
+      const back = gone.length ? await db.session.findMany({ where: { shop: { in: gone.map(row => row.shop) } }, distinct: ["shop"], select: { shop: true } }) : [];
+      if (back.length) await db.uninstalledShop.deleteMany({ where: { shop: { in: back.map(row => row.shop) } } });
+      const reinstalled = new Set(back.map(row => row.shop));
+      const uninstalledShops = new Set(gone.map(row => row.shop).filter(shop => !reinstalled.has(shop)));
+      const installed = list => list.filter(row => !uninstalledShops.has(row.shop));
+      const tasks = [...uninstalled.filter(row => !reinstalled.has(row.shop)).map(row => ({ shop: row.shop, task: "shop-cleanup" })), ...[...new Set([...campaignStops, ...rollbackCampaigns].map(row => row.shop))].map(shop => ({ shop, task: "campaign-stops" })), ...installed(recovery).map(row => ({ shop: row.shop, task: "recovery" })), ...installed(alerts).map(row => ({ shop: row.shop, task: "alerts" })), ...[...new Set([...installed(stockAlerts), ...installed(digests)].map(row => row.shop))].map(shop => ({ shop, task: "email-alerts" })), ...audiences.map(row => ({ shop: row.shop, task: "audiences" })), ...installed(reports).map(row => ({ shop: row.shop, task: "reports" })), ...installed(retention).map(row => ({ shop: row.shop, task: "retention" }))];
       const batch = Array.from({ length: Math.min(20, tasks.length) }, (_, i) => tasks[(offset + i) % tasks.length]);
       offset = tasks.length ? (offset + batch.length) % tasks.length : 0;
       for (const task of batch) {

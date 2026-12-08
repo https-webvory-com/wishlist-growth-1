@@ -356,8 +356,12 @@ requests are stored for that shop.
 
 Customer/shop redaction and app uninstall use deletion handlers. These are real data
 changes. Test them on disposable test data and back up production before data migrations.
-Removing the app is not a routine troubleshooting step for a missing session, because
-the uninstall handler deletes the store's saved app records.
+Uninstall (`deactivateShop`) removes the access tokens, stops ads and waiting emails, marks
+the plan cancelled and keeps the store's data; `shop/redact` (Shopify sends it 48 hours
+after uninstall) deletes everything (`redactShop`, in batches). If `shop/redact` never
+arrives, the worker deletes the data 7 days after uninstall (`UninstalledShop`, task
+`shop-cleanup`). Removing the app is still not a routine troubleshooting step for a
+missing session: after 48 hours the store's saved app records are gone.
 
 ## File-by-file project map
 
@@ -413,7 +417,7 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/wishlist-store.server.js` | Database lock/transaction helper and guest/customer merging |
 | `app/utils/klaviyo.server.js` | Sends Klaviyo events and reports delivery failure |
 | `app/utils/flow.server.js` | Sends Shopify Flow trigger events and validates mutation results |
-| `app/utils/privacy.server.js` | Builds customer exports and deletes customer/shop records in order |
+| `app/utils/privacy.server.js` | Builds customer exports; deletes customer records; on uninstall stops sending and keeps data (`deactivateShop`); on `shop/redact` deletes all store records in batches (`redactShop`) |
 | `app/utils/revenue.server.js` | Exact discounted order-value arithmetic, marked variant aggregation, and shop-scoped currency totals |
 | `app/utils/dashboard.server.js`, `app/routes/app.dashboard-data.jsx` | Dashboard (`/app`) numbers: selected period, headline counts and previous period, top saved products with Shopify details, recent activity, daily trend, revenue, plan usage and app-area status; served to the page by `/app/dashboard-data` after the page appears. `DASHBOARD_DEV_DELAY_MS` (local only) delays them to review the loading skeleton |
 | `app/utils/dashboard-period.js` | Browser-safe dashboard date helpers: UTC day text, custom date range checking, chart event cap |
@@ -624,6 +628,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `spreadsheet.test.mjs` | OOXML ZIP structure, exact text, escaped XML, no formulas, and explicit Excel limits |
 | `database-migrations.test.mjs` | Entire SQL chain on test-only PGlite PostgreSQL, runtime column coverage, exact decimals, uniqueness, cascading cleanup |
 | `access-and-retention.test.mjs`, `workspace.test.mjs` | Roles, path normalization, installer-identity rejection, verified bootstrap, audit exclusion, retention and cross-store proof boundaries |
+| `shop-uninstall.test.mjs` | Uninstall keeps data but stops sending and cancels the plan; Free save count survives a quick reinstall; batched shop deletion of a large store; 7-day worker fallback and reinstall |
 | `settings-secrets.test.mjs` | Email service keys: encrypted on save, read back, bound to store and purpose, old plain keys, no vault key on the server, worker encryption of old keys |
 | `stock-alerts.test.mjs` | Stock alert worker: consent, stale alerts dropped, Flow spacing per shopper, retries without double Klaviyo events, empty email links, metafield/Flow failures |
 | `price-drop-digest.test.mjs` | Grouped price drop email: 1-hour wait, once a day, biggest drop first, 6 products plus "N more", bought or price-back-up products left out, consent, retry after failure |
@@ -681,6 +686,7 @@ comes from the private runtime `DATABASE_URL`, not from this guide.
 | `Customization` | Storefront appearance, labels, layout, toast/display settings | Customizer load/save, appearance API, frontend renderers |
 | `PriceDropDigestItem` | One waiting price drop per saved item (product details, price before the first drop, latest price, time queued); `Wishlist.priceDropDigestAt` is when that shopper last got a price drop email | Product-update handler queues, digest worker sends and deletes; removed with the saved item (cascade) |
 | `StockAlertJob` | One waiting sold out / low stock / back in stock alert per saved item and kind (product details, stock, tries, next try, lock, Klaviyo-sent time); deleted when sent, dropped or given up | Product-update handler queues, stock alert worker sends; removed with the saved item (cascade) |
+| `UninstalledShop` | Store that uninstalled the app and when; its data waits for `shop/redact` | Uninstall webhook writes it; `redactShop` removes it; worker deletes the store's data 7 days later if needed, or drops the row when the store installed again |
 | `WishlistEvent` | Price/stock notification event details | Product-update handler and privacy cleanup |
 | `NotificationHistory` | Event/customer/channel delivery status | Product notification handler, privacy export/cleanup |
 | `DataRequest` | Shop-scoped privacy request and prepared export JSON | Customer-data-request webhook and request/download page |
@@ -8894,9 +8900,10 @@ After:
 - Database: two new indexes on `Analytics`: `(shop, eventType, createdAt)` and
   `(wishlistId, variantId, eventType)`. Migration
   `prisma/migrations/20261208140000_analytics_indexes` (`CREATE INDEX IF NOT EXISTS`, no
-  data change). Designer's `schema.prisma` also lists the existing
-  `(shop, createdAt, id)` index again, so it matches the migrations. At release, main's
-  Postgres schema needs the two new `@@index` lines.
+  data change). At release, main's Postgres schema needs the two new `@@index` lines.
+  Correction (same day): the first commit of this change (`c37cfbb`) wrongly added the
+  existing `(shop, createdAt, id)` index a second time to designer's `schema.prisma`, which
+  makes Prisma reject the schema; the tests did not catch it. Removed in the next commit.
 - Backend: `hasAlertAccess` reads only the plan (`currentPlanName`), without counting
   saves. The storefront plan-status call (`api.plan-status.jsx`) uses `cachedPlanLimit`,
   a copy kept up to 30 seconds per store in the server's memory. Saving an item still
@@ -8916,3 +8923,61 @@ passed (includes the PGlite migration chain), `npm run build` passed. Local SQLi
 updated with `prisma db push`; both indexes present.
 
 Not done: not committed, pushed or deployed. Speed gain not measured on production data.
+
+## 2026-12-08: Uninstall and privacy deletion that always finishes (local, designer branch)
+
+Problem (BACKEND_PLAN Step 4):
+- Uninstall and `shop/redact` deleted all of a store's data in one database transaction
+  with Prisma's default 5-second limit, and loaded every event ID of the store into one
+  query. A large store could time out or exceed the database's parameter limit, so these
+  required Shopify compliance webhooks could keep failing.
+- Customer redaction and customer export also loaded all of the store's event IDs.
+- Uninstall deleted the plan and the save history right away, so uninstalling and
+  installing again gave a Free store a new 500-save allowance.
+
+After (backend and database; owner agreed 2026-12-08):
+- Uninstall (`webhooks.app.uninstalled.jsx` -> `deactivateShop`):
+  - removes the access tokens (sessions);
+  - stops Meta campaigns and schedules ad audience removal (as before);
+  - cancels waiting stock alerts, price drop digests, reminders and SMS/push alerts;
+  - pauses report schedules and marks the plan cancelled;
+  - records `UninstalledShop`.
+  Saves, settings and wishlists stay until `shop/redact`. A reinstall within that time
+  therefore keeps the Free plan's lifetime count and the settings. A paid plan must be
+  bought again; Shopify cancels the charge on uninstall.
+- `shop/redact` (`redactShop`) deletes notifications and events, analytics and
+  wishlists in batches (1,000 rows, 200 wishlists), each in its own transaction of up to
+  60 seconds. The remaining small tables follow, and sessions go last. A retry continues
+  where it stopped.
+- Customer redaction runs in a transaction of up to 60 seconds. Customer redaction and
+  export now start from the customer's own notifications instead of all store events.
+- Worker (`scripts/scheduled-jobs.mjs`):
+  - Task `shop-cleanup` deletes a store's data 7 days after uninstall if `shop/redact`
+    never came.
+  - A store that installed the app again has its marker removed within one worker run
+    (about 30 seconds).
+  - Uninstalled stores get no reminder, alert, report or retention tasks; ad cleanup
+    still runs.
+- Admin frontend, storefront, customer-account extension: no change.
+- Database: new table `UninstalledShop` (migration
+  `prisma/migrations/20261208150000_uninstalled_shop`). Designer's SQLite updated with
+  `prisma db push`. At release, main's Postgres schema needs the `UninstalledShop` model.
+
+Limits:
+- After `shop/redact` (48 hours), Shopify's rules require deleting the store's data, so a
+  reinstall after that still starts a new Free allowance.
+- If Shopify sends `shop/redact` even though the store installed again, the data is
+  deleted, as Shopify asks.
+
+Files: `app/utils/privacy.server.js`, `app/routes/webhooks.app.uninstalled.jsx`,
+`app/routes/internal.jobs.jsx`, `scripts/scheduled-jobs.mjs`, `prisma/schema.prisma`, the
+migration above, `BACKEND_PLAN.md`. Tests: new `tests/shop-uninstall.test.mjs`; updated
+`tests/customer-and-privacy.test.mjs`, `tests/review-fixes.test.mjs`,
+`tests/route-boundaries.test.mjs`, `tests/forecast-scheduler.test.mjs`.
+
+Checks run: `npx prisma validate` passed, `npm run lint` passed, `npm run typecheck`
+passed, `npm test` 777 of 777 passed (PGlite migration chain included), `npm run build`
+passed.
+
+Not done: not committed, pushed or deployed. A real uninstall, reinstall and privacy
+request on a test store is still needed (BACKEND_PLAN Step 7).

@@ -148,7 +148,7 @@ Tasks:
 
 ## Step 4 - Uninstall and privacy deletion that always finishes
 
-**Status:** Not started · **Size:** Medium · **Priority:** Medium-High
+**Status:** Done in code 2026-12-08 (not released; live check pending) · **Size:** Medium · **Priority:** Medium-High
 
 **Problem:** `app/utils/privacy.server.js` deletes all of a store's data in one database
 transaction with the default timeout and loads all event IDs at once. For a large store
@@ -158,12 +158,12 @@ plan's lifetime limit of 500 saves.
 
 Tasks:
 
-- [ ] Delete in batches (like retention does, 1,000 rows at a time) or with a longer,
+- [x] Delete in batches (like retention does, 1,000 rows at a time) or with a longer,
   explicit transaction timeout.
-- [ ] Decision: on uninstall, keep a minimal record of Free-plan usage so reinstalling
+- [x] Decision (owner, 2026-12-08): uninstall keeps the data until `shop/redact` (48 hours), with a 7-day worker fallback. On uninstall, keep a minimal record of Free-plan usage so reinstalling
   does not reset the limit? (Check Shopify's data rules for `shop/redact` first: after
   `shop/redact`, store data must be removed.)
-- [ ] Tests with many rows; redaction completes and is safe to run twice.
+- [x] Tests with many rows; redaction completes and is safe to run twice.
 - [ ] Live check: a real customer data request and a test uninstall on a test store.
 
 ---

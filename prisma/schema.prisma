@@ -128,7 +128,6 @@ model Analytics {
   @@index([shop, eventType, createdAt])
   // "Was this saved item bought?" checks and per-wishlist purchases; also used when a wishlist is deleted.
   @@index([wishlistId, variantId, eventType])
-  @@index([shop, createdAt, id])
 }
 
 model Campaign {
@@ -514,6 +513,15 @@ model HeadlessNonce {
   createdAt DateTime @default(now())
   @@unique([shop, nonce])
   @@index([shop, createdAt])
+}
+
+// A store that uninstalled the app and whose data is still kept, waiting for shop/redact.
+// The worker deletes the data itself 7 days after uninstall if shop/redact never came, and
+// drops this row when the store installed the app again.
+model UninstalledShop {
+  shop          String   @id
+  uninstalledAt DateTime @default(now())
+  @@index([uninstalledAt])
 }
 
 model Plan {

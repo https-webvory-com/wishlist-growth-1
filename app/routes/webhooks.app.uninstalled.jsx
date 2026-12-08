@@ -1,7 +1,8 @@
 import { authenticate } from "../shopify.server";
-import { redactShop } from "../utils/privacy.server";
+import { deactivateShop } from "../utils/privacy.server";
 export async function action({ request }) {
   const { shop } = await authenticate.webhook(request);
-  await redactShop(shop);
+  // Data stays until shop/redact (48 hours later); see deactivateShop.
+  await deactivateShop(shop);
   return new Response(null, { status: 200 });
 }
