@@ -8277,3 +8277,12 @@ removes the leftover container and starts the current code.
 Files: `.github/workflows/docker-image.yml`, `.github/workflows/activate-wishlist-verification.yml`.
 
 Checks run: both workflow files parse as YAML. Not yet run on the server.
+
+
+## 2026-12-08: Current build back live after removing the leftover container (observed)
+
+Release commit `a8c8d7e` on `main` (from designer `979648a`; workflow files and docs only)
+pushed at 13:17 IST. At 13:21 IST the live server served a new build manifest
+(`/assets/manifest-44ef54be.js`) that has `app.faq`, `app.pricing` and `app.dashboard-data`
+and no longer has `app.creators`, `app.segments` or `app.insights` (observed). The Actions
+run itself was not viewed (repository is private). Not yet seen in a store admin.
