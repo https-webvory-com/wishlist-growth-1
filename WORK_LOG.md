@@ -8422,3 +8422,108 @@ pushed at 13:17 IST. At 13:21 IST the live server served a new build manifest
 (`/assets/manifest-44ef54be.js`) that has `app.faq`, `app.pricing` and `app.dashboard-data`
 and no longer has `app.creators`, `app.segments` or `app.insights` (observed). The Actions
 run itself was not viewed (repository is private). Not yet seen in a store admin.
+
+## 2026-12-08: Product alerts and Klaviyo/Flow events only for shoppers subscribed to email marketing (local, designer branch)
+
+Problem: price drop, low stock, sold out and back-in-stock alerts (Klaviyo events and
+Shopify Flow triggers from `webhooks.products_update.jsx`) and the storefront events
+"Added to Wishlist", "Removed from Wishlist" and "Wishlist Item to Cart" were sent for
+every signed-in shopper, without checking email marketing consent or the app's own
+unsubscribe flag. The app now runs on every store, so this affected all merchants.
+Owner decision: only shoppers who are subscribed get them (BACKEND_PLAN.md step 1, option a).
+
+After (backend): new helper `marketingEmail` in `app/utils/email-consent.server.js` returns
+the shopper's email only when Shopify `emailMarketingConsent.marketingState` is
+`SUBSCRIBED` and the wishlist's `EmailPreference.subscribed` is not false (same rule as
+reminders). The product webhook and the storefront event helpers use it; for anyone else
+no Klaviyo event, no Flow trigger and no customer metafield write happens, but the saved
+price/stock baseline is still updated. `GET_CUSTOMER_EMAIL` now also reads
+`emailMarketingConsent` (existing `read_customers` scope).
+Admin frontend: Alerts card text and the Help & FAQ answer "What alerts can shoppers get?"
+now say alerts go only to subscribed shoppers. Storefront, extensions, database,
+migrations and configuration: no change.
+Effect for merchants: fewer alerts and Klaviyo/Flow events, because shoppers who never
+subscribed (or whose consent is pending) are skipped. Flow workflows built on the
+"added to wishlist" or "item to cart" triggers no longer run for non-subscribed shoppers.
+
+Files: `app/utils/email-consent.server.js` (new), `app/graphQl/query.js`,
+`app/routes/webhooks.products_update.jsx`, `app/utils/wishlist-actions.server.js`,
+`app/routes/app.settings.jsx`, `app/utils/faq-content.js`, `BACKEND_PLAN.md` step 1;
+tests `tests/product-webhooks.test.mjs` (not subscribed, unsubscribed, pending, app
+opt-out, no Flow without consent), `tests/tracking-and-orders.test.mjs` (not subscribed,
+app opt-out), `tests/recovery.test.mjs` (fixture).
+
+Checks run: eslint on changed files, `npm run typecheck`, `npm test` 721/721,
+`npm run build` passed. Not yet checked on a store: one subscribed and one not-subscribed
+test customer save the same product, its price is lowered, only the subscribed one gets
+the alert.
+
+## 2026-12-08: Local add-to-wishlist error on SQLite explained; local stays on SQLite (local, designer branch)
+
+Problem: during a local test (`npm run dev` on collection-filter-pro), "Add to wishlist"
+failed on the storefront with `Unexpected token '<' ... is not valid JSON`. The terminal
+showed Prisma `Unknown argument skipDuplicates` from
+`app/utils/wishlist-actions.server.js` (`recoveryJob.createMany`, runs only when
+Reminders are on). `skipDuplicates` works on Postgres (production) but not on SQLite,
+which the `designer` schema uses locally. The same call is in `guest-recovery.server.js`,
+`wishlist-store.server.js` and `product-alerts.server.js`. Production was not affected.
+
+A move of `designer` to the Postgres schema was tried and undone the same day: the local
+PostgreSQL 18 password was not available and Docker was not running. No file change
+remains. Workaround for local tests: keep Reminders off on the dev store, so saving to a
+wishlist does not create reminder jobs. Earlier in the session a Shopify CLI 5.2.2 dev
+proxy crash ("write after end") was also seen when a storefront request failed or was
+cancelled; it stops `npm run dev` and needs a restart.
+
+## 2026-12-08: Saving to a wishlist works on local SQLite with Reminders on (local, designer branch)
+
+Problem: the workaround above (Reminders off) was not practical; local "Add to wishlist"
+kept failing with `Unknown argument skipDuplicates`.
+
+After (backend): new helper `createManySkippingDuplicates` in
+`app/utils/create-many.server.js`. When `DATABASE_URL` starts with `file:` (local SQLite)
+it creates rows one by one and ignores only duplicate-key errors (`P2002`); otherwise
+(production Postgres) it runs the same single `createMany({ skipDuplicates: true })` as
+before. Used for reminder jobs (`wishlist-actions.server.js`, `wishlist-store.server.js`,
+`guest-recovery.server.js`) and SMS/push alert jobs (`product-alerts.server.js`).
+Production behaviour: unchanged. Admin, storefront, extensions, database, migrations and
+configuration: no change.
+
+Files: `app/utils/create-many.server.js` (new), `app/utils/wishlist-actions.server.js`,
+`app/utils/wishlist-store.server.js`, `app/utils/guest-recovery.server.js`,
+`app/utils/product-alerts.server.js`; tests `tests/create-many.test.mjs` (new).
+
+Checks run: eslint on changed files, `npm run typecheck`, `npm test` 724/724,
+`npm run build` passed. Not yet confirmed: a local add-to-wishlist on the dev store.
+
+## 2026-12-08: Shopify Flow alerts failed when the new optional email links were empty - fixed (local, designer branch)
+
+Problem (found while testing the consent change on collection-filter-pro): price drop
+events were created for subscribed shoppers, but `NotificationHistory` said `failed` and
+no customer metafields were written, so Shopify Flow never ran. Reproduced through the
+Shopify connector: `metafieldsSet` answers "Value can't be blank." for the value `" "`.
+Since the 2026-12-07 brand-slot release (`fb0b87d`), empty optional links (header 5-6,
+footer 4-5) were written as `" "`, and because `metafieldsSet` is all-or-nothing the whole
+chunk failed. **This also affects production**: every Shopify Flow product alert
+(price drop, low stock, sold out, back in stock) on a store that left any of those slots
+empty has failed since that deploy. Klaviyo events were not affected.
+
+After (backend): empty optional link slots are not sent with `metafieldsSet`; their
+metafields (`hnav5_l/u`, `hnav6_l/u`, `fnav4_l/u`, `fnav5_l/u`) are deleted with
+`metafieldsDelete` instead, so the email's `!= blank` checks hide them, also in HTML
+already copied by merchants. A failed cleanup is logged and does not stop the alert.
+Admin, storefront, extensions, database and templates: no change.
+
+Files: `app/routes/webhooks.products_update.jsx`, `app/graphQl/mutations.js`
+(`DELETE_CUSTOMER_METAFIELDS`); tests `tests/product-webhooks.test.mjs` (test Shopify now
+rejects blank values like the real one; empty slots deleted, filled slots set, failed
+cleanup does not block). `BACKEND_PLAN.md`: note that `Customer.emailMarketingConsent` is
+deprecated in Admin API 2026-10 (app uses 2026-04).
+
+Checks run: `npm test` 727/727, eslint on changed files, `npm run typecheck`,
+`npm run build`. Local end-to-end on collection-filter-pro (dev app, `npm run dev`, product
+"1244 Black 6 Sale" Black / 6 lowered 35.00 -> 32.00 through the Shopify connector):
+events for the two subscribed customers have status `sent`, the subscribed test customer
+has the wishlist metafields (35.00 -> 32.00, no optional link keys), and the unsubscribed
+test customer got no event and no metafields (observed). Not checked: the Flow run
+history and the email in the inbox (depends on the dev store's Flow workflow).

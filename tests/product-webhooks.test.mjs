@@ -3,19 +3,26 @@ import path from "node:path";
 import test from "node:test";
 import { load, root } from "./helpers/modules.mjs";
 
-async function productFixture({ previousInventory = 10, inventory = 10, previousPrice = 20, price = 20, customerId = "42", enabled = true, flow = false, klaviyoKey = "pk_test", tracked = true, email = "a@example.test", metafields = "success", flowSuccess = true, topic = "PRODUCTS_UPDATE", empty = false, settingsMode = "default" } = {}) {
-  const calls = { klaviyo: [], flow: [], history: [], updates: [], chunks: [], queries: [] };
-  const item = { id: "item-1", variantId: "22", lastPrice: previousPrice, lastInventoryCount: previousInventory, variantItem: { product_title: "Dress", price: 2000 }, wishlist: { customerId } };
+async function productFixture({ previousInventory = 10, inventory = 10, previousPrice = 20, price = 20, customerId = "42", enabled = true, flow = false, klaviyoKey = "pk_test", tracked = true, email = "a@example.test", metafields = "success", flowSuccess = true, topic = "PRODUCTS_UPDATE", empty = false, settingsMode = "default", consent = "SUBSCRIBED", appOptOut = false, deleteMode = "ok" } = {}) {
+  const calls = { klaviyo: [], flow: [], history: [], updates: [], chunks: [], queries: [], deletes: [] };
+  const item = { id: "item-1", variantId: "22", lastPrice: previousPrice, lastInventoryCount: previousInventory, variantItem: { product_title: "Dress", price: 2000 }, wishlist: { id: "w1", customerId } };
   const settings = { priceDropAlerts: true, restockAlerts: true, shopifyFlowEnabled: flow, klaviyoPrivateKey: klaviyoKey };
   let settingsReads = 0;
   const admin = { graphql: async (query, options) => {
     if (query.includes("getCustomer")) {
       if (email === "error") throw new Error("Customer API unavailable");
-      return { json: async () => ({ data: { customer: { email } } }) };
+      return { json: async () => ({ data: { customer: { email, emailMarketingConsent: { marketingState: consent } } } }) };
+    }
+    if (query.includes("metafieldsDelete")) {
+      calls.deletes.push(options.variables.metafields);
+      if (deleteMode === "throw") throw new Error("Delete unavailable");
+      return { json: async () => ({ data: { metafieldsDelete: { deletedMetafields: [], userErrors: [] } } }) };
     }
     if (metafields === "throw") throw new Error("Metafield API unavailable");
     calls.chunks.push(options.variables.metafields);
-    return { json: async () => metafields === "missing" ? { data: {} } : { data: { metafieldsSet: { userErrors: metafields === "error" ? [{ message: "Denied" }] : [] } } } };
+    // Like Shopify: a blank value fails the whole metafieldsSet call.
+    const blank = options.variables.metafields.some(field => !String(field.value).trim());
+    return { json: async () => metafields === "missing" ? { data: {} } : { data: { metafieldsSet: { userErrors: metafields === "error" ? [{ message: "Denied" }] : blank ? [{ field: ["metafields", "0", "value"], message: "Value can't be blank." }] : [] } } } };
   } };
   const api = await load("app/routes/webhooks.products_update.jsx", {
     [path.join(root, "app/shopify.server.js")]: { authenticate: { webhook: async () => ({ shop: "a.myshopify.com", topic, admin, payload: { id: 11, title: "Dress", handle: "dress", variants: [{ id: 22, title: "Small", price: String(price), inventory_quantity: inventory, inventory_management: tracked ? "shopify" : null, inventory_policy: "deny" }] } }) } },
@@ -29,6 +36,7 @@ async function productFixture({ previousInventory = 10, inventory = 10, previous
       wishlistItem: { findMany: async input => { calls.queries.push(input); return empty ? [] : [item]; }, update: async input => { calls.updates.push(input); Object.assign(item, input.data); } },
       wishlistEvent: { create: async input => ({ id: "event-1", ...input.data }) },
       notificationHistory: { create: async input => calls.history.push(input.data) },
+      emailPreference: { findUnique: async ({ where }) => { assert.equal(where.wishlistId, "w1"); return appOptOut ? { subscribed: false } : null; } },
     } },
     [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => enabled },
     [path.join(root, "app/utils/klaviyo.server.js")]: { trackKlaviyoEvent: async (...args) => { calls.klaviyo.push(args); return true; } },
@@ -50,6 +58,10 @@ for (const [name, input, event] of [
   ["guest wishlist", { customerId: null, inventory: 0 }, null],
   ["unpaid plan", { enabled: false, inventory: 0 }, null],
   ["missing customer email", { email: null, inventory: 0 }, null],
+  ["shopper not subscribed to email marketing", { consent: "NOT_SUBSCRIBED", price: 15 }, null],
+  ["shopper unsubscribed in Shopify", { consent: "UNSUBSCRIBED", inventory: 0 }, null],
+  ["shopper consent pending", { consent: "PENDING", previousInventory: 0, inventory: 2 }, null],
+  ["shopper unsubscribed from wishlist emails in the app", { appOptOut: true, price: 15 }, null],
   ["customer API failure", { email: "error", inventory: 0 }, null],
   ["missing inventory baseline", { previousInventory: null, inventory: 0 }, null],
 ]) {
@@ -129,3 +141,37 @@ for (const [name, input, handle] of [
     assert.ok(f.calls.chunks.flat().some(field => field.key === "event_id" && field.value === "event-1"));
   });
 }
+
+for (const input of [{ consent: "NOT_SUBSCRIBED" }, { appOptOut: true }]) test(`product webhook sends no Flow alert without consent: ${JSON.stringify(input)}`, async () => {
+  const f = await productFixture({ ...input, price: 15, flow: true });
+  await f.run();
+  assert.equal(f.calls.klaviyo.length, 0);
+  assert.equal(f.calls.flow.length, 0);
+  assert.equal(f.calls.chunks.length, 0);
+  assert.equal(f.calls.updates.length, 1);
+});
+
+test("empty optional email links are not set but deleted, so the Flow alert still goes out", async () => {
+  const f = await productFixture({ price: 15, flow: true });
+  await f.run();
+  assert.equal(f.calls.history[0].status, "sent");
+  assert.equal(f.calls.flow.length, 1);
+  const set = f.calls.chunks.flat();
+  assert.ok(set.every(field => String(field.value).trim()));
+  assert.ok(!set.some(field => /^(hnav5|hnav6|fnav4|fnav5)_/.test(field.key)));
+  assert.deepEqual(f.calls.deletes.flat().map(field => field.key), ["hnav5_l", "hnav5_u", "hnav6_l", "hnav6_u", "fnav4_l", "fnav4_u", "fnav5_l", "fnav5_u"]);
+  assert.ok(f.calls.deletes.flat().every(field => field.namespace === "wishlist" && field.ownerId === "gid://shopify/Customer/42"));
+});
+test("filled optional email links are set and nothing is deleted", async () => {
+  const f = await productFixture({ price: 15, flow: true, settingsMode: "configured" });
+  await f.run();
+  assert.equal(f.calls.history[0].status, "sent");
+  assert.equal(f.calls.deletes.length, 0);
+  assert.ok(f.calls.chunks.flat().some(field => field.key === "fnav5_l" && field.value === "Configured"));
+});
+test("a failed cleanup of empty links does not stop the alert", async () => {
+  const f = await productFixture({ price: 15, flow: true, deleteMode: "throw" });
+  await f.run();
+  assert.equal(f.calls.history[0].status, "sent");
+  assert.equal(f.calls.flow.length, 1);
+});

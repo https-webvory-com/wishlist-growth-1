@@ -4,9 +4,11 @@ import { hasIntegrationAccess } from "../utils/planLimit.server";
 import { stockTransitions } from "../utils/wishlist-rules";
 import { trackKlaviyoEvent } from "../utils/klaviyo.server";
 import { triggerShopifyFlowEvent } from "../utils/flow.server";
-import { GET_CUSTOMER_EMAIL } from "../graphQl/query";
-import { SET_CUSTOMER_METAFIELDS } from "../graphQl/mutations";
+import { marketingEmail } from "../utils/email-consent.server";
+import { DELETE_CUSTOMER_METAFIELDS, SET_CUSTOMER_METAFIELDS } from "../graphQl/mutations";
 import { queueProductAlerts } from "../utils/product-alerts.server";
+
+const OPTIONAL_LINK_SLOTS = ["hnav5", "hnav6", "fnav4", "fnav5"];
 
 // Helper function to handle the entire event flow
 async function handleWishlistEvent({
@@ -243,7 +245,7 @@ async function handleWishlistEvent({
             key: "hnav5_l",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.headerNav5Label || " "
+            value: appSettings.headerNav5Label || ""
           },
           {
             namespace: "wishlist",
@@ -257,7 +259,7 @@ async function handleWishlistEvent({
             key: "hnav6_l",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.headerNav6Label || " "
+            value: appSettings.headerNav6Label || ""
           },
           {
             namespace: "wishlist",
@@ -271,7 +273,7 @@ async function handleWishlistEvent({
             key: "fnav4_l",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.footerNav4Label || " "
+            value: appSettings.footerNav4Label || ""
           },
           {
             namespace: "wishlist",
@@ -285,7 +287,7 @@ async function handleWishlistEvent({
             key: "fnav5_l",
             ownerId: `gid://shopify/Customer/${customerId}`,
             type: "single_line_text_field",
-            value: appSettings.footerNav5Label || " "
+            value: appSettings.footerNav5Label || ""
           },
           {
             namespace: "wishlist",
@@ -345,12 +347,31 @@ async function handleWishlistEvent({
           }
     ];
 
+    // Optional links (header 5-6, footer 4-5) left empty must read as blank in the email.
+    // Shopify rejects blank values and metafieldsSet is all-or-nothing, so empty slots are
+    // not set; they are deleted instead, so a label removed in the app disappears too.
+    const emptyLinkKeys = OPTIONAL_LINK_SLOTS
+      .filter(slot => !String(allMetafields.find(field => field.key === `${slot}_l`)?.value || "").trim())
+      .flatMap(slot => [`${slot}_l`, `${slot}_u`]);
+    const metafieldsToSet = allMetafields.filter(field => !emptyLinkKeys.includes(field.key));
+    if (emptyLinkKeys.length) {
+      try {
+        const deleteResponse = await admin.graphql(DELETE_CUSTOMER_METAFIELDS, { variables: {
+          metafields: emptyLinkKeys.map(key => ({ ownerId: `gid://shopify/Customer/${customerId}`, namespace: "wishlist", key })),
+        } });
+        const deleteJson = await deleteResponse.json();
+        if (deleteJson.errors?.length || deleteJson.data?.metafieldsDelete?.userErrors?.length) console.error(`Unused email link cleanup failed (${eventType})`);
+      } catch (e) {
+        console.error(`Unused email link cleanup failed (${eventType}):`, e);
+      }
+    }
+
     // Shopify limits metafieldsSet to 25 items per mutation
     const chunkSize = 25;
     let hasError = false;
 
-    for (let i = 0; i < allMetafields.length; i += chunkSize) {
-      const chunk = allMetafields.slice(i, i + chunkSize);
+    for (let i = 0; i < metafieldsToSet.length; i += chunkSize) {
+      const chunk = metafieldsToSet.slice(i, i + chunkSize);
       const mfResponse = await admin.graphql(SET_CUSTOMER_METAFIELDS, {
         variables: {
           metafields: chunk
@@ -461,13 +482,12 @@ export const action = async ({ request }) => {
         continue;
       }
 
+      // Alerts go only to shoppers subscribed to email marketing (and not unsubscribed in the app).
       let customerEmail = "";
       try {
-        const response = await admin.graphql(GET_CUSTOMER_EMAIL, { variables: { id: `gid://shopify/Customer/${customerId}` } });
-        const json = await response.json();
-        customerEmail = json.data?.customer?.email;
+        customerEmail = await marketingEmail(admin, customerId, item.wishlist.id);
       } catch (e) {
-        console.error("Error fetching customer email:", e);
+        console.error("Error checking customer email consent:", e);
       }
 
       if (!customerEmail) { await persistVariant(); continue; }

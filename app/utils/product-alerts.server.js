@@ -6,6 +6,7 @@ import { stockTransitions } from "./wishlist-rules";
 import { reserveChannelDispatch } from "./channel-dispatch.server";
 import { smsConfigured, validSmsPhone, recoverySms, sendRecoverySms } from "./sms.server";
 import { pushKeys, deliverPush } from "./push.server";
+import { createManySkippingDuplicates } from "./create-many.server.js";
 
 const channels = ["twilio", "push"], DAY = 86400000;
 export function alertKinds(item, variant, settings) {
@@ -35,7 +36,7 @@ export async function queueProductAlerts(shop, product, now = new Date()) {
           if (item.alertSourceAt && sourceAt <= new Date(item.alertSourceAt)) continue;
           const kinds = item.wishlist.customerId && sourceAt >= new Date(now.getTime() - DAY) ? alertKinds(item, variant, settings) : [];
           if (kinds.length) {
-            const result = await tx.productAlertJob.createMany({ data: kinds.map(kind => ({ shop, itemId: item.id, kind, sourceAt, oldPrice: item.lastPrice, newPrice: Number(variant.price), expiresAt: new Date(sourceAt.getTime() + DAY) })), skipDuplicates: true });
+            const result = await createManySkippingDuplicates(tx.productAlertJob, kinds.map(kind => ({ shop, itemId: item.id, kind, sourceAt, oldPrice: item.lastPrice, newPrice: Number(variant.price), expiresAt: new Date(sourceAt.getTime() + DAY) })));
             added += result.count;
           }
           const inventory = Number.isInteger(variant.inventory_quantity) ? variant.inventory_quantity : null;

@@ -26,7 +26,10 @@ items marked "confirmed" were checked directly in the code).
   uses `sqlite` for local development; production (`main`) uses `postgresql`. Releases
   leave this file out on purpose. Any step that changes the database must write its
   migration for **Postgres** and change the schema on `main` (or a branch from `main`),
-  otherwise `prisma migrate deploy` fails in production.
+  otherwise `prisma migrate deploy` fails in production. Postgres-only code such as
+  `createMany({ skipDuplicates: true })` fails locally on SQLite (2026-12-08: a move to a
+  local Postgres was tried and undone, because no local Postgres password or Docker was
+  available).
 - [ ] Decide where backend work happens: a branch from `main` (recommended for database
   changes) or `designer` with the file-level release method in `WORK_LOG.md`.
 - [ ] Optional safety check: a test or CI step that fails if the schema on `main` is not
@@ -53,7 +56,7 @@ These parts are built and covered by tests. "Live" means it was seen working on 
 
 ## Step 1 - Respect marketing consent in product alerts
 
-**Status:** Not started · **Size:** Small-Medium · **Priority:** Highest
+**Status:** Code done 2026-12-08 (not yet released; live check pending) · **Size:** Small-Medium · **Priority:** Highest
 
 **Problem (confirmed):** price drop, low stock, sold out and back-in-stock alerts sent
 through Klaviyo or Shopify Flow from `app/routes/webhooks.products_update.jsx` do not
@@ -69,13 +72,16 @@ event to Klaviyo and let the merchant filter there?
 
 Tasks:
 
-- [ ] Reuse the consent check from `recovery.server.js` (Shopify `emailMarketingConsent`
+- [x] Reuse the consent check from `recovery.server.js` (Shopify `emailMarketingConsent`
   = subscribed, and not unsubscribed in `EmailPreference`).
-- [ ] Apply it before every Klaviyo event and Flow trigger in `webhooks.products_update.jsx`.
-- [ ] Decide and apply the same rule to the "Added to Wishlist" Klaviyo event.
-- [ ] Tests in `tests/product-webhooks.test.mjs`: subscribed shopper gets the alert;
+- [x] Apply it before every Klaviyo event and Flow trigger in `webhooks.products_update.jsx`
+  (helper `app/utils/email-consent.server.js`, `marketingEmail`).
+- [x] Decision (owner, 2026-12-08): option (a), only subscribed shoppers. Applied to the
+  "Added to Wishlist", "Removed from Wishlist" and "Wishlist Item to Cart" Klaviyo events
+  and Flow triggers too.
+- [x] Tests in `tests/product-webhooks.test.mjs`: subscribed shopper gets the alert;
   not subscribed, unsubscribed and guest shoppers do not.
-- [ ] Update the Alerts & integrations page text and the Help & FAQ answer
+- [x] Update the Alerts & integrations page text and the Help & FAQ answer
   (`app/utils/faq-content.js`, "What alerts can shoppers get?").
 - [ ] Live check: one subscribed and one not-subscribed test customer save the same
   product; lower its price; only the subscribed one gets the alert.
@@ -232,6 +238,11 @@ for stores listed in the server setting `APP_ROADMAP_SHOPS`.
 ---
 
 ## Smaller items found in the audit (do when convenient)
+
+- [ ] `Customer.emailMarketingConsent` is deprecated in Admin API 2026-10 (use
+  `defaultEmailAddress.marketingState`). The app uses API 2026-04, where it still works;
+  change `GET_CUSTOMER_EMAIL`, `app/utils/recovery.server.js` and the guest-recovery query
+  when the app's API version is raised (found 2026-12-08).
 
 - [ ] `FULL_ACCESS_STORES` (stores with free full access) is written in code
   (`app/utils/planLimit.server.js`); move it to a setting.
