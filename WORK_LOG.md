@@ -924,6 +924,45 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:d260a0eb57ca936c812f72817ad93ba71de2a8c4 -->
+### Push d260a0e: recorded 2026-12-08T10:52:23.820Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/d260a0eb57ca936c812f72817ad93ba71de2a8c4).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/979648ace7414f74e4537753749eb6d6434aefcf...d260a0eb57ca936c812f72817ad93ba71de2a8c4).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [d260a0e](https://github.com/https-webvory-com/wishlist-growth-1/commit/d260a0eb57ca936c812f72817ad93ba71de2a8c4) Alerts only for subscribed shoppers; fix Flow alerts with empty email links; SQLite-safe createMany
+- [604811d](https://github.com/https-webvory-com/wishlist-growth-1/commit/604811db0b888d55ef9391f937bd7516c058105e) docs: record current build back live \[skip ci\]
+- [07ae271](https://github.com/https-webvory-com/wishlist-growth-1/commit/07ae271f339a17d13b273d4b8213bc6cc3509b3f) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [BACKEND\_PLAN.md](<BACKEND_PLAN.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/graphQl/mutations.js](<app/graphQl/mutations.js>).
+- Changed: [app/graphQl/query.js](<app/graphQl/query.js>).
+- Changed: [app/routes/app.settings.jsx](<app/routes/app.settings.jsx>).
+- Changed: [app/routes/webhooks.products\_update.jsx](<app/routes/webhooks.products_update.jsx>).
+- Added: [app/utils/create-many.server.js](<app/utils/create-many.server.js>).
+- Added: [app/utils/email-consent.server.js](<app/utils/email-consent.server.js>).
+- Changed: [app/utils/faq-content.js](<app/utils/faq-content.js>).
+- Changed: [app/utils/guest-recovery.server.js](<app/utils/guest-recovery.server.js>).
+- Changed: [app/utils/product-alerts.server.js](<app/utils/product-alerts.server.js>).
+- Changed: [app/utils/wishlist-actions.server.js](<app/utils/wishlist-actions.server.js>).
+- Changed: [app/utils/wishlist-store.server.js](<app/utils/wishlist-store.server.js>).
+- Added: [tests/create-many.test.mjs](<tests/create-many.test.mjs>).
+- Changed: [tests/product-webhooks.test.mjs](<tests/product-webhooks.test.mjs>).
+- Changed: [tests/recovery.test.mjs](<tests/recovery.test.mjs>).
+- Changed: [tests/tracking-and-orders.test.mjs](<tests/tracking-and-orders.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:979648ace7414f74e4537753749eb6d6434aefcf -->
 ### Push 979648a: recorded 2026-12-08T07:47:08.404Z
 
