@@ -924,6 +924,31 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:979648ace7414f74e4537753749eb6d6434aefcf -->
+### Push 979648a: recorded 2026-12-08T07:47:08.404Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/979648ace7414f74e4537753749eb6d6434aefcf).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/279fc62d57a698db2298864833ea96f63d06d7a8...979648ace7414f74e4537753749eb6d6434aefcf).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [979648a](https://github.com/https-webvory-com/wishlist-growth-1/commit/979648ace7414f74e4537753749eb6d6434aefcf) Deploy: remove leftover wishlist-growth-\* containers so an old build cannot come back
+- [291e8cf](https://github.com/https-webvory-com/wishlist-growth-1/commit/291e8cfe07c7f2dbdc5766650a8fb7f8b0dcd966) docs: record all-stores rollout release \[skip ci\]
+- [99bf463](https://github.com/https-webvory-com/wishlist-growth-1/commit/99bf463dc321e547a8e27962d977e53317d1d0ab) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [.github/workflows/activate-wishlist-verification.yml](<.github/workflows/activate-wishlist-verification.yml>).
+- Changed: [.github/workflows/docker-image.yml](<.github/workflows/docker-image.yml>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:279fc62d57a698db2298864833ea96f63d06d7a8 -->
 ### Push 279fc62: recorded 2026-12-07T11:48:52.452Z
 
