@@ -8357,3 +8357,34 @@ Release commit `030f703` on `main` (from designer commit `279fc62`; workflow and
 "Deploy Wishlist" run 47813803703 finished with success (observed), so the container now
 starts with `APP_ROADMAP_ALL_SHOPS=true`. Not yet seen in a store admin: roadmap pages
 (Reports, Reminders and others) on thedressoutletuk.myshopify.com.
+
+## 2026-12-08: Live app showed the old version again - investigation and workflow fix (local, designer branch)
+
+Problem: on 2026-12-08 the owner saw the old app in Shopify admin, although the
+2026-12-07 releases had deployed and shown correctly.
+
+Findings (observed):
+- `origin/main` is unchanged since `4fd58fb` (2026-12-07); the new code is still there.
+- The live server answers, but its public build manifest (`/assets/manifest-d98218f9.js`)
+  has routes removed on 2026-12-04 (`app.creators`, `app.forecasts`, `app.insights`,
+  `app.segments`) and lacks routes added 2026-12-04 to 2026-12-07 (`app.pricing`,
+  `app.dashboard-data`, `app.faq`). So an older build (about 2026-12-01/02) is serving.
+- The deploy workflow removes only the container named `wishlist-growth`.
+  `activate-wishlist-verification.yml` (added 2026-12-01) stops the running container and
+  renames it `wishlist-growth-before-rollout-<time>` but never removes it after success;
+  it keeps `--restart always`, so a Docker or server restart starts it again and it can
+  take port 3000.
+
+Likely cause (not confirmed, no server or Actions access from this computer): a server or
+Docker restart brought back that leftover older container. To confirm on the server:
+`docker ps -a` (look for `wishlist-growth-before-rollout-*`) and `uptime`.
+
+Fix (operations only, no application code): `docker-image.yml` now removes every
+`wishlist-growth-*` container before starting the new one; the verification workflow
+removes its old container after success and passes `APP_ROADMAP_ALL_SHOPS=true` so it
+does not turn the all-stores rollout off. Releasing this to `main` runs a deploy, which
+removes the leftover container and starts the current code.
+
+Files: `.github/workflows/docker-image.yml`, `.github/workflows/activate-wishlist-verification.yml`.
+
+Checks run: both workflow files parse as YAML. Not yet run on the server.
