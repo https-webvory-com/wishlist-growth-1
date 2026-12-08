@@ -1,8 +1,8 @@
 import db from "../db.server";
 import * as shopify from "../shopify.server";
 import { withWishlistLock } from "./wishlist-store.server";
-import { hasIntegrationAccess } from "./planLimit.server";
-import { stockTransitions } from "./wishlist-rules";
+import { hasAlertAccess } from "./planLimit.server";
+import { stockTracked, stockTransitions } from "./wishlist-rules";
 import { reserveChannelDispatch } from "./channel-dispatch.server";
 import { smsConfigured, validSmsPhone, recoverySms, sendRecoverySms } from "./sms.server";
 import { pushKeys, deliverPush } from "./push.server";
@@ -13,7 +13,7 @@ export function alertKinds(item, variant, settings) {
   const price = Number(variant.price), inventory = variant.inventory_quantity;
   const kinds = [];
   if (settings.priceDropAlerts && typeof item.lastPrice === "number" && Number.isFinite(item.lastPrice) && Number.isFinite(price) && price >= 0 && price < item.lastPrice) kinds.push("price_drop");
-  if (settings.restockAlerts && variant.inventory_management && Number.isInteger(inventory)) {
+  if (settings.restockAlerts && stockTracked(variant) && Number.isInteger(inventory)) {
     const transitions = stockTransitions(item.lastInventoryCount, inventory);
     for (const kind of ["back_in_stock", "low_stock"]) if (transitions.includes(kind)) kinds.push(kind);
   }
@@ -58,7 +58,7 @@ export function currentAlertValid(job, variant) {
 }
 export async function runProductAlerts(shop, now = new Date()) {
   const settings = await db.settings.findUnique({ where: { shop } }), provider = settings?.recoveryProvider;
-  if (!settings?.recoveryEnabled || !channels.includes(provider) || !(await hasIntegrationAccess(shop)) || (provider === "twilio" ? !smsConfigured(settings) : !pushKeys())) return { disabled: true, sent: 0, skipped: 0, failed: 0 };
+  if (!settings?.recoveryEnabled || !channels.includes(provider) || !(await hasAlertAccess(shop)) || (provider === "twilio" ? !smsConfigured(settings) : !pushKeys())) return { disabled: true, sent: 0, skipped: 0, failed: 0 };
   await db.productAlertJob.updateMany({ where: { shop, status: "sending", attempts: { gte: 3 }, lockedUntil: { lte: now } }, data: { status: "failed", lockedUntil: null } });
   const eligible = { shop, nextAttemptAt: { lte: now }, attempts: { lt: 3 }, OR: [{ status: "pending" }, { status: "sending", lockedUntil: { lte: now } }] };
   const jobs = await db.productAlertJob.findMany({ where: eligible, orderBy: { createdAt: "asc" }, take: 25 });

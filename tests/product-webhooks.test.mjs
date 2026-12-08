@@ -39,11 +39,11 @@ async function productFixture({ previousInventory = 10, inventory = 10, previous
   };
   const api = await load("app/routes/webhooks.products_update.jsx", {
     [path.join(root, "app/shopify.server.js")]: {
-      authenticate: { webhook: async () => ({ shop: "a.myshopify.com", topic, admin, payload: { id: 11, title: "Dress", handle: "dress", variants: [{ id: 22, title: "Small", price: String(price), inventory_quantity: inventory, inventory_management: tracked ? "shopify" : null, inventory_policy: "deny" }, { id: 23, title: "Large", price: "20", inventory_quantity: 10, inventory_management: "shopify", inventory_policy: "deny" }] } }) },
+      authenticate: { webhook: async () => ({ shop: "a.myshopify.com", topic, admin, payload: { id: 11, title: "Dress", handle: "dress", variants: [{ id: 22, title: "Small", price: String(price), inventory_quantity: inventory, ...(tracked === "absent" ? {} : { inventory_management: tracked ? "shopify" : null }), inventory_policy: "deny" }, { id: 23, title: "Large", price: "20", inventory_quantity: 10, inventory_management: "shopify", inventory_policy: "deny" }] } }) },
       unauthenticated: { admin: async () => assert.fail("The webhook must not call Shopify") },
     },
     [path.join(root, "app/db.server.js")]: { default: db },
-    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => enabled },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasAlertAccess: async () => enabled },
     [path.join(root, "app/utils/klaviyo.server.js")]: { trackKlaviyoEvent: async () => assert.fail("The webhook must not send Klaviyo events") },
     [path.join(root, "app/utils/flow.server.js")]: { triggerShopifyFlowEvent: async () => assert.fail("The webhook must not trigger Flow") },
   });
@@ -60,6 +60,9 @@ for (const [name, input, stock, priceDrop] of [
   ["small restock", { previousInventory: 0, inventory: 2 }, ["back_in_stock"], false],
   ["five to six", { previousInventory: 5, inventory: 6 }, [], false],
   ["untracked inventory", { inventory: 0, tracked: false }, [], false],
+  // Webhook API 2026-07 payloads no longer include inventory_management.
+  ["sold out, newer payload without inventory_management", { inventory: 0, tracked: "absent" }, ["out_of_stock"], false],
+  ["restock, newer payload without inventory_management", { previousInventory: 0, inventory: 4, tracked: "absent" }, ["back_in_stock"], false],
   ["guest wishlist", { customerId: null, inventory: 0, price: 15 }, [], false],
   ["unpaid plan", { enabled: false, inventory: 0, price: 15 }, [], false],
   ["no Klaviyo and no Flow", { klaviyoKey: null, inventory: 0, price: 15 }, [], false],
@@ -77,7 +80,8 @@ for (const [name, input, stock, priceDrop] of [
     assert.equal(f.calls.external, 0);
     assert.equal(f.calls.updates.length, 1);
     assert.equal(f.item.lastInventoryCount, input.inventory ?? 10);
-    assert.equal(f.item.variantItem.available, input.tracked === false || (input.inventory ?? 10) > 0);
+    // Without inventory_management the saved "available" flag stays on (unchanged behavior).
+    assert.equal(f.item.variantItem.available, input.tracked === false || input.tracked === "absent" || (input.inventory ?? 10) > 0);
   });
 }
 

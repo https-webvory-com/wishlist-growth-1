@@ -5,19 +5,20 @@ import { marketingEmail } from "./email-consent.server";
 import { trackKlaviyoEvent } from "./klaviyo.server";
 import { triggerShopifyFlowEvent } from "./flow.server";
 import { privateHeaders } from "./storefront.server";
-import { checkPlanLimit, hasIntegrationAccess } from "./planLimit.server";
+import { checkPlanLimit, hasAlertAccess } from "./planLimit.server";
 import { validateWishlistInput } from "./wishlist-rules";
 import { findOrMergeWishlist, withWishlistLock } from "./wishlist-store.server";
 import { recoverySchedule } from "./recovery-schedule";
 import { roadmapForShop } from "./rollout.server.js";
 import { createManySkippingDuplicates } from "./create-many.server.js";
+import { openSecrets } from "./settings-secrets.server";
 // Klaviyo events and Flow triggers are sent only for shoppers subscribed to email
 // marketing who have not unsubscribed in the app (see marketingEmail).
 async function handleKlaviyoTracking(shop, customerId, wishlistId, eventName, properties) {
   if (!customerId) return;
   try {
-    if (!(await hasIntegrationAccess(shop))) return;
-    const settings = await db.settings.findUnique({ where: { shop } });
+    if (!(await hasAlertAccess(shop))) return;
+    const settings = openSecrets(await db.settings.findUnique({ where: { shop } }), shop);
     if (settings?.klaviyoPrivateKey) {
       const { admin } = await unauthenticated.admin(shop);
       const email = await marketingEmail(admin, customerId, wishlistId);
@@ -34,7 +35,7 @@ async function handleKlaviyoTracking(shop, customerId, wishlistId, eventName, pr
 async function handleShopifyFlowTracking(shop, customerId, wishlistId, handle, payload) {
   if (!customerId) return;
   try {
-    if (!(await hasIntegrationAccess(shop))) return;
+    if (!(await hasAlertAccess(shop))) return;
     const settings = await db.settings.findUnique({ where: { shop } });
     if (settings?.shopifyFlowEnabled) {
       const { admin } = await unauthenticated.admin(shop);

@@ -137,7 +137,7 @@ Tasks:
   "sent" marker so a retry never sends twice.
 - [x] Remove the shared metafield race: Flow alerts for one shopper are kept 2 minutes
   apart, because the merchant's Flow email templates read the customer metafields.
-- [ ] Check whether stock changes arrive via `products/update`; if not, add the
+- [ ] (Partly 2026-12-08: payloads without `inventory_management` handled by `stockTracked`; order-driven stock changes still to be seen on a store.) Check whether stock changes arrive via `products/update`; if not, add the
   `inventory_levels/update` webhook and the needed scope (this needs a Shopify app
   deploy and merchants to approve the new scope).
 - [x] Tests: large number of savers, retry without double send, concurrent events.
@@ -170,7 +170,11 @@ Tasks:
 
 ## Step 5 - Encrypt saved API keys
 
-**Status:** Not started · **Size:** Medium · **Priority:** Medium
+**Status:** Done in code 2026-12-08 (not released; live check pending) · **Size:** Medium · **Priority:** Medium
+
+**Done:** `app/utils/settings-secrets.server.js` encrypts on save, decrypts where used, and the
+worker encrypts old plain keys. Needs a fixed `RECOVERY_CREDENTIAL_KEY` in production; without
+it keys stay plain text as before.
 
 **Problem (confirmed):** the Klaviyo private key is saved as plain text
 (`app/routes/app.settings.jsx`, schema field `klaviyoPrivateKey`), and so are the Brevo,
@@ -179,10 +183,10 @@ vault (`app/utils/credential-vault.server.js`).
 
 Tasks:
 
-- [ ] Save these keys with `sealCredential` and read them with the vault.
-- [ ] Postgres migration plus a one-time script that encrypts existing keys.
-- [ ] Keep working if the vault key is not configured (clear error message, no crash).
-- [ ] Tests: saved value is not plain text; sending still works; disconnect clears it.
+- [x] Save these keys with `sealCredential` and read them with the vault.
+- [x] Existing keys encrypted by the worker (no migration needed: same columns).
+- [x] Keep working if the vault key is not configured (plain text as before, no crash).
+- [x] Tests: saved value is not plain text; sending still works; disconnect clears it.
 - [ ] Live check: an existing Klaviyo store still sends after the change.
 
 ---
@@ -247,15 +251,16 @@ for stores listed in the server setting `APP_ROADMAP_SHOPS`.
 
 ## Smaller items found in the audit (do when convenient)
 
-- [ ] `Customer.emailMarketingConsent` is deprecated in Admin API 2026-10 (use
+- [x] (Done 2026-12-08: email now reads `defaultEmailAddress`; SMS unchanged until Shopify's replacement exists.) `Customer.emailMarketingConsent` is deprecated in Admin API 2026-10 (use
   `defaultEmailAddress.marketingState`). The app uses API 2026-04, where it still works;
   change `GET_CUSTOMER_EMAIL`, `app/utils/recovery.server.js` and the guest-recovery query
   when the app's API version is raised (found 2026-12-08).
 
 - [ ] `FULL_ACCESS_STORES` (stores with free full access) is written in code
   (`app/utils/planLimit.server.js`); move it to a setting.
-- [ ] When a paid store goes over its monthly limit, all alerts and reminders stop
-  (`hasIntegrationAccess`). Confirm this is wanted.
+- [x] When a paid store goes over its monthly limit, all alerts and reminders stop
+  (`hasIntegrationAccess`). Owner decided 2026-12-08: keep them running; only new saves stop
+  (`hasAlertAccess`).
 - [ ] Webhook API version in `shopify.app.toml` and the Admin API version in
   `app/shopify.server.js` differ; align them on the next Shopify version update.
 - [ ] Add tests for modules without any: `app/utils/dashboard.server.js`,

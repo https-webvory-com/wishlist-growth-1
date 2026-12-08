@@ -421,6 +421,8 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/collection-reports.server.js`, `app/routes/app.collection-reports.jsx` | Bounded live current collection mapping and precise overlapping revenue/event rollups; incomplete membership disables exports |
 | `app/utils/customer-value.server.js`, `app/routes/app.customer-value.jsx` | Shopify lifetime spend/order counts, exact mean spend per order, explicit page-only repeat-purchaser share, private CSV/Excel exports and safe unavailable states |
 | `app/utils/recovery-providers.server.js` | Fixed-host Mailchimp/Omnisend membership checks and custom reminder event transports; no auto-subscription or provider-body logging |
+| `app/utils/settings-secrets.server.js` | Klaviyo, Brevo, Mailchimp and Omnisend keys in `Settings`: encrypted on save with the credential vault, opened where they are used, old plain keys still work and are encrypted by the worker |
+| `app/utils/customer-email.js` | Reads the shopper's email and email marketing state from `Customer.defaultEmailAddress` (replaces the deprecated `email` / `emailMarketingConsent`) |
 | `app/utils/sms.server.js`, `app/utils/credential-vault.server.js` | Fixed-host Twilio SMS transport, bounded reminder copy and tenant/purpose-bound AES-GCM token encryption; ambiguous sends are not automatically retried |
 | `app/utils/push.server.js`, `app/utils/push-worker.js`, `app/routes/api.push.jsx`, `app/routes/api.push-worker.jsx` | Signed-in browser registration/withdrawal, encrypted endpoint credentials, safe service worker notification/click handling and bounded Web Push transport |
 | `app/utils/channel-dispatch.server.js` | Shop-locked shared SMS/push attempt caps, owned queue validation, stable reservation and atomic terminal marker |
@@ -622,6 +624,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `spreadsheet.test.mjs` | OOXML ZIP structure, exact text, escaped XML, no formulas, and explicit Excel limits |
 | `database-migrations.test.mjs` | Entire SQL chain on test-only PGlite PostgreSQL, runtime column coverage, exact decimals, uniqueness, cascading cleanup |
 | `access-and-retention.test.mjs`, `workspace.test.mjs` | Roles, path normalization, installer-identity rejection, verified bootstrap, audit exclusion, retention and cross-store proof boundaries |
+| `settings-secrets.test.mjs` | Email service keys: encrypted on save, read back, bound to store and purpose, old plain keys, no vault key on the server, worker encryption of old keys |
 | `stock-alerts.test.mjs` | Stock alert worker: consent, stale alerts dropped, Flow spacing per shopper, retries without double Klaviyo events, empty email links, metafield/Flow failures |
 | `price-drop-digest.test.mjs` | Grouped price drop email: 1-hour wait, once a day, biggest drop first, 6 products plus "N more", bought or price-back-up products left out, consent, retry after failure |
 | `team-management.test.mjs`, `internal-jobs.test.mjs`, `smoke-start-services.mjs` | Last-owner/admin privilege boundaries, private installed-shop task dispatch, and synthetic production startup smoke |
@@ -8743,3 +8746,79 @@ from Step 3: checking whether stock changes made without a product edit arrive t
 `products/update` (may need the `inventory_levels/update` webhook and a new scope). A
 retry after Shopify accepted a Flow trigger but the answer was lost can still send that
 Flow email twice.
+
+## 2026-12-08: Marketing follow-ups: email keys encrypted, new consent field, newer webhook payloads, alerts over the save limit (local, designer branch)
+
+Four marketing changes, made together after the stock alert work.
+
+1. Email service keys encrypted (BACKEND_PLAN Step 5)
+- Problem: the Klaviyo, Brevo, Mailchimp and Omnisend API keys were saved as plain text.
+- After (backend): new keys are encrypted when saved (Settings page for Klaviyo, Reminders
+  page for the others) with the existing credential vault, bound to the store and the key's
+  purpose. They are decrypted only where a key is used (alerts, reminders, Klaviyo events,
+  Reminders page checks). Keys saved before this change still work. The background worker
+  encrypts them, 50 stores per run, and only if the key did not change in the meantime.
+  Admin pages still show only "connected". If the server has no `RECOVERY_CREDENTIAL_KEY`,
+  keys are saved in plain text as before and nothing breaks. A key that cannot be
+  decrypted (vault key removed or changed) counts as not connected and is logged, so the
+  merchant must enter it again. No database migration: the same columns hold the
+  encrypted value.
+- Operator: confirm that production has a fixed `RECOVERY_CREDENTIAL_KEY`. Changing or
+  losing it makes every encrypted key unreadable.
+
+2. Consent field (smaller audit item)
+- `Customer.email` and `Customer.emailMarketingConsent` are deprecated. Email alerts,
+  reminders and guest email recovery now read `Customer.defaultEmailAddress { emailAddress
+  marketingState }` (`app/utils/customer-email.js`). This was checked against the Admin
+  API 2026-04 schema with the Shopify dev tools. It could not be run on the dev store
+  because the Shopify connector needed a new sign-in. The rule is the same: only
+  SUBSCRIBED. SMS consent is unchanged: in 2026-04 the suggested replacement field is
+  itself deprecated and points to a field that does not exist yet.
+
+3. Stock alerts with newer product webhook payloads (Step 3 check)
+- Finding (Shopify docs, not yet seen on a store): the `products/update` payload for
+  webhook API 2026-07, which the app subscribes with, no longer has
+  `variants[].inventory_management`. The webhook only queued stock alerts when that field
+  was set, so with these payloads **no stock alert (sold out, low stock, back in stock)
+  would be queued**, also before today's changes.
+- After: `stockTracked` (`app/utils/wishlist-rules.js`) uses the field when present.
+  When it is missing, it uses the quantity; an untracked variant's quantity does not
+  change, so it causes no alert. The SMS/push alert path uses the same check and also
+  re-checks `inventoryItem.tracked` with Shopify before sending. The saved
+  "available" flag keeps its old rule.
+- Still open: whether a stock change from an order (no product edit) sends
+  `products/update` must be seen on a store. If it does not, the
+  `variants/out_of_stock` and `variants/in_stock` topics (products scope, no new scope)
+  could cover sold out and back in stock; low stock would need `inventory_levels/update`
+  and the `read_inventory` scope.
+
+4. Alerts over the monthly save limit (owner's decision: keep them running)
+- Before: on a paid plan that reached its monthly save limit, price drop and stock alerts,
+  reminders and the Klaviyo/Flow wishlist events stopped, and the alert settings were
+  locked.
+- After: they keep running for every paid plan (`hasAlertAccess` in
+  `app/utils/planLimit.server.js`). Only new saves stop. Free still has no alerts. The
+  Settings, Reminders and Email template pages stay editable over the limit
+  (`requireAlertAccess`). Ads and scheduled reports still need remaining usage. The
+  Settings banner, pricing text and two FAQ answers say this.
+
+Files: added `app/utils/settings-secrets.server.js`, `app/utils/customer-email.js`,
+`tests/settings-secrets.test.mjs`. Changed `app/routes/app.settings.jsx`,
+`app/routes/app.recovery.jsx`, `app/routes/app.template_customize.jsx`,
+`app/routes/app.pricing.jsx`, `app/routes/webhooks.products_update.jsx`,
+`app/graphQl/query.js`, `app/utils/email-consent.server.js`,
+`app/utils/guest-recovery.server.js`, `app/utils/recovery.server.js`,
+`app/utils/wishlist-actions.server.js`, `app/utils/stock-alerts.server.js`,
+`app/utils/price-drop-digest.server.js`, `app/utils/product-alerts.server.js`,
+`app/utils/planLimit.server.js`, `app/utils/wishlist-rules.js`,
+`app/utils/faq-content.js`, `scripts/scheduled-jobs.mjs`, `BACKEND_PLAN.md`. Test mocks
+updated in `tests/` (recovery, guest-email-recovery, tracking-and-orders, sms, push,
+product-channel-alerts, product-webhooks, stock-alerts, price-drop-digest,
+rules-and-plans, review-fixes, browser-settings, experience-routes,
+recovery-provider-settings, helpers/render-admin).
+
+Checks run: `npm run lint` passed, `npm run typecheck` passed, `npm test` 769 of 769
+passed, `npm run build` passed. GraphQL fields validated against Admin API 2026-04.
+
+Not done: not committed, pushed or deployed; nothing tried on a store. Storefront and
+customer-account extension: no change.

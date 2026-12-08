@@ -26,7 +26,7 @@ async function fixture({ jobs = [job(1)], flow = true, klaviyoKey = "pk_test", r
   const admin = { graphql: async (query, options) => {
     if (query.includes("getCustomer")) {
       if (email === "error") throw new Error("Customer API unavailable");
-      return { json: async () => ({ data: { customer: { email, emailMarketingConsent: { marketingState: consent } } } }) };
+      return { json: async () => ({ data: { customer: { defaultEmailAddress: { emailAddress: email, marketingState: consent } } } }) };
     }
     if (query.includes("metafieldsDelete")) {
       state.deletes.push(options.variables.metafields);
@@ -59,7 +59,7 @@ async function fixture({ jobs = [job(1)], flow = true, klaviyoKey = "pk_test", r
   const api = await load("app/utils/stock-alerts.server.js", {
     [path.join(root, "app/db.server.js")]: { default: db },
     [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async shop => { assert.equal(shop, SHOP); return { admin }; } } },
-    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => access },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasAlertAccess: async () => access },
     [path.join(root, "app/utils/klaviyo.server.js")]: { trackKlaviyoEvent: async (...args) => { state.klaviyo.push(args); return klaviyoOk; } },
     [path.join(root, "app/utils/flow.server.js")]: { triggerShopifyFlowEvent: async (...args) => { state.flow.push(args); return flowSuccess; } },
   });

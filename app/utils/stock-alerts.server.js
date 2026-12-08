@@ -1,9 +1,10 @@
 import db from "../db.server";
 import * as shopify from "../shopify.server";
-import { hasIntegrationAccess } from "./planLimit.server";
+import { hasAlertAccess } from "./planLimit.server";
 import { trackKlaviyoEvent } from "./klaviyo.server";
 import { marketingEmail } from "./email-consent.server";
 import { handleWishlistEvent } from "./flow-alert.server";
+import { openSecrets } from "./settings-secrets.server";
 
 // Sold out, low stock and back in stock email alerts. The product webhook only queues them
 // (StockAlertJob) and answers Shopify at once; the background worker sends them here,
@@ -67,8 +68,8 @@ const productUrl = (shop, job) => `https://${shop}/products/${job.handle}?varian
 
 export async function runStockAlerts(shop, now = new Date()) {
   const result = { sent: 0, skipped: 0, waiting: 0, failed: 0 };
-  const settings = await db.settings.findUnique({ where: { shop } });
-  if (!settings?.restockAlerts || (!settings.klaviyoPrivateKey && !settings.shopifyFlowEnabled) || !(await hasIntegrationAccess(shop))) {
+  const settings = openSecrets(await db.settings.findUnique({ where: { shop } }), shop);
+  if (!settings?.restockAlerts || (!settings.klaviyoPrivateKey && !settings.shopifyFlowEnabled) || !(await hasAlertAccess(shop))) {
     const { count } = await db.stockAlertJob.deleteMany({ where: { shop } });
     return { ...result, disabled: true, skipped: count };
   }

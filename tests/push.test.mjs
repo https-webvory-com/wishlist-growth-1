@@ -69,7 +69,7 @@ for (const mode of ["accepted", "skipped", "failed", "removed", "purchased"]) te
   const api = await load("app/utils/recovery.server.js", {
     [path.join(root, "app/db.server.js")]: { default: db },
     [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: () => assert.fail("Push must use browser subscription consent, not email permission") } }) } },
-    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasAlertAccess: async () => true },
     [path.join(root, "app/utils/push.server.js")]: { pushKeys: () => ({ publicKey: "fixture" }), deliverPush: async (_db, tenant, customerId) => { assert.equal(tenant, shop); assert.equal(customerId, "42"); assert.equal(writes.at(-1).status, "failed"); sends.push(1); return mode; } },
     [path.join(root, "app/utils/channel-dispatch.server.js")]: { reserveChannelDispatch: async () => true },
   });

@@ -1,8 +1,9 @@
+import { EMAIL_FIELDS, customerEmailAddress, emailSubscribed } from "./customer-email";
 import { createHash, randomBytes } from "node:crypto";
 import db from "../db.server";
 import { withWishlistLock } from "./wishlist-store.server";
 import { triggerShopifyFlowEvent } from "./flow.server";
-import { hasIntegrationAccess } from "./planLimit.server";
+import { hasAlertAccess } from "./planLimit.server";
 import { recoverySchedule } from "./recovery-schedule";
 import { createManySkippingDuplicates } from "./create-many.server.js";
 export const emailDigest = email => createHash("sha256").update(String(email || "").trim().toLowerCase()).digest("hex");
@@ -11,10 +12,10 @@ export async function requestGuestRecovery(shop, admin, sessionId, email, now = 
   const normalized = String(email || "").trim().toLowerCase();
   if (!/^[\w-]{20,128}$/.test(sessionId || "") || normalized.length > 254 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(normalized)) throw new Response("Enter a valid email and saved wishlist session", { status: 400 });
   const settings = await db.settings.findUnique({ where: { shop } });
-  if (!guestRecoveryAvailable(settings) || !await hasIntegrationAccess(shop)) return;
-  const response = await admin.graphql(`query GuestRecoveryContact($query: String!) { customers(first: 2, query: $query) { nodes { id email emailMarketingConsent { marketingState } } } }`, { variables: { query: `email:"${normalized}"` } });
+  if (!guestRecoveryAvailable(settings) || !await hasAlertAccess(shop)) return;
+  const response = await admin.graphql(`query GuestRecoveryContact($query: String!) { customers(first: 2, query: $query) { nodes { id ${EMAIL_FIELDS} } } }`, { variables: { query: `email:"${normalized}"` } });
   const json = await response.json(), nodes = json.data?.customers?.nodes;
-  if (json.errors || !Array.isArray(nodes) || nodes.length !== 1 || nodes[0].email?.toLowerCase() !== normalized || nodes[0].emailMarketingConsent?.marketingState !== "SUBSCRIBED") return;
+  if (json.errors || !Array.isArray(nodes) || nodes.length !== 1 || customerEmailAddress(nodes[0]).toLowerCase() !== normalized || !emailSubscribed(nodes[0])) return;
   const customerId = /^gid:\/\/shopify\/Customer\/([1-9]\d*)$/.exec(nodes[0].id || "")?.[1];
   if (!customerId || !Number.isSafeInteger(Number(customerId))) return;
   const token = randomBytes(32).toString("hex");
@@ -32,9 +33,9 @@ export async function confirmGuestRecovery(shop, admin, token, signedCustomerId,
   if (!/^[a-f0-9]{64}$/.test(token || "")) throw new Response("Invalid recovery link", { status: 400 });
   const proof = await db.guestEmailProof.findFirst({ where: { shop, tokenHash: emailDigest(token), consumedAt: null, expiresAt: { gt: now } } });
   if (!proof?.wishlistId || signedCustomerId && signedCustomerId !== proof.customerId) throw new Response("Recovery link unavailable or belongs to another signed-in account", { status: 401 });
-  const response = await admin.graphql(`query VerifyGuestRecovery($id: ID!) { customer(id: $id) { email emailMarketingConsent { marketingState } } }`, { variables: { id: `gid://shopify/Customer/${proof.customerId}` } });
+  const response = await admin.graphql(`query VerifyGuestRecovery($id: ID!) { customer(id: $id) { ${EMAIL_FIELDS} } }`, { variables: { id: `gid://shopify/Customer/${proof.customerId}` } });
   const json = await response.json(), customer = json.data?.customer;
-  if (json.errors || !customer?.email || emailDigest(customer.email) !== proof.emailHash || customer.emailMarketingConsent?.marketingState !== "SUBSCRIBED") throw new Response("Email permission or identity changed; request another recovery link", { status: 401 });
+  if (json.errors || !customerEmailAddress(customer) || emailDigest(customerEmailAddress(customer)) !== proof.emailHash || !emailSubscribed(customer)) throw new Response("Email permission or identity changed; request another recovery link", { status: 401 });
   return withWishlistLock(shop, async tx => {
     if (!guestRecoveryAvailable(await tx.settings.findUnique({ where: { shop } }))) throw new Response("Guest email recovery is disabled", { status: 409 });
     const owner = await tx.wishlist.findFirst({ where: { id: proof.wishlistId, shop, customerId: null }, include: { items: { take: 501, select: { id: true } } } });

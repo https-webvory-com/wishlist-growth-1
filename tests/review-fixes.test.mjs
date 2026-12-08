@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import vm from "node:vm";
 import test from "node:test";
-import { normalizeId, stockTransitions, validateWishlistInput } from "../app/utils/wishlist-rules.js";
+import { normalizeId, stockTracked, stockTransitions, validateWishlistInput } from "../app/utils/wishlist-rules.js";
 
 import { root, load, fixture } from "./helpers/modules.mjs";
 
@@ -169,4 +169,12 @@ test("removing a missing item does not create an empty wishlist or analytics", a
   assert.equal(response.data.success, true);
   assert.equal(f.state.wishlists.length, 0);
   assert.equal(f.state.analytics.length, 0);
+});
+
+test("stock is tracked when the payload says so, or when a newer payload has a quantity", () => {
+  assert.equal(stockTracked({ inventory_management: "shopify", inventory_quantity: 3 }), true);
+  assert.equal(stockTracked({ inventory_management: null, inventory_quantity: 3 }), false);
+  assert.equal(stockTracked({ inventory_quantity: 0 }), true);
+  assert.equal(stockTracked({ inventory_quantity: null }), false);
+  assert.equal(stockTracked(undefined), false);
 });

@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { setTimeout as delay } from "node:timers/promises";
 import { roadmapAllShops, roadmapShopFilter } from "../app/utils/launch-mode.js";
+import { encryptSavedKeys } from "../app/utils/settings-secrets.server.js";
 const db = new PrismaClient();
 const base = process.env.INTERNAL_APP_URL;
 const secret = process.env.RECOVERY_CRON_SECRET;
@@ -17,6 +18,8 @@ while (!stopped) {
       // Sales forecasts were removed (2026-12-04); clear leftover jobs (and their order
       // IDs) a week after they were requested.
       await db.forecastJob.deleteMany({ where: { requestedAt: { lt: new Date(Date.now() - 7 * 86400000) } } });
+      // Email service keys saved before encryption are encrypted a few at a time.
+      await encryptSavedKeys(db).catch(error => console.error("Saved key encryption failed:", error?.message || error));
       const enabledShops = roadmapShopFilter(process.env);
       const allShops = roadmapAllShops(process.env);
       const [recovery, reports, retention, alerts, audiences, campaignStops, rollbackCampaigns, digests, stockAlerts] = await Promise.all([

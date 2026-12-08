@@ -6,6 +6,18 @@ export async function hasIntegrationAccess(shop) {
   return status.planName !== "Free" && !status.isExceeded;
 }
 
+// Alerts and reminders to shoppers who already saved products keep running on a paid plan
+// even when the month's save limit is reached; only new saves stop then (owner's decision,
+// 2026-12-08). Free plans have no alerts.
+export async function hasAlertAccess(shop) {
+  const status = await checkPlanLimit(shop);
+  return status.planName !== "Free";
+}
+
+export async function requireAlertAccess(shop) {
+  if (!(await hasAlertAccess(shop))) throw new Response("A paid plan is required for alerts and reminders", { status: 403 });
+}
+
 export async function requireIntegrationAccess(shop) {
   if (!(await hasIntegrationAccess(shop))) throw new Response("An active paid plan with remaining usage is required", { status: 403 });
 }

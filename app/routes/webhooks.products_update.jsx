@@ -1,7 +1,7 @@
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
-import { hasIntegrationAccess } from "../utils/planLimit.server";
-import { stockTransitions } from "../utils/wishlist-rules";
+import { hasAlertAccess } from "../utils/planLimit.server";
+import { stockTracked, stockTransitions } from "../utils/wishlist-rules";
 import { queueStockAlert } from "../utils/stock-alerts.server";
 import { queuePriceDrop } from "../utils/price-drop-digest.server";
 import { queueProductAlerts } from "../utils/product-alerts.server";
@@ -16,7 +16,7 @@ export const action = async ({ request }) => {
 
   const product = payload;
   const settings = await db.settings.findUnique({ where: { shop } }) || {};
-  const integrationAccess = await hasIntegrationAccess(shop);
+  const integrationAccess = await hasAlertAccess(shop);
 
   if (!integrationAccess) { settings.priceDropAlerts = false; settings.restockAlerts = false; }
   if (["twilio", "push"].includes(settings.recoveryProvider) && settings.recoveryEnabled && integrationAccess) {
@@ -50,7 +50,7 @@ export const action = async ({ request }) => {
       if (settings.priceDropAlerts && lastPrice !== null && newPrice < lastPrice) {
         queue.push(tx => queuePriceDrop(tx, { shop, item, product, variant }));
       }
-      if (settings.restockAlerts && variant.inventory_management) {
+      if (settings.restockAlerts && stockTracked(variant)) {
         for (const eventType of transitions) queue.push(tx => queueStockAlert(tx, { shop, item, product, variant, eventType }));
       }
     }

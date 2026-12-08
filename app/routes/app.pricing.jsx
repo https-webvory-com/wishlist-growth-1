@@ -218,7 +218,7 @@ export default function Pricing() {
               <b>{unlimited ? `${formatCount(used)} · Unlimited` : `${formatCount(used)} of ${formatCount(limitStatus.limit)}`}</b>
             </div>
             <div className="pr-meter" role="meter" aria-label="Wishlist saves used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={unlimited ? 0 : share}><i style={{ width: `${unlimited ? 100 : share}%` }} className={unlimited ? "is-unlimited" : ""} /></div>
-            <small>{limitStatus?.isExceeded ? (limitStatus.planName === "Free" ? `You've reached the lifetime limit of ${formatCount(limitStatus.limit)} saves. The wishlist on your store is paused until you upgrade.` : `Your monthly limit is reached. Upgrade or wait for the reset. ${resetText}`) : unlimited ? "No limit on your plan." : `${formatCount(Math.max(0, limitStatus.limit - used))} left. ${resetText}`}</small>
+            <small>{limitStatus?.isExceeded ? (limitStatus.planName === "Free" ? `You've reached the lifetime limit of ${formatCount(limitStatus.limit)} saves. The wishlist on your store is paused until you upgrade.` : `Your monthly limit is reached: new saves are paused, alerts and reminders keep running. Upgrade or wait for the reset. ${resetText}`) : unlimited ? "No limit on your plan." : `${formatCount(Math.max(0, limitStatus.limit - used))} left. ${resetText}`}</small>
           </div>
           {limitStatus?.isExceeded && <button type="button" className="report-btn report-btn--primary pr-current-action" onClick={showPlans}>View plans</button>}
         </section>

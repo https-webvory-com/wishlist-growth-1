@@ -16,7 +16,7 @@ for (const mode of ["paid add", "paid cart", "no email", "email failure", "not s
     f.admin.graphql = async (...args) => {
       if (args[0].includes("getCustomer")) {
         if (mode === "email failure") throw new Error("Shopify offline");
-        return { json: async () => ({ data: { customer: { email: mode === "no email" ? null : "a@example.test", emailMarketingConsent: { marketingState: mode === "not subscribed" ? "NOT_SUBSCRIBED" : "SUBSCRIBED" } } } }) };
+        return { json: async () => ({ data: { customer: { defaultEmailAddress: { emailAddress: mode === "no email" ? null : "a@example.test", marketingState: mode === "not subscribed" ? "NOT_SUBSCRIBED" : "SUBSCRIBED" } } } }) };
       }
       if (mode === "metafield failure" && args[0].includes("metafieldsSet")) throw new Error("Metafields offline");
       return original(...args);

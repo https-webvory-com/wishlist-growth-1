@@ -1,10 +1,11 @@
 import db from "../db.server";
 import * as shopify from "../shopify.server";
-import { hasIntegrationAccess } from "./planLimit.server";
+import { hasAlertAccess } from "./planLimit.server";
 import { trackKlaviyoEvent } from "./klaviyo.server";
 import { marketingEmail } from "./email-consent.server";
 import { handleWishlistEvent } from "./flow-alert.server";
 import { recentFlowAlert } from "./stock-alerts.server";
+import { openSecrets } from "./settings-secrets.server";
 
 // Price drops are not emailed one by one. The product webhook queues each drop here and the
 // background worker sends one email per shopper: an hour after the first drop (so a store-wide
@@ -80,8 +81,8 @@ async function finish(wishlistId, previous) {
 export async function runPriceDropDigests(shop, now = new Date()) {
   const result = { sent: 0, skipped: 0, waiting: 0, failed: 0 };
   const due = new Date(now.getTime() - DIGEST_WAIT_MS);
-  const settings = await db.settings.findUnique({ where: { shop } });
-  if (!settings?.priceDropAlerts || (!settings.klaviyoPrivateKey && !settings.shopifyFlowEnabled) || !(await hasIntegrationAccess(shop))) {
+  const settings = openSecrets(await db.settings.findUnique({ where: { shop } }), shop);
+  if (!settings?.priceDropAlerts || (!settings.klaviyoPrivateKey && !settings.shopifyFlowEnabled) || !(await hasAlertAccess(shop))) {
     const { count } = await db.priceDropDigestItem.deleteMany({ where: { shop, queuedAt: { lte: due } } });
     return { ...result, disabled: true, skipped: count };
   }

@@ -49,7 +49,7 @@ for (const mode of ["accepted", "unsubscribed", "email only", "missing phone", "
   const api = await load("app/utils/recovery.server.js", {
     [path.join(root, "app/db.server.js")]: { default: db },
     [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async query => { assert.ok(query.includes("smsMarketingConsent")); assert.ok(!query.includes("emailMarketingConsent")); return { json: async () => ({ data: { customer: { phone: mode === "missing phone" ? null : "+15005550009", smsMarketingConsent: mode === "email only" ? null : { marketingState: mode === "unsubscribed" ? "UNSUBSCRIBED" : "SUBSCRIBED" }, emailMarketingConsent: { marketingState: "SUBSCRIBED" } } } }) }; } } }) } },
-    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasAlertAccess: async () => true },
     [path.join(root, "app/utils/channel-dispatch.server.js")]: { reserveChannelDispatch: async () => true },
     [path.join(root, "app/utils/sms.server.js")]: { smsConfigured: () => true, validSmsPhone: value => Boolean(value), recoverySms: () => "Fixture", sendRecoverySms: async () => { assert.equal(writes.at(-1).status, "failed"); sent.push(1); return ["failed", "skipped"].includes(mode) ? mode : "accepted"; } },
   });

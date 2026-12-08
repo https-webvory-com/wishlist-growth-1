@@ -45,7 +45,7 @@ async function digestFixture({ rows = [row(1), row(2, { oldPrice: 50, lastPrice:
   const api = await load("app/utils/price-drop-digest.server.js", {
     [path.join(root, "app/db.server.js")]: { default: db },
     [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async () => assert.fail("no direct Admin calls") } }) } },
-    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasAlertAccess: async () => true },
     [path.join(root, "app/utils/klaviyo.server.js")]: { trackKlaviyoEvent: async (...args) => { state.klaviyo.push(args); return true; } },
     [path.join(root, "app/utils/email-consent.server.js")]: { marketingEmail: async (_admin, customerId, wishlistId) => { assert.equal(customerId, "42"); assert.equal(wishlistId, "w1"); return email; } },
     [path.join(root, "app/utils/flow-alert.server.js")]: { handleWishlistEvent: async input => { if (flowError) throw new Error("Flow down"); state.flow.push(input); return flowStatus; } },

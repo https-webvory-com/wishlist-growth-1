@@ -57,6 +57,12 @@ for (const [name, used, allowed] of [["Free", 0, false], ["Starter Annual", 1499
     else await assert.rejects(api.requireIntegrationAccess("a.myshopify.com"), error => error.status === 403);
   });
 }
+for (const [name, used, allowed] of [["Free", 0, false], ["Starter Annual", 1499, true], ["Starter Annual", 1500, true], ["Pro Monthly", 100000, true]]) {
+  test(`alerts keep running for paid plans over the save limit: ${name} at ${used} actions`, async () => {
+    const api = await load("app/utils/planLimit.server.js", { [path.join(root, "app/db.server.js")]: { default: { plan: { findUnique: async () => ({ planName: name, status: "ACTIVE" }) }, analytics: { count: async () => used } } } });
+    assert.equal(await api.hasAlertAccess("a.myshopify.com"), allowed);
+  });
+}
 for (const name of ["constructor", "toString", "Unknown", "Free"]) {
   test(`billing rejects unsupported plan ${name}`, async () => {
     const api = await load("app/billingPlanText/planDetails.js");
