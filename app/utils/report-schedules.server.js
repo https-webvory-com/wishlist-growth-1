@@ -16,7 +16,7 @@ export function validateReportSchedule(form, now = new Date()) {
 
 export async function runReportSchedules(shop, now = new Date()) {
   const settings = await db.settings.findUnique({ where: { shop } });
-  if (!settings?.shopifyFlowEnabled || !(await hasIntegrationAccess(shop))) return { disabled: true, accepted: 0, failed: 0 };
+  if (!settings?.shopifyFlowEnabled || !(await hasIntegrationAccess(shop, "pro"))) return { disabled: true, accepted: 0, failed: 0 };
   await db.reportSchedule.updateMany({ where: { shop, enabled: true, attempts: { gte: 5 }, lockedUntil: { lte: now } }, data: { enabled: false, lockedUntil: null, lastStatus: "failed" } });
   const base = new URL(env.SHOPIFY_APP_URL || "https://wishlistgrowth.webvory.com");
   const eligible = { shop, enabled: true, nextRunAt: { lte: now }, attempts: { lt: 5 }, OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] };

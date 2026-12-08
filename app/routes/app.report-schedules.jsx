@@ -23,7 +23,7 @@ export async function action({ request }) {
   if (intent === "create") config = validateReportSchedule(form);
   const enabling = intent === "create" ? config.enabled : intent === "toggle" && form.get("enabled") === "true";
   if (enabling) {
-    await requireIntegrationAccess(session.shop);
+    await requireIntegrationAccess(session.shop, "pro");
     const settings = await db.settings.findUnique({ where: { shop: session.shop } });
     if (!settings?.shopifyFlowEnabled) return { error: "Enable Shopify Flow in Settings or Recovery before enabling report dispatch." };
   }

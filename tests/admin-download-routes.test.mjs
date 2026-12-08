@@ -90,7 +90,7 @@ test("download resources preserve shop roles and keep original privacy exports a
   const auth = await load("app/utils/access.server.js", { [path.join(root, "app/db.server.js")]: { default: {} } });
   const context = { session: { shop: "fixture.myshopify.com" }, sessionToken: { sub: "42" } };
   for (const page of pages) for (const role of ["analyst", "support"]) {
-    const client = { teamMember: { count: async () => 1, findUnique: async () => ({ role }) }, auditEntry: { create: async () => {} } };
+    const client = { plan: { findUnique: async () => ({ planName: "Pro Monthly", status: "ACTIVE" }) }, teamMember: { count: async () => 1, findUnique: async () => ({ role }) }, auditEntry: { create: async () => {} } };
     const environment = { APP_ROADMAP_SHOPS: "fixture.myshopify.com" };
     const loader = async ({ request }) => { await auth.authorizeAdminContext(context, request, client, environment); return new Response("synthetic", { headers: { "Content-Disposition": 'attachment; filename="synthetic.csv"' } }); };
     const module = await load(`app/routes/app.${page}.download.jsx`, { [path.join(root, `app/routes/app.${page}.jsx`)]: { loader } });

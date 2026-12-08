@@ -17,7 +17,7 @@ export async function createMetaCampaignDraft(context, form, now = new Date()) {
   manager(context);
   if (!roadmapForShop(context.session.shop)) throw new Response("Campaigns are disabled for this store.", { status: 404 });
   const shop = context.session.shop, config = validateMetaCampaign(form, now), operator = adOAuthConfig("meta");
-  await requireIntegrationAccess(shop);
+  await requireIntegrationAccess(shop, "pro");
   return withWishlistLock(shop, async tx => {
     const connection = await tx.adConnection.findUnique({ where: { shop_provider: { shop, provider: "meta" } } });
     if (!connectionReady(connection, operator)) throw new Response("Connect Meta through provider sign-in before creating an ad draft.", { status: 409 });
@@ -58,7 +58,7 @@ export async function publishMetaCampaignDraft(context, id, now = new Date(), tr
   manager(context);
   const shop = context.session.shop;
   if (!roadmapForShop(shop)) throw new Response("Campaigns are disabled for this store.", { status: 404 });
-  await requireIntegrationAccess(shop);
+  await requireIntegrationAccess(shop, "pro");
   let row = await claimDraft(shop, id, now);
   try {
     const connection = await db.adConnection.findUnique({ where: { shop_provider: { shop, provider: "meta" } } }), config = adOAuthConfig("meta");

@@ -101,6 +101,7 @@ separate delivery paths; see the deployment section before publishing.
 | Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/analytics.css` (`pr-*` block; `pricing.css` removed 2026-12-07) | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
 | Plan price actually sent to Shopify | `app/billingPlanText/planDetails.js`, `app/shopify.server.js` | `text.js` also displays prices; keep all three consistent | Backend release; test using Shopify test billing |
+| Which pages each plan opens (Free/Starter/Pro), own stores free | `app/utils/plan-tiers.js` (page -> plan map), `app/utils/planLimit.server.js` (`FULL_ACCESS_STORES`, env `FULL_ACCESS_STORES`) | Checked for every `/app` request in `app/utils/access.server.js`; menu badges in `admin-navigation.js`; pricing banner `?locked=` | Backend release; open each page as a Free, Starter and Pro store |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
 | Shared admin look: Jost font, empty states, custom dropdown/date controls | `app/root.jsx`, `app/styles/global.css`, `app/components/EmptyState.js`, `app/components/CustomSelect.js`, `app/components/CustomDateTime.js` | Explanations and limitations stay on each screen, usually inside a collapsible `report-methodology` box; `tests/admin-markup.test.mjs` checks the important wording | Backend/admin release; check every report in empty and filled states and on narrow screens |
 | Dashboard (`/app`): headline numbers, trend chart, shopper journey, top products, recent activity, "Needs your attention", App overview and loading skeleton | `app/routes/app.analytics.jsx` (page), `app/utils/dashboard.server.js` (what each number counts), `app/routes/app.dashboard-data.jsx` (sends the numbers to the page), `app/styles/analytics.css` | The same route's loader calculates values; dates use consistent UTC text until hydration, then browser-local formatting | Backend release; compare figures, reload and refresh across time zones |
@@ -295,7 +296,16 @@ Current source settings, not a promise that these prices/limits will never chang
 | Starter Annual | USD 150 per year | 1,500 ADD events per month |
 | Pro Monthly | USD 39 per billing interval | Marketed as unlimited; implementation uses a high numeric cap |
 | Pro Annual | USD 390 per year | Marketed as unlimited; implementation uses a high numeric cap |
-| Custom Free / explicit VIP overrides | Special configuration | Check `planLimits.js` and `planLimit.server.js`; do not assume ordinary paid billing |
+| Custom Free / explicit VIP overrides | Special configuration | Check `planLimits.js` and `planLimit.server.js`; do not assume ordinary paid billing. Both count as Pro for pages |
+
+Pages by plan (2026-12-08, `app/utils/plan-tiers.js`): Free opens Dashboard, analytics,
+appearance, settings, billing, help and privacy pages; Starter adds Wishlist reports,
+Customers, Reminders and Email templates; Pro adds Campaigns, Customer value, Collection
+reports, Team, POS & Hydrogen, Agency, ads and Scheduled reports. A locked page opens
+Plans & billing instead. The owner's own stores are Pro without billing: the six
+domains in `planLimit.server.js` (TDO, TDO UK, Wholesale Dress Outlet, KO Couture,
+Immediate Apparel, Collection Filter) plus any listed in server env `FULL_ACCESS_STORES`
+(comma-separated `.myshopify.com` domains).
 
 Usage counts additions recorded in analytics, not merely the number of items currently
 in a list. Removing an item does not undo a previous ADD event. Paid access also affects
@@ -411,7 +421,8 @@ missing session: after 48 hours the store's saved app records are gone.
 | `app/billingPlanText/planDetails.js` | Recurring charge details and billing return URL |
 | `app/billingPlanText/planLimits.js` | Numeric usage allowances and lifetime/monthly types |
 | `app/utils/billing.server.js` | Reads the explicit test-billing switch |
-| `app/utils/planLimit.server.js` | Resolves plan/overrides, counts actions, and enforces integration eligibility |
+| `app/utils/planLimit.server.js` | Resolves plan/overrides (own stores in `FULL_ACCESS_STORES` plus env `FULL_ACCESS_STORES`), plan tier (`shopPlanTier`), counts actions, and enforces integration eligibility (`"pro"` for ads and scheduled reports) |
+| `app/utils/plan-tiers.js` | Plan -> Free/Starter/Pro tier and admin page -> required tier; shared by the server gate and the menu |
 | `app/utils/storefront.server.js` | Verifies Shopify app proxy context and derives trusted shop/customer identity |
 | `app/utils/wishlist-rules.js` | Input/identifier rules, bulk-import checks, stock-transition rules |
 | `app/utils/wishlist-store.server.js` | Database lock/transaction helper and guest/customer merging |
@@ -643,6 +654,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `customers.test.mjs` | Customers page: owner-only list, totals, groups, sort/paging, invalid params, search, Shopify outage fallback, details with live prices, PII-free export, render |
 | `report-schedules.test.mjs`, `gifts.test.mjs`, `guest-capture.test.mjs` | Schedule dispatch/auth/lifecycle, registry paid/refund uncertainty, native consent and per-shop opt-in capture |
 | `helpers/render-admin.mjs` | Shared actual-route SSR renderer for regression assertions and local preview |
+| `plan-tiers.test.mjs` | Pages by plan: Free/Starter/Pro redirects and 403s, own stores and env list, ad stop-only after a plan ends, Pro-only ads and scheduled reports, menu badges |
 | `admin-navigation.test.mjs` | All existing destinations remain reachable, permission-safe category entry points, roadmap/plan filtering, direct-page matching and rendered accessible category navigation |
 | `preview-roadmap.mjs` | Localhost-only synthetic UI/browser fixtures; never connects to real stores or providers |
 | `preview-core.mjs` | Localhost-only actual theme-asset fixture for sharing overlays, clipboard/device denials, exact prices, outages and imports over 100 variants; run `node tests/preview-core.mjs` |
@@ -9010,3 +9022,97 @@ passed.
 
 Not done: not committed, pushed or deployed. A real uninstall, reinstall and privacy
 request on a test store is still needed (BACKEND_PLAN Step 7).
+
+## 2026-12-08: A store given Custom Free keeps it after uninstall (local, designer branch)
+
+Problem: `deactivateShop` (uninstall) marked every plan row cancelled. A store the app
+owner had given "Custom Free" would lose it on uninstall and come back as Free.
+
+After (backend only): uninstall cancels only paid plans (`planName` not "Free" or
+"Custom Free"). Note: the Step 4 entry above says "not committed"; it was pushed to
+designer later in commit `3f273ab`.
+
+Files: `app/utils/privacy.server.js`; test added in `tests/shop-uninstall.test.mjs`.
+Checks: `npm run lint` passed, `npm test` 778 of 778 passed.
+
+## 2026-12-08: Pages opened by plan - Free, Starter, Pro (local, designer branch)
+
+Problem: every installed store could open every admin page whatever its plan. Only the
+alert features (and the ad and report-schedule actions) checked for a paid plan, and
+"paid" meant Starter or Pro alike. The owner's own stores are free through a list in the
+code, and adding another store meant a code change.
+
+Decision (owner, 2026-12-08, "Mera suggestion"):
+- Free: Dashboard and basic wishlist analytics, Appearance, Features, Alerts &
+  integrations page, Plans & billing, Help, Data requests, Stores, Data retention, Audit.
+- Starter: also Wishlist reports, Customers, Reminders, Email templates, stock and price
+  alerts, Klaviyo.
+- Pro: also Campaigns (and Profit & ROI), Customer value, Collection reports, Team,
+  POS & Hydrogen, Agency, Ad audiences, Ad campaigns, Scheduled reports.
+- The owner's own stores and "Custom Free" stores count as Pro.
+
+After:
+- Admin frontend:
+  - The menu still shows locked pages, with a small "Starter" or "Pro" badge.
+  - Opening a locked page goes to Plans & billing with a banner naming the plan it needs.
+  - Plans & billing lists what each plan opens. The newer pages are listed only for
+    stores that have them (roadmap rollout).
+- Backend:
+  - One check in `authorizeAdminContext` (`app/utils/access.server.js`) runs for every
+    `/app` page and action.
+  - Opening a locked page redirects to `/app/pricing?locked=starter|pro`. The redirect
+    keeps `shop`, `host`, `embedded` and `locale`.
+  - Saving on a locked page, or downloading from it, answers 403.
+  - Ads stay stoppable after a plan ends. A store with a Meta campaign or an ad
+    connection can still open Ad campaigns and Ad audiences, pause or refresh a campaign,
+    and delete a connection. It cannot start, budget or sync anything.
+  - Ads (connect, create, activate, budget, audience sync) and Scheduled reports now need
+    Pro (`requireIntegrationAccess(shop, "pro")`), also in the background worker.
+    Starter stores' audience sync only removes members.
+  - More own stores can be added without a code change: set server env
+    `FULL_ACCESS_STORES` to a comma-separated list of `.myshopify.com` domains. It is
+    added to the two built-in domains, never replaces them.
+- Storefront, customer-account extension, database: no change. No migration.
+- External services: none. Shopify billing is unchanged.
+
+Effect on live stores once released: Free stores lose Customers and Email templates.
+These were open to every store before (original pages). Starter stores lose the Pro
+pages. Check with the owner before release that this is still wanted.
+
+Limits:
+- A store that drops from Pro keeps its Team roles; they are still enforced, but Team
+  can only be changed again on Pro.
+- Storefront API routes (POS, Hydrogen, push) are not tier-checked here. They follow
+  their existing checks.
+
+Files:
+- New `app/utils/plan-tiers.js` (plan -> tier and page -> tier map).
+- `app/utils/access.server.js`, `app/utils/planLimit.server.js` (`isFullAccessStore`,
+  `shopPlanTier`, tier in `hasIntegrationAccess`/`requireIntegrationAccess`).
+- `app/utils/admin-navigation.js`, `app/routes/app.jsx`,
+  `app/styles/admin-navigation.css`.
+- `app/routes/app.pricing.jsx`, `app/billingPlanText/text.js`.
+- `app/routes/app.advertising.jsx`, `app/routes/app.report-schedules.jsx`,
+  `app/utils/ad-campaigns.server.js`, `app/utils/meta-campaign-assets.server.js`,
+  `app/utils/meta-campaign-controls.server.js`, `app/utils/ad-sync.server.js`,
+  `app/utils/report-schedules.server.js`.
+
+Tests:
+- New `tests/plan-tiers.test.mjs`.
+- Plan mocks added in `tests/access-and-retention.test.mjs`,
+  `tests/admin-download-routes.test.mjs`, `tests/meta-campaign-controls.test.mjs` and
+  `tests/helpers/render-admin.mjs`.
+
+Checks run: `npm run lint` passed, `npm run typecheck` passed, `npm test` 785 of 785
+passed, `npm run build` passed. No schema change.
+
+Not done: not committed, pushed or deployed. Still to check on a test store: a Free,
+Starter and Pro store opening each page, and the menu badges.
+
+Update (same day): the owner asked for full access on all their stores. The built-in
+list in `app/utils/planLimit.server.js` is now TDO (`thedressoutlet`), TDO UK
+(`thedressoutletuk`), Wholesale Dress Outlet (`wholesaledressoutlet`), KO Couture
+(`discountdresses`), Immediate Apparel (`immediateapparel`) and Collection Filter
+(`collection-filter-pro`), all `.myshopify.com`. The domains came from the TDO dashboard
+store list and the repo. Every other store follows its billing plan. Test updated in
+`tests/plan-tiers.test.mjs`.

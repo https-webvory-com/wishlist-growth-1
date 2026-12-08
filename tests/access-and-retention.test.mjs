@@ -6,6 +6,8 @@ import path from "node:path";
 import { createRequestHandler } from "react-router";
 
 async function accessModule() { return load("app/utils/access.server.js", { [path.join(root, "app/db.server.js")]: { default: {} } }); }
+// These tests are about roles and rollout; the store is on Pro so plan tiers allow every page.
+const PRO = { findUnique: async () => ({ planName: "Pro Monthly", status: "ACTIVE" }) };
 const context = { session: { shop: "a.myshopify.com", isOnline: false, userId: "999" }, sessionToken: { sub: "42" } };
 
 test("role matrix grants explicit privileges and rejects inherited object names", () => {
@@ -26,7 +28,7 @@ test("offline installer IDs never impersonate the current Shopify staff member",
 });
 test("roadmap admin pages reject direct requests while original pages stay available", async () => {
   const api = await accessModule();
-  const db = { teamMember: { count: async () => 0 }, auditEntry: { create: async () => {} } };
+  const db = { plan: PRO, teamMember: { count: async () => 0 }, auditEntry: { create: async () => {} } };
   for (const path of ["/app/reports", "/app/recovery", "/app/campaigns", "/app/team", "/app/customer-value", "/app/branding"]) {
     await assert.rejects(api.authorizeAdminContext(context, new Request(`https://app.test${path}`), db, {}), error => error.status === 404);
   }
@@ -38,7 +40,7 @@ test("roadmap admin pages reject direct requests while original pages stay avail
 
 test("store-specific rollout opens authenticated routes while preserving role restrictions", async () => {
   const api = await accessModule();
-  const db = { teamMember: { count: async () => 0 }, auditEntry: { create: async () => {} } };
+  const db = { plan: PRO, teamMember: { count: async () => 0 }, auditEntry: { create: async () => {} } };
   const request = new Request("https://app.test/app/reports?shop=spoof.myshopify.com");
   const environment = { APP_ROADMAP_SHOPS: "a.myshopify.com" };
   assert.equal((await api.authorizeAdminContext(context, request, db, environment)).access.role, "legacy");
@@ -51,7 +53,7 @@ test("real client data navigation normalizes route URLs and preserves analyst/su
   const api = await accessModule();
   for (const role of ["analyst", "support"]) for (const page of ["reports", "customers"]) {
     let loaderPath;
-    const client = { teamMember: { count: async () => 1, findUnique: async () => ({ role }) }, auditEntry: { create: async () => {} } };
+    const client = { plan: PRO, teamMember: { count: async () => 1, findUnique: async () => ({ role }) }, auditEntry: { create: async () => {} } };
     const loader = async ({ request }) => {
       loaderPath = new URL(request.url).pathname;
       await api.authorizeAdminContext(context, request, client, { APP_ROADMAP_SHOPS: context.session.shop });
@@ -69,13 +71,13 @@ test("real client data navigation normalizes route URLs and preserves analyst/su
 });
 for (const path of ["/app/settings", "/APP/SETTINGS", "/%61pp/settings", "/app/%73ettings", "/app//settings"]) test(`role checks cannot be bypassed through path spelling: ${path}`, async () => {
   const api = await accessModule(); const audits = [];
-  const db = { teamMember: { count: async () => 1, findUnique: async query => { assert.equal(query.where.shop_staffId.shop, "a.myshopify.com"); return { role: "analyst" }; } }, auditEntry: { create: async query => audits.push(query.data) } };
+  const db = { plan: PRO, teamMember: { count: async () => 1, findUnique: async query => { assert.equal(query.where.shop_staffId.shop, "a.myshopify.com"); return { role: "analyst" }; } }, auditEntry: { create: async query => audits.push(query.data) } };
   await assert.rejects(api.authorizeAdminContext(context, new Request(`https://app.test${path}`), db, {}), error => error.status === 403);
   assert.equal(audits[0].action, "access_denied"); assert.equal(audits[0].actor, "42");
 });
 test("owner bootstrap is operator-bound and no first visitor is promoted", async () => {
   const api = await accessModule(); let seeded = false;
-  const db = { teamMember: { count: async () => 0, upsert: async query => { assert.equal(query.create.staffId, "42"); seeded = true; }, findUnique: async () => ({ role: "owner" }) }, auditEntry: { create: async () => {} } };
+  const db = { plan: PRO, teamMember: { count: async () => 0, upsert: async query => { assert.equal(query.create.staffId, "42"); seeded = true; }, findUnique: async () => ({ role: "owner" }) }, auditEntry: { create: async () => {} } };
   const request = new Request("https://app.test/app/settings");
   const legacy = await api.authorizeAdminContext(context, request, db, {}); assert.equal(legacy.access.role, "legacy"); assert.equal(seeded, false);
   const owner = await api.authorizeAdminContext(context, request, db, { APP_TEAM_OWNER_SHOP: "a.myshopify.com", APP_TEAM_OWNER_STAFF_ID: "42" });
@@ -83,7 +85,7 @@ test("owner bootstrap is operator-bound and no first visitor is promoted", async
 });
 test("audit attempts omit query strings, request bodies and secret credentials", async () => {
   const api = await accessModule(); let row;
-  const db = { teamMember: { count: async () => 1, findUnique: async () => ({ role: "admin" }) }, auditEntry: { create: async input => { row = input.data; } } };
+  const db = { plan: PRO, teamMember: { count: async () => 1, findUnique: async () => ({ role: "admin" }) }, auditEntry: { create: async input => { row = input.data; } } };
   await api.authorizeAdminContext(context, new Request("https://app.test/app/settings?private=test-query-secret", { method: "POST", body: "apiKey=test-body-secret" }), db, {});
   assert.equal(row.action, "admin_request_attempt"); assert.ok(!JSON.stringify(row).includes("test-query-secret")); assert.ok(!JSON.stringify(row).includes("test-body-secret"));
 });

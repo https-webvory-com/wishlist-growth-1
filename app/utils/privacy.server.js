@@ -138,7 +138,8 @@ export async function deactivateShop(shop, now = new Date()) {
     await tx.productAlertJob.updateMany({ where: { shop, status: { in: ["pending", "sending"] } }, data: { status: "skipped", lockedUntil: null } });
     await tx.recoveryJob.updateMany({ where: { shop, status: { in: ["pending", "sending"] } }, data: { status: "skipped", lockedUntil: null } });
     await tx.reportSchedule.updateMany({ where: { shop }, data: { enabled: false } });
-    await tx.plan.updateMany({ where: { shop }, data: { status: "CANCELLED" } });
+    // Only paid plans end with the uninstall; a store given "Custom Free" keeps it.
+    await tx.plan.updateMany({ where: { shop, planName: { notIn: ["Free", "Custom Free"] } }, data: { status: "CANCELLED" } });
     await tx.uninstalledShop.upsert({ where: { shop }, create: { shop, uninstalledAt: now }, update: { uninstalledAt: now } });
     await tx.session.deleteMany({ where: { shop } });
   }, TX_OPTIONS);

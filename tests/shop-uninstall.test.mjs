@@ -13,6 +13,7 @@ function memoryDb(tables) {
   const matches = (row, where = {}) => Object.entries(where).every(([key, value]) => {
     if (key === "OR") return value.some(option => matches(row, option));
     if (value && typeof value === "object" && "in" in value) return Array.from(value.in).includes(row[key]);
+    if (value && typeof value === "object" && "notIn" in value) return !Array.from(value.notIn).includes(row[key]);
     return row[key] === value;
   });
   const table = name => ({
@@ -132,4 +133,11 @@ test("a store that installed the app again keeps its data; only the marker goes"
   assert.equal(response.status, 200);
   assert.equal(calls.redacted.length, 0);
   assert.equal(calls.markerRemoved, true);
+});
+
+test("a store given Custom Free keeps it after uninstall and reinstall", async () => {
+  const { db, state } = memoryDb({ plan: [{ id: "p1", shop: SHOP, planName: "Custom Free", status: "ACTIVE" }], session: [], uninstalledShop: [], adConnection: [], adCampaignDraft: [], adOAuthAttempt: [], adMembership: [], adConsent: [], stockAlertJob: [], priceDropDigestItem: [], recoveryJob: [], productAlertJob: [], reportSchedule: [] });
+  const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: db } });
+  await api.deactivateShop(SHOP);
+  assert.equal(state.plan[0].status, "ACTIVE");
 });

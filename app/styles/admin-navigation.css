@@ -70,6 +70,18 @@
 
 .admin-tabs__link[aria-current="page"]::after { background: #4f46e5; }
 
+/* Plan a locked page needs ("Starter" or "Pro"); opening it shows Plans & billing. */
+.admin-tabs__lock {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
 .admin-tabs__link:focus-visible {
   outline: 2px solid #4f46e5;
   outline-offset: -2px;

@@ -1,4 +1,6 @@
 import { checkPlanLimit } from "../utils/planLimit.server";
+import { roadmapForShop } from "../utils/rollout.server";
+import { TIER_LABELS } from "../utils/plan-tiers";
 import { isTestBilling } from "../utils/billing.server";
 import { useLoaderData, useFetcher } from "react-router";
 import { authenticate } from "../shopify.server";
@@ -57,6 +59,9 @@ export const loader = async ({ request }) => {
       hasPlan: true,
       shop,
       limitStatus,
+      roadmapFeaturesEnabled: roadmapForShop(shop),
+      // Set when a page the plan does not include sent the merchant here (access.server.js).
+      locked: TIER_LABELS[new URL(request.url).searchParams.get("locked")] || null,
     };
   } catch (e) {
     console.error("[Billing] Check failed:", e);
@@ -145,7 +150,7 @@ export const action = async ({ request }) => {
 
 // ─── Component ───────────────────────────────────────────────────────────────
 export default function Pricing() {
-  const { currentPlan, hasPlan, limitStatus } = useLoaderData();
+  const { currentPlan, hasPlan, limitStatus, roadmapFeaturesEnabled, locked } = useLoaderData();
   const upgradeFetcher = useFetcher();
   const cancelFetcher = useFetcher();
 
@@ -205,6 +210,7 @@ export default function Pricing() {
           <p className="dashboard-subtitle">See your plan and how much of it you have used. Change plan any time; billing goes through your Shopify invoice.</p>
         </div></div>
         {upgradeFetcher.data?.error && <s-banner tone="critical">{upgradeFetcher.data.error}</s-banner>}
+        {locked && <s-banner tone="info" heading={`That page is part of the ${locked} plan`}>Upgrade to {locked} or higher below to open it. Your current pages and data stay as they are.</s-banner>}
 
         <section className={`table-card rp-card pr-current ${tone}`}>
           <div className="pr-current-plan">
@@ -251,7 +257,7 @@ export default function Pricing() {
                 <div className="ag-tags pr-pills"><span className="st-chip">{plan.limit}</span>{plan.trialDays && <span className="st-chip is-ok">{plan.trialDays}</span>}</div>
                 <ul className="pr-features">
                   {!isFree && <li className="pr-features-intro">Everything in {planData[index - 1]?.title}, plus:</li>}
-                  {plan.features.map(feature => <li key={feature}><span aria-hidden="true">✓</span>{feature}</li>)}
+                  {[...plan.features, ...(roadmapFeaturesEnabled ? plan.roadmapFeatures || [] : [])].map(feature => <li key={feature}><span aria-hidden="true">✓</span>{feature}</li>)}
                 </ul>
                 <div className="pr-action">
                   {isCurrent && !isFree ? (

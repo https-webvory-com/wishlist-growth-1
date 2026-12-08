@@ -15,7 +15,7 @@ export async function renderAdmin(route, data, actionData = null, { clientLinks 
     "@shopify/app-bridge-react": { useAppBridge: () => ({ toast: { show() {} } }) },
     [path.join(root, "app/shopify.server.js")]: { authenticate: {}, unauthenticated: {} },
     [path.join(root, "app/db.server.js")]: { default: {} },
-    [path.join(root, "app/utils/planLimit.server.js")]: { checkPlanLimit() {}, requireIntegrationAccess() {}, hasIntegrationAccess() {}, hasAlertAccess() {}, requireAlertAccess() {} },
+    [path.join(root, "app/utils/planLimit.server.js")]: { checkPlanLimit() {}, requireIntegrationAccess() {}, hasIntegrationAccess() {}, hasAlertAccess() {}, requireAlertAccess() {}, shopPlanTier: async () => "pro" },
     "../styles/settings.css?url": { default: "settings.css" }, "../styles/ad-campaigns.css?url": { default: "ad-campaigns.css" }, "../styles/analytics.css?url": { default: "analytics.css" },
     "../styles/admin-navigation.css?url": { default: "admin-navigation.css" },
     "@shopify/shopify-app-react-router/server": { boundary: { headers: () => ({}) } },
