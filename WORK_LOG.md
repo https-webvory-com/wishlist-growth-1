@@ -8430,3 +8430,14 @@ events for the two subscribed customers have status `sent`, the subscribed test 
 has the wishlist metafields (35.00 -> 32.00, no optional link keys), and the unsubscribed
 test customer got no event and no metafields (observed). Not checked: the Flow run
 history and the email in the inbox (depends on the dev store's Flow workflow).
+
+
+## 2026-12-08: Consent, Flow empty-link and SQLite fixes released to main (observed)
+
+Release commit `224c1c1` on `main` (from designer `d260a0e`), pushed 16:24 IST. Checks in
+the release copy: `npm ci`, `prisma generate`, lint, typecheck, `npm test` 727/727, build
+passed. The live server answered 502 for about a minute during the container swap, then
+served a new build at 16:29 IST (`/assets/manifest-4e666dcf.js`); its Settings bundle has
+"subscribed to email marketing" and its FAQ bundle has "have not unsubscribed from
+wishlist emails" (observed). The Actions run itself was not viewed (private repository).
+Not yet checked on a live store: a Flow product alert after this deploy.
