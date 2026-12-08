@@ -952,6 +952,35 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:72df61eb419c005c919392c63b2d850c41e1e950 -->
+### Push 72df61e: recorded 2026-12-08T12:04:17.029Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/72df61eb419c005c919392c63b2d850c41e1e950).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/2ccc1c6862af4a918f19500f12a8b0a4a7f0029e...72df61eb419c005c919392c63b2d850c41e1e950).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [72df61e](https://github.com/https-webvory-com/wishlist-growth-1/commit/72df61eb419c005c919392c63b2d850c41e1e950) Merge branch 'designer' of https://github.com/https-webvory-com/wishlist-growth-1 into designer
+- [c37cfbb](https://github.com/https-webvory-com/wishlist-growth-1/commit/c37cfbbdb3dc0cc6697c08c86e9f91d6fdf40565) Database speed: Analytics indexes and a lighter plan check
+- [d97828b](https://github.com/https-webvory-com/wishlist-growth-1/commit/d97828b495b42123c5fc0f09ff5243742b803fcd) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [BACKEND\_PLAN.md](<BACKEND_PLAN.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/api.plan-status.jsx](<app/routes/api.plan-status.jsx>).
+- Changed: [app/utils/planLimit.server.js](<app/utils/planLimit.server.js>).
+- Added: [prisma/migrations/20261208140000\_analytics\_indexes/migration.sql](<prisma/migrations/20261208140000_analytics_indexes/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/rules-and-plans.test.mjs](<tests/rules-and-plans.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:2ccc1c6862af4a918f19500f12a8b0a4a7f0029e -->
 ### Push 2ccc1c6: recorded 2026-12-08T11:58:23.350Z
 
