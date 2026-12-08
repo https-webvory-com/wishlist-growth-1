@@ -51,7 +51,7 @@ jobs:
             docker stop wishlist-growth >/dev/null
             docker rename wishlist-growth "$previous"
             replaced=true
-            docker run -d --name wishlist-growth --restart always --log-driver json-file --log-opt max-size=10m --log-opt max-file=3 -p 3000:3000 --env-file .env "$image" >/dev/null
+            docker run -d --name wishlist-growth --restart always --log-driver json-file --log-opt max-size=10m --log-opt max-file=3 -p 3000:3000 --env-file .env -e APP_ROADMAP_ALL_SHOPS=true "$image" >/dev/null
             healthy=false
             for attempt in $(seq 1 30); do
               if docker exec wishlist-growth node -e "fetch('http://127.0.0.1:3000/auth/login',{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then healthy=true; break; fi
@@ -60,4 +60,6 @@ jobs:
             test "$healthy" = true
             docker exec wishlist-growth node scripts/check-release-readiness.mjs --shop collection-filter-pro.myshopify.com
             committed=true
+            # Never keep the old container: with --restart always it comes back after a server restart.
+            docker rm -f "$previous" >/dev/null 2>&1 || true
             echo 'Verification store enabled; merchant messaging and advertising remain disabled.'

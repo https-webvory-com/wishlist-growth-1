@@ -124,6 +124,12 @@ jobs:
 
           docker rm wishlist-growth || true
 
+          # Containers left by older rollout scripts (wishlist-growth-*) keep
+          # --restart always and can take port 3000 back after a server restart.
+          for old in $(docker ps -aq --filter "name=^wishlist-growth-"); do
+            docker rm -f "$old" || true
+          done
+
 
           # Run new container
           docker run -d \
