@@ -964,6 +964,41 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:3f273ab6c23b1798abae2909828f25868d0e17ad -->
+### Push 3f273ab: recorded 2026-12-08T12:11:16.271Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/3f273ab6c23b1798abae2909828f25868d0e17ad).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/72df61eb419c005c919392c63b2d850c41e1e950...3f273ab6c23b1798abae2909828f25868d0e17ad).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [3f273ab](https://github.com/https-webvory-com/wishlist-growth-1/commit/3f273ab6c23b1798abae2909828f25868d0e17ad) Merge branch 'designer' of https://github.com/https-webvory-com/wishlist-growth-1 into designer
+- [3c1679d](https://github.com/https-webvory-com/wishlist-growth-1/commit/3c1679dac356a390ec5aa99d31bd7b447f35f38b) Uninstall keeps data until shop/redact; batched shop deletion; fix duplicate index
+- [eb11be8](https://github.com/https-webvory-com/wishlist-growth-1/commit/eb11be8b0a41745699b2056dc8ca108bdeb80f95) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [BACKEND\_PLAN.md](<BACKEND_PLAN.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/internal.jobs.jsx](<app/routes/internal.jobs.jsx>).
+- Changed: [app/routes/webhooks.app.uninstalled.jsx](<app/routes/webhooks.app.uninstalled.jsx>).
+- Changed: [app/utils/privacy.server.js](<app/utils/privacy.server.js>).
+- Added: [prisma/migrations/20261208150000\_uninstalled\_shop/migration.sql](<prisma/migrations/20261208150000_uninstalled_shop/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [tests/customer-and-privacy.test.mjs](<tests/customer-and-privacy.test.mjs>).
+- Changed: [tests/forecast-scheduler.test.mjs](<tests/forecast-scheduler.test.mjs>).
+- Changed: [tests/review-fixes.test.mjs](<tests/review-fixes.test.mjs>).
+- Changed: [tests/route-boundaries.test.mjs](<tests/route-boundaries.test.mjs>).
+- Added: [tests/shop-uninstall.test.mjs](<tests/shop-uninstall.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:72df61eb419c005c919392c63b2d850c41e1e950 -->
 ### Push 72df61e: recorded 2026-12-08T12:04:17.029Z
 
