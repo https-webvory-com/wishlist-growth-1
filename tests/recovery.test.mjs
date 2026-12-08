@@ -96,7 +96,7 @@ test("removal emits its Klaviyo event once without blocking ordinary wishlist re
   f.db.plan.findUnique = async () => ({ planName: "Starter Monthly", status: "ACTIVE" });
   f.db.settings.findUnique = async () => ({ klaviyoPrivateKey: "test-only" });
   const original = f.admin.graphql;
-  f.admin.graphql = async query => query.includes("getCustomer") ? { json: async () => ({ data: { customer: { email: "test@example.test" } } }) } : original(query);
+  f.admin.graphql = async query => query.includes("getCustomer") ? { json: async () => ({ data: { customer: { email: "test@example.test", emailMarketingConsent: { marketingState: "SUBSCRIBED" } } } }) } : original(query);
   f.mocks[path.join(root, "app/utils/klaviyo.server.js")] = { trackKlaviyoEvent: async (_key, _email, event) => { events.push(event); return true; } };
   const api = await load("app/routes/api.wishlist.jsx", f.mocks);
   await api.action({ request: f.request({}) });

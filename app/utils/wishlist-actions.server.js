@@ -1,7 +1,7 @@
 import { data } from "react-router";
 import { unauthenticated } from "../shopify.server";
 import db from "../db.server";
-import { GET_CUSTOMER_EMAIL } from "../graphQl/query";
+import { marketingEmail } from "./email-consent.server";
 import { trackKlaviyoEvent } from "./klaviyo.server";
 import { triggerShopifyFlowEvent } from "./flow.server";
 import { privateHeaders } from "./storefront.server";
@@ -10,16 +10,17 @@ import { validateWishlistInput } from "./wishlist-rules";
 import { findOrMergeWishlist, withWishlistLock } from "./wishlist-store.server";
 import { recoverySchedule } from "./recovery-schedule";
 import { roadmapForShop } from "./rollout.server.js";
-async function handleKlaviyoTracking(shop, customerId, eventName, properties) {
+import { createManySkippingDuplicates } from "./create-many.server.js";
+// Klaviyo events and Flow triggers are sent only for shoppers subscribed to email
+// marketing who have not unsubscribed in the app (see marketingEmail).
+async function handleKlaviyoTracking(shop, customerId, wishlistId, eventName, properties) {
   if (!customerId) return;
   try {
     if (!(await hasIntegrationAccess(shop))) return;
     const settings = await db.settings.findUnique({ where: { shop } });
     if (settings?.klaviyoPrivateKey) {
       const { admin } = await unauthenticated.admin(shop);
-      const response = await admin.graphql(GET_CUSTOMER_EMAIL, { variables: { id: `gid://shopify/Customer/${customerId}` } });
-      const json = await response.json();
-      const email = json.data?.customer?.email;
+      const email = await marketingEmail(admin, customerId, wishlistId);
 
       if (email) {
         await trackKlaviyoEvent(settings.klaviyoPrivateKey, email, eventName, properties);
@@ -30,16 +31,14 @@ async function handleKlaviyoTracking(shop, customerId, eventName, properties) {
   }
 }
 
-async function handleShopifyFlowTracking(shop, customerId, handle, payload) {
+async function handleShopifyFlowTracking(shop, customerId, wishlistId, handle, payload) {
   if (!customerId) return;
   try {
     if (!(await hasIntegrationAccess(shop))) return;
     const settings = await db.settings.findUnique({ where: { shop } });
     if (settings?.shopifyFlowEnabled) {
       const { admin } = await unauthenticated.admin(shop);
-      const response = await admin.graphql(GET_CUSTOMER_EMAIL, { variables: { id: `gid://shopify/Customer/${customerId}` } });
-      const json = await response.json();
-      const email = json.data?.customer?.email;
+      const email = await marketingEmail(admin, customerId, wishlistId);
 
       if (email) {
         await triggerShopifyFlowEvent(admin, handle, { ...payload, customerEmail: email });
@@ -108,7 +107,7 @@ export async function wishlistAction(request, { shop, customerId, admin }) {
         if (pending.length > limit.remaining) throw new Response("Wishlist plan limit reached", { status: 403 });
         for (const item of pending) {
           const saved = await tx.wishlistItem.create({ data: { ...item, wishlistId: wishlist.id, status: "added" } });
-          if (recovery?.recoveryEnabled && (customerId || recovery.guestRecoveryEnabled && !["twilio", "push"].includes(recovery.recoveryProvider))) await tx.recoveryJob.createMany({ data: recoverySchedule(shop, saved.id), skipDuplicates: true });
+          if (recovery?.recoveryEnabled && (customerId || recovery.guestRecoveryEnabled && !["twilio", "push"].includes(recovery.recoveryProvider))) await createManySkippingDuplicates(tx.recoveryJob, recoverySchedule(shop, saved.id));
           await tx.analytics.create({ data: { shop, wishlistId: wishlist.id, eventType: "ADD", productId: item.productId, variantId: item.variantId } });
           added.push(item);
         }
@@ -128,19 +127,19 @@ export async function wishlistAction(request, { shop, customerId, admin }) {
     });
     await syncCustomerWishlistMetafield(shop, customerId);
     for (const item of result.removed) {
-      await handleKlaviyoTracking(shop, customerId, "Removed from Wishlist", { productId: item.productId, variantId: item.variantId, title: item.variantItem?.product_title || "" });
+      await handleKlaviyoTracking(shop, customerId, result.wishlist.id, "Removed from Wishlist", { productId: item.productId, variantId: item.variantId, title: item.variantItem?.product_title || "" });
     }
     for (const item of result.added) {
-      await handleKlaviyoTracking(shop, customerId, "Added to Wishlist", { productId: item.productId, variantId: item.variantId, title: item.variantItem.product_title });
-      await handleShopifyFlowTracking(shop, customerId, "added-to-wishlist", {
+      await handleKlaviyoTracking(shop, customerId, result.wishlist.id, "Added to Wishlist", { productId: item.productId, variantId: item.variantId, title: item.variantItem.product_title });
+      await handleShopifyFlowTracking(shop, customerId, result.wishlist.id, "added-to-wishlist", {
         customer_id: Number(customerId), product_id: Number(item.productId),
         productId: item.productId, variantId: item.variantId,
         productTitle: item.variantItem.product_title, variantTitle: item.variantItem.variant_title,
       });
     }
     if (body.status === "cart_add" && result.wishlist.items.some(item => item.variantId === inputs[0].variantId)) {
-      await handleKlaviyoTracking(shop, customerId, "Wishlist Item to Cart", { variantId: inputs[0].variantId, shop });
-      await handleShopifyFlowTracking(shop, customerId, "wishlist-item-to-cart", { customer_id: Number(customerId), variantId: inputs[0].variantId });
+      await handleKlaviyoTracking(shop, customerId, result.wishlist.id, "Wishlist Item to Cart", { variantId: inputs[0].variantId, shop });
+      await handleShopifyFlowTracking(shop, customerId, result.wishlist.id, "wishlist-item-to-cart", { customer_id: Number(customerId), variantId: inputs[0].variantId });
     }
     return data({ success: true, status: body.status, items: result.wishlist.items, wishlistId: result.wishlist.id }, { headers: privateHeaders });
   } catch (error) {

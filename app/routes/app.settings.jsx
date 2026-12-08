@@ -136,7 +136,7 @@ export default function Settings() {
         <Form method="post" className="st-form">
           <fieldset disabled={locked} className="st-fieldset">
             <section className="table-card rp-card">
-              <div className="card-title-bar"><div><h2 className="panel-title">Alerts</h2><p className="rp-sub">Sent to signed-in shoppers who saved the product. Switches save by themselves.</p></div></div>
+              <div className="card-title-bar"><div><h2 className="panel-title">Alerts</h2><p className="rp-sub">Sent only to signed-in shoppers who saved the product and are subscribed to email marketing. Switches save by themselves.</p></div></div>
               <div className="xp-list">
                 {ALERTS.map(item => (
                   <label key={item.name} className={`xp-feature${on[item.name] ? " is-on" : ""}`} htmlFor={item.name}>

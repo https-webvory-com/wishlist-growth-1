@@ -4,6 +4,7 @@ import { withWishlistLock } from "./wishlist-store.server";
 import { triggerShopifyFlowEvent } from "./flow.server";
 import { hasIntegrationAccess } from "./planLimit.server";
 import { recoverySchedule } from "./recovery-schedule";
+import { createManySkippingDuplicates } from "./create-many.server.js";
 export const emailDigest = email => createHash("sha256").update(String(email || "").trim().toLowerCase()).digest("hex");
 export const guestRecoveryAvailable = settings => Boolean(settings?.guestRecoveryEnabled && settings.recoveryEnabled && settings.shopifyFlowEnabled && !["twilio", "push"].includes(settings.recoveryProvider));
 export async function requestGuestRecovery(shop, admin, sessionId, email, now = new Date()) {
@@ -44,7 +45,7 @@ export async function confirmGuestRecovery(shop, admin, token, signedCustomerId,
     await tx.wishlist.update({ where: { id: owner.id }, data: { sessionId } });
     const values = { shop, customerId: proof.customerId, emailHash: proof.emailHash, verifiedAt: now, expiresAt: new Date(now.getTime() + 90 * 86400000) };
     await tx.guestRecovery.upsert({ where: { wishlistId: owner.id }, create: { wishlistId: owner.id, ...values }, update: values });
-    if (owner.items.length) await tx.recoveryJob.createMany({ data: owner.items.flatMap(item => recoverySchedule(shop, item.id, now).map(job => ({ ...job, createdAt: now }))), skipDuplicates: true });
+    if (owner.items.length) await createManySkippingDuplicates(tx.recoveryJob, owner.items.flatMap(item => recoverySchedule(shop, item.id, now).map(job => ({ ...job, createdAt: now }))));
     return { sessionId };
   });
 }

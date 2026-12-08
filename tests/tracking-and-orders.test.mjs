@@ -5,17 +5,18 @@ import { fixture, load, root } from "./helpers/modules.mjs";
 
 const dbPath = path.join(root, "app/db.server.js");
 const shopifyPath = path.join(root, "app/shopify.server.js");
-for (const mode of ["paid add", "paid cart", "no email", "email failure", "metafield failure", "klaviyo outage", "flow outage"]) {
+for (const mode of ["paid add", "paid cart", "no email", "email failure", "not subscribed", "app opt-out", "metafield failure", "klaviyo outage", "flow outage"]) {
   test(`wishlist tracking ${mode}`, async () => {
     const f = fixture();
     const calls = { klaviyo: [], flow: [] };
     f.db.plan.findUnique = async () => ({ planName: "Starter Monthly", status: "ACTIVE" });
     f.db.settings.findUnique = async () => ({ klaviyoPrivateKey: "pk_private", klaviyoPublicId: "public", shopifyFlowEnabled: true });
+    if (mode === "app opt-out") f.db.emailPreference.findUnique = async () => ({ subscribed: false });
     const original = f.admin.graphql;
     f.admin.graphql = async (...args) => {
       if (args[0].includes("getCustomer")) {
         if (mode === "email failure") throw new Error("Shopify offline");
-        return { json: async () => ({ data: { customer: { email: mode === "no email" ? null : "a@example.test" } } }) };
+        return { json: async () => ({ data: { customer: { email: mode === "no email" ? null : "a@example.test", emailMarketingConsent: { marketingState: mode === "not subscribed" ? "NOT_SUBSCRIBED" : "SUBSCRIBED" } } } }) };
       }
       if (mode === "metafield failure" && args[0].includes("metafieldsSet")) throw new Error("Metafields offline");
       return original(...args);
@@ -31,7 +32,7 @@ for (const mode of ["paid add", "paid cart", "no email", "email failure", "metaf
     const added = await api.action({ request: f.request({}) });
     assert.equal(added.data.success, true);
     if (mode === "paid cart") await api.action({ request: f.request({ status: "cart_add" }) });
-    const hasEmail = !["no email", "email failure"].includes(mode);
+    const hasEmail = !["no email", "email failure", "not subscribed", "app opt-out"].includes(mode);
     assert.equal(calls.klaviyo.length, hasEmail ? mode === "paid cart" ? 2 : 1 : 0);
     assert.equal(calls.flow.length, calls.klaviyo.length);
     if (hasEmail) {

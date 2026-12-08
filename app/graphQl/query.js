@@ -30,6 +30,7 @@ export const GET_CUSTOMER_EMAIL = `
   query getCustomer($id: ID!) {
     customer(id: $id) {
       email
+      emailMarketingConsent { marketingState }
     }
   }
 `;

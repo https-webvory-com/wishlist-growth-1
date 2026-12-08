@@ -1,5 +1,6 @@
 import db from "../db.server";
 import { recoverySchedule } from "./recovery-schedule.js";
+import { createManySkippingDuplicates } from "./create-many.server.js";
 
 const sqliteQueues = new Map();
 
@@ -70,7 +71,7 @@ export async function findOrMergeWishlist(tx, shop, customerId, sessionId, creat
     // Only verified account merges enqueue recovery; newsletter email alone never does.
     if (recoveredIds.length && (await tx.settings.findUnique({ where: { shop }, select: { recoveryEnabled: true } }))?.recoveryEnabled) {
       const now = new Date();
-      await tx.recoveryJob.createMany({ data: recoveredIds.flatMap(id => recoverySchedule(shop, id, now)), skipDuplicates: true });
+      await createManySkippingDuplicates(tx.recoveryJob, recoveredIds.flatMap(id => recoverySchedule(shop, id, now)));
     }
   }
   wishlist ||= guest;
