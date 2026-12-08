@@ -943,6 +943,48 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:6c650bd78290fb3555a161eda586ce5485b58227 -->
+### Push 6c650bd: recorded 2026-12-08T11:27:35.980Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/6c650bd78290fb3555a161eda586ce5485b58227).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/d260a0eb57ca936c812f72817ad93ba71de2a8c4...6c650bd78290fb3555a161eda586ce5485b58227).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [6c650bd](https://github.com/https-webvory-com/wishlist-growth-1/commit/6c650bd78290fb3555a161eda586ce5485b58227) Grouped price drop emails; stock alerts sent by the background worker
+- [f011275](https://github.com/https-webvory-com/wishlist-growth-1/commit/f011275eb5dd589939b341bfdd5804776ac9497d) docs: record consent and Flow fix release \[skip ci\]
+- [ad486fb](https://github.com/https-webvory-com/wishlist-growth-1/commit/ad486fb0805784aba85a3b43b2cb24d7d99f9a96) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [BACKEND\_PLAN.md](<BACKEND_PLAN.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/constants/emailTemplates.js](<app/constants/emailTemplates.js>).
+- Changed: [app/routes/app.settings.jsx](<app/routes/app.settings.jsx>).
+- Changed: [app/routes/internal.jobs.jsx](<app/routes/internal.jobs.jsx>).
+- Changed: [app/routes/webhooks.products\_update.jsx](<app/routes/webhooks.products_update.jsx>).
+- Changed: [app/utils/email-preview.js](<app/utils/email-preview.js>).
+- Changed: [app/utils/faq-content.js](<app/utils/faq-content.js>).
+- Added: [app/utils/flow-alert.server.js](<app/utils/flow-alert.server.js>).
+- Added: [app/utils/price-drop-digest.server.js](<app/utils/price-drop-digest.server.js>).
+- Added: [app/utils/stock-alerts.server.js](<app/utils/stock-alerts.server.js>).
+- Added: [prisma/migrations/20261208120000\_price\_drop\_digest/migration.sql](<prisma/migrations/20261208120000_price_drop_digest/migration.sql>).
+- Added: [prisma/migrations/20261208130000\_stock\_alert\_jobs/migration.sql](<prisma/migrations/20261208130000_stock_alert_jobs/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [tests/forecast-scheduler.test.mjs](<tests/forecast-scheduler.test.mjs>).
+- Changed: [tests/internal-jobs.test.mjs](<tests/internal-jobs.test.mjs>).
+- Added: [tests/price-drop-digest.test.mjs](<tests/price-drop-digest.test.mjs>).
+- Changed: [tests/product-webhooks.test.mjs](<tests/product-webhooks.test.mjs>).
+- Added: [tests/stock-alerts.test.mjs](<tests/stock-alerts.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:d260a0eb57ca936c812f72817ad93ba71de2a8c4 -->
 ### Push d260a0e: recorded 2026-12-08T10:52:23.820Z
 
