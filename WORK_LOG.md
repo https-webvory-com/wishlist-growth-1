@@ -946,6 +946,64 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:2ccc1c6862af4a918f19500f12a8b0a4a7f0029e -->
+### Push 2ccc1c6: recorded 2026-12-08T11:58:23.350Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/2ccc1c6862af4a918f19500f12a8b0a4a7f0029e).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/6c650bd78290fb3555a161eda586ce5485b58227...2ccc1c6862af4a918f19500f12a8b0a4a7f0029e).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [2ccc1c6](https://github.com/https-webvory-com/wishlist-growth-1/commit/2ccc1c6862af4a918f19500f12a8b0a4a7f0029e) Encrypt email service keys; new consent field; stock alerts with newer payloads; alerts over the save limit
+- [f0a5d2b](https://github.com/https-webvory-com/wishlist-growth-1/commit/f0a5d2be7de54f6e85641ce3bbb522c75ecde54d) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [BACKEND\_PLAN.md](<BACKEND_PLAN.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/graphQl/query.js](<app/graphQl/query.js>).
+- Changed: [app/routes/app.pricing.jsx](<app/routes/app.pricing.jsx>).
+- Changed: [app/routes/app.recovery.jsx](<app/routes/app.recovery.jsx>).
+- Changed: [app/routes/app.settings.jsx](<app/routes/app.settings.jsx>).
+- Changed: [app/routes/app.template\_customize.jsx](<app/routes/app.template_customize.jsx>).
+- Changed: [app/routes/webhooks.products\_update.jsx](<app/routes/webhooks.products_update.jsx>).
+- Added: [app/utils/customer-email.js](<app/utils/customer-email.js>).
+- Changed: [app/utils/email-consent.server.js](<app/utils/email-consent.server.js>).
+- Changed: [app/utils/faq-content.js](<app/utils/faq-content.js>).
+- Changed: [app/utils/guest-recovery.server.js](<app/utils/guest-recovery.server.js>).
+- Changed: [app/utils/planLimit.server.js](<app/utils/planLimit.server.js>).
+- Changed: [app/utils/price-drop-digest.server.js](<app/utils/price-drop-digest.server.js>).
+- Changed: [app/utils/product-alerts.server.js](<app/utils/product-alerts.server.js>).
+- Changed: [app/utils/recovery.server.js](<app/utils/recovery.server.js>).
+- Added: [app/utils/settings-secrets.server.js](<app/utils/settings-secrets.server.js>).
+- Changed: [app/utils/stock-alerts.server.js](<app/utils/stock-alerts.server.js>).
+- Changed: [app/utils/wishlist-actions.server.js](<app/utils/wishlist-actions.server.js>).
+- Changed: [app/utils/wishlist-rules.js](<app/utils/wishlist-rules.js>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [tests/browser-settings.test.mjs](<tests/browser-settings.test.mjs>).
+- Changed: [tests/experience-routes.test.mjs](<tests/experience-routes.test.mjs>).
+- Changed: [tests/guest-email-recovery.test.mjs](<tests/guest-email-recovery.test.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+- Changed: [tests/price-drop-digest.test.mjs](<tests/price-drop-digest.test.mjs>).
+- Changed: [tests/product-channel-alerts.test.mjs](<tests/product-channel-alerts.test.mjs>).
+- Changed: [tests/product-webhooks.test.mjs](<tests/product-webhooks.test.mjs>).
+- Changed: [tests/push.test.mjs](<tests/push.test.mjs>).
+- Changed: [tests/recovery-provider-settings.test.mjs](<tests/recovery-provider-settings.test.mjs>).
+- Changed: [tests/recovery.test.mjs](<tests/recovery.test.mjs>).
+- Changed: [tests/review-fixes.test.mjs](<tests/review-fixes.test.mjs>).
+- Changed: [tests/rules-and-plans.test.mjs](<tests/rules-and-plans.test.mjs>).
+- Added: [tests/settings-secrets.test.mjs](<tests/settings-secrets.test.mjs>).
+- Changed: [tests/sms.test.mjs](<tests/sms.test.mjs>).
+- Changed: [tests/stock-alerts.test.mjs](<tests/stock-alerts.test.mjs>).
+- Changed: [tests/tracking-and-orders.test.mjs](<tests/tracking-and-orders.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:6c650bd78290fb3555a161eda586ce5485b58227 -->
 ### Push 6c650bd: recorded 2026-12-08T11:27:35.980Z
 
