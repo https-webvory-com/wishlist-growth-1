@@ -43,7 +43,7 @@ export async function prepareAudiencePage(connection, admin, now = new Date()) {
 
 export async function runAudienceSync(shop, now = new Date(), { cleanupOnly = false } = {}) {
   const connections = await db.adConnection.findMany({ where: { shop, ...(cleanupOnly ? { enabled: false, eraseRequestedAt: { not: null } } : {}) }, take: 4, orderBy: { provider: "asc" } }), result = { accepted: 0, failed: 0, skipped: 0 };
-  const access = await hasIntegrationAccess(shop), deadline = Date.now() + 60000;
+  const access = await hasIntegrationAccess(shop, "pro"), deadline = Date.now() + 60000;
   for (const connection of connections) {
     const failedBefore = result.failed;
     if (Date.now() >= deadline) break;

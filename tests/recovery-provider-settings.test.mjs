@@ -11,7 +11,7 @@ for (const provider of ["mailchimp", "omnisend"]) test(`${provider} settings are
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => ({ session: { shop: "a.myshopify.com" } }) } },
     [path.join(root, "app/db.server.js")]: { default: { settings: { findUnique: async query => { assert.equal(query.where.shop, "a.myshopify.com"); return settings; }, upsert: async query => writes.push(query) }, recoveryJob: { groupBy: async () => [] }, recoveryOffer: { count: async () => 0 } } },
     [path.join(root, "app/utils/brevo-config.server.js")]: { resolveEmailSettings: saved => saved || {} },
-    [path.join(root, "app/utils/planLimit.server.js")]: { requireIntegrationAccess: async () => {} },
+    [path.join(root, "app/utils/planLimit.server.js")]: { requireIntegrationAccess: async () => {}, requireAlertAccess: async () => {}, hasAlertAccess: async () => true },
     [path.join(root, "app/utils/recovery.server.js")]: { runRecovery() {} },
     [path.join(root, "app/utils/product-alerts.server.js")]: { runProductAlerts() {} },
   }, {}, { transform: (source, filename) => filename.endsWith(".jsx") ? ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext } }).outputText : source });
@@ -30,7 +30,7 @@ test("SMS configuration encrypts credentials, binds account changes and keeps lo
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => ({ session: { shop: "a.myshopify.com" } }) } },
     [path.join(root, "app/db.server.js")]: { default: { settings: { findUnique: async () => settings, upsert: async query => { assert.equal(query.where.shop, "a.myshopify.com"); writes.push(query); Object.assign(settings, query.update); } }, recoveryJob: { groupBy: async () => [] }, recoveryOffer: { count: async () => 0 } } },
     [path.join(root, "app/utils/brevo-config.server.js")]: { resolveEmailSettings: saved => saved || {} },
-    [path.join(root, "app/utils/planLimit.server.js")]: { requireIntegrationAccess: async () => {} },
+    [path.join(root, "app/utils/planLimit.server.js")]: { requireIntegrationAccess: async () => {}, requireAlertAccess: async () => {}, hasAlertAccess: async () => true },
     [path.join(root, "app/utils/recovery.server.js")]: { runRecovery() {} },
     [path.join(root, "app/utils/product-alerts.server.js")]: { runProductAlerts() {} },
   }, { process: { env } }, { transform: (source, filename) => filename.endsWith(".jsx") ? ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext } }).outputText : source });

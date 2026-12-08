@@ -6,6 +6,7 @@ import { authenticate } from "../shopify.server";
 import db from "../db.server";
 import { adminNavigation, activeAdminGroup, adminGroupHref, menuPath } from "../utils/admin-navigation";
 import { roadmapForShop } from "../utils/rollout.server";
+import { shopPlanTier } from "../utils/planLimit.server";
 import navigationStyles from "../styles/admin-navigation.css?url";
 
 export const links = () => [{ rel: "stylesheet", href: navigationStyles }];
@@ -32,11 +33,13 @@ export const loader = async ({ request }) => {
     roadmapFeaturesEnabled: roadmapForShop(shop),
     hasPlan: !!dbPlan,
     currentPlan: dbPlan.planName,
+    // Free, Starter or Pro (the owner's own stores count as Pro): marks locked menu pages.
+    planTier: await shopPlanTier(shop),
   };
 };
 
 export default function App() {
-  const { apiKey, hasPlan, access, roadmapFeaturesEnabled } = useLoaderData();
+  const { apiKey, hasPlan, access, roadmapFeaturesEnabled, planTier } = useLoaderData();
   const { pathname } = useLocation();
   const currentPath = pathname.replace(/\/+$/, "") || "/";
   // Opening another page: its data loads before it can show. Until then a grey skeleton
@@ -54,7 +57,7 @@ export default function App() {
     const timer = setTimeout(() => setShowSkeleton(true), 150);
     return () => clearTimeout(timer);
   }, [openingPath]);
-  const navigation = adminNavigation({ access, hasPlan, roadmapFeaturesEnabled });
+  const navigation = adminNavigation({ access, hasPlan, roadmapFeaturesEnabled, planTier });
   const activeGroup = activeAdminGroup(navigation, openingPath || pathname);
   const normalizedPath = openingPath || currentPath;
   const hasSectionPanel = Boolean(activeGroup && activeGroup.pages.length > 1);
@@ -82,7 +85,7 @@ export default function App() {
                   className="admin-tabs__link"
                   to={item.href}
                   aria-current={menuPath(normalizedPath) === item.href ? "page" : undefined}
-                >{item.label}</Link>
+                >{item.label}{item.locked && <span className="admin-tabs__lock" title={`Needs the ${item.locked} plan`}>{item.locked}</span>}</Link>
               ))}
             </div>
           </nav>

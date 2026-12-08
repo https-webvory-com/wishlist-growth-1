@@ -49,7 +49,7 @@ export async function action({ request }) {
   const values = { provider, accountId: String(form.get("accountId") || "").trim(), audienceId: String(form.get("audienceId") || "").trim(), apiVersion: String(form.get("apiVersion") || "").trim() || null, segment: String(form.get("segment") || "wishlist"), enabled: form.get("enabled") === "on" };
   const token = String(form.get("token") || "").trim();
   if (!validateAdConnection(values) || !SEGMENTS.includes(values.segment) || token.length > 3500 || /[\r\n]/.test(token)) return { error: "Enter valid account/audience IDs, a supported API version and audience segment." };
-  if (values.enabled) { await requireIntegrationAccess(session.shop); if (form.get("terms") !== "on") return { error: "Confirm that you control the destination and have accepted its customer-data terms." }; }
+  if (values.enabled) { await requireIntegrationAccess(session.shop, "pro"); if (form.get("terms") !== "on") return { error: "Confirm that you control the destination and have accepted its customer-data terms." }; }
   if (token && !credentialVaultReady()) return { error: "Configure server credential encryption before saving an access token." };
   await withWishlistLock(session.shop, async tx => {
     const existing = await tx.adConnection.findUnique({ where: { shop_provider: { shop: session.shop, provider } } });

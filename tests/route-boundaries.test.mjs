@@ -21,7 +21,7 @@ for (const mode of ["missing customer", "product only", "any item", "database fa
     else { assert.equal(result.data.isInWishlist, true); if (mode === "product only") assert.equal(query.where.productId, "11"); }
   });
 }
-for (const [file, functionName, customer] of [["webhooks.customers.redact.jsx", "redactCustomer", true], ["webhooks.shop.redact.jsx", "redactShop", false], ["webhooks.app.uninstalled.jsx", "redactShop", false]]) {
+for (const [file, functionName, customer] of [["webhooks.customers.redact.jsx", "redactCustomer", true], ["webhooks.shop.redact.jsx", "redactShop", false], ["webhooks.app.uninstalled.jsx", "deactivateShop", false]]) {
   test(`${file} acknowledges only after awaited deletion`, async () => {
     let completed = false;
     const api = await load(`app/routes/${file}`, {

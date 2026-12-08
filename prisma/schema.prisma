@@ -54,6 +54,7 @@ model Wishlist {
   campaignTouches CampaignTouch[]
   guestRecovery GuestRecovery?
   guestEmailProofs GuestEmailProof[]
+  priceDropDigestAt DateTime?
 
   @@unique([shop, customerId])
   @@unique([shop, sessionId])
@@ -123,6 +124,10 @@ model Analytics {
   @@index([orderId])
   @@index([shop, campaignId])
   @@index([shop, createdAt, id])
+  // Plan limit count, dashboard and reports (shop + event type + date range).
+  @@index([shop, eventType, createdAt])
+  // "Was this saved item bought?" checks and per-wishlist purchases; also used when a wishlist is deleted.
+  @@index([wishlistId, variantId, eventType])
 }
 
 model Campaign {
@@ -191,6 +196,8 @@ model WishlistItem {
   recoveryJobs       RecoveryJob[]
   productAlertJobs   ProductAlertJob[]
   alertSourceAt      DateTime?
+  priceDropDigest    PriceDropDigestItem?
+  stockAlertJobs     StockAlertJob[]
 
   @@index([productId])
   @@index([variantId])
@@ -222,6 +229,53 @@ model ChannelDispatch {
   alert ProductAlertJob? @relation(fields: [alertId], references: [id], onDelete: SetNull)
   @@index([shop, createdAt])
   @@index([shop, customerId, createdAt])
+}
+
+// One saved product whose price dropped, waiting for the shopper's price drop digest email
+// (app/utils/price-drop-digest.server.js). oldPrice is the price before the first drop.
+model PriceDropDigestItem {
+  id           String   @id @default(cuid())
+  shop         String
+  wishlistId   String
+  itemId       String   @unique
+  productId    String
+  variantId    String
+  title        String
+  variantTitle String   @default("")
+  handle       String
+  image        String   @default("")
+  oldPrice     Float
+  newPrice     Float
+  queuedAt     DateTime @default(now())
+  item         WishlistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  @@index([shop, queuedAt])
+  @@index([wishlistId])
+}
+
+// One sold out / low stock / back in stock email alert waiting to be sent by the background
+// worker (app/utils/stock-alerts.server.js). Deleted once sent, skipped or given up, so
+// (itemId, eventType) is unique only while an alert is waiting.
+model StockAlertJob {
+  id            String    @id @default(cuid())
+  shop          String
+  itemId        String
+  eventType     String
+  productId     String
+  variantId     String
+  title         String
+  variantTitle  String    @default("")
+  handle        String
+  image         String    @default("")
+  price         Float?
+  inventory     Int
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  lockedUntil   DateTime?
+  klaviyoSentAt DateTime?
+  createdAt     DateTime  @default(now())
+  item          WishlistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  @@unique([itemId, eventType])
+  @@index([shop, nextAttemptAt])
 }
 
 model ProductAlertJob {
@@ -459,6 +513,15 @@ model HeadlessNonce {
   createdAt DateTime @default(now())
   @@unique([shop, nonce])
   @@index([shop, createdAt])
+}
+
+// A store that uninstalled the app and whose data is still kept, waiting for shop/redact.
+// The worker deletes the data itself 7 days after uninstall if shop/redact never came, and
+// drops this row when the store installed the app again.
+model UninstalledShop {
+  shop          String   @id
+  uninstalledAt DateTime @default(now())
+  @@index([uninstalledAt])
 }
 
 model Plan {

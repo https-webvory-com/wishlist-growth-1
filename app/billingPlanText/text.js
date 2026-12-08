@@ -12,7 +12,8 @@ export let planData = [
     features: [
       "Wishlist on Product Page, Collections & Cart",
       "Wishlist in Customer Accounts",
-      "Share Wishlist via Social Media"
+      "Share Wishlist via Social Media",
+      "Dashboard and basic wishlist analytics"
     ]
   },
   {
@@ -31,7 +32,12 @@ export let planData = [
       "Automated Wishlist Reminders",
       "Price Drops & Low Stock Alerts",
       "Back in Stock Notifications",
-      "Klaviyo Integration"
+      "Klaviyo Integration",
+      "Customers list and editable alert emails"
+    ],
+    // Shown only to stores that have the newer admin pages (roadmap rollout).
+    roadmapFeatures: [
+      "Wishlist reports"
     ]
   },
   {
@@ -46,9 +52,15 @@ export let planData = [
     limit: "Unlimited wishlist actions",
     trialDays: "7-day free trial",
     features: [
-      "Highly configurable wishlist",
-      "Advanced engagement tools",
       "Priority Support"
+    ],
+    roadmapFeatures: [
+      "Campaigns and campaign profit",
+      "Customer value and collection reports",
+      "Scheduled reports",
+      "Team roles",
+      "POS & Hydrogen connections",
+      "Agency client records and ad audiences"
     ]
   },
 ]

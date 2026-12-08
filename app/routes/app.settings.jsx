@@ -11,8 +11,9 @@ import db from "../db.server";
 import { useEffect, useState } from "react";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import styles from "../styles/analytics.css?url";
-import { requireIntegrationAccess, checkPlanLimit } from "../utils/planLimit.server";
+import { requireAlertAccess, checkPlanLimit } from "../utils/planLimit.server";
 import { browserSettings } from "../utils/browser-settings.server";
+import { sealSecrets } from "../utils/settings-secrets.server";
 
 export const links = () => [{ rel: "stylesheet", href: styles }];
 
@@ -45,14 +46,14 @@ export const loader = async ({ request }) => {
 
 export const action = async ({ request }) => {
   const { session } = await authenticate.admin(request);
-  await requireIntegrationAccess(session.shop);
+  await requireAlertAccess(session.shop);
   const formData = await request.formData();
   const data = Object.fromEntries(formData);
   const privateKey = String(data.klaviyoPrivateKey || "").trim();
   if (privateKey.length > 512 || /[\r\n]/.test(privateKey)) return { error: "Enter a valid Klaviyo private key." };
   const clear = formData.get("clearKlaviyoKey") === "on";
   if (clear && privateKey) return { error: "Choose either a replacement key or disconnect, then save." };
-  const secretUpdate = clear ? { klaviyoPrivateKey: null } : privateKey ? { klaviyoPrivateKey: privateKey } : {};
+  const secretUpdate = clear ? { klaviyoPrivateKey: null } : privateKey ? sealSecrets(session.shop, { klaviyoPrivateKey: privateKey }) : {};
 
   const updatedSettings = await db.settings.upsert({
     where: { shop: session.shop },
@@ -79,7 +80,7 @@ export const action = async ({ request }) => {
 // The two alert switches and the two services that send them. Alerts go out through
 // Shopify Flow and/or Klaviyo (webhooks.products_update.jsx).
 const ALERTS = [
-  { name: "priceDropAlerts", aria: "Enable price drop notifications", icon: "↓", title: "Price drop", text: "When a saved product gets cheaper.", template: "price_drop" },
+  { name: "priceDropAlerts", aria: "Enable price drop notifications", icon: "↓", title: "Price drop", text: "When saved products get cheaper. One email an hour after the first drop, at most once a day, with up to 6 products.", template: "price_drop" },
   { name: "restockAlerts", aria: "Enable back-in-stock notifications", icon: "↺", title: "Stock alerts", text: "When a saved product is back in stock, running low or sold out.", template: "back_in_stock" },
 ];
 
@@ -92,7 +93,8 @@ export default function Settings() {
   const [on, setOn] = useState(() => ({ priceDropAlerts: Boolean(settings.priceDropAlerts), restockAlerts: Boolean(settings.restockAlerts), shopifyFlowEnabled: Boolean(settings.shopifyFlowEnabled) }));
   const [showKey, setShowKey] = useState(false);
   const busy = navigation.state !== "idle";
-  const locked = isFreePlan || limitStatus?.isExceeded;
+  // Over the monthly save limit, alerts keep running and stay editable; only Free is locked.
+  const locked = isFreePlan;
   const klaviyo = Boolean(settings.klaviyoConnected);
   const alertsOn = on.priceDropAlerts || on.restockAlerts;
   const services = [on.shopifyFlowEnabled && "Shopify Flow", klaviyo && "Klaviyo"].filter(Boolean);
@@ -125,9 +127,9 @@ export default function Settings() {
           <p className="dashboard-subtitle">When a saved product drops in price or comes back in stock, the app can tell the shopper. Choose the alerts and the service that sends them.</p>
         </div></div>
         {actionData?.error && <s-banner tone="critical">{actionData.error}</s-banner>}
-        {locked && (
+        {(locked || limitStatus?.isExceeded) && (
           <section className="table-card rp-card st-lock">
-            <div><strong>{limitStatus?.isExceeded ? "Wishlist actions are paused" : "Alerts and integrations are on paid plans"}</strong><small>{limitStatus?.isExceeded ? "Your plan limit is reached. Upgrade to keep alerts and integrations running." : "Upgrade to send price drop and stock alerts through Shopify Flow or Klaviyo."}</small></div>
+            <div><strong>{locked ? "Alerts and integrations are on paid plans" : "Monthly save limit reached"}</strong><small>{locked ? "Upgrade to send price drop and stock alerts through Shopify Flow or Klaviyo." : "New saves are paused until next month or an upgrade. Alerts and reminders to shoppers who already saved products keep running."}</small></div>
             <Link className="report-btn report-btn--primary" to="/app/pricing">See plans</Link>
           </section>
         )}

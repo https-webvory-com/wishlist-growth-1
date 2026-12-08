@@ -34,7 +34,7 @@ test("customer export gathers only the requested shop and customer", async () =>
   const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: {
     wishlist: { findMany: async input => { calls.push(input); return [{ id: "w1", items: [], analytics: [] }]; } },
     wishlistEvent: { findMany: async input => { calls.push(input); return [{ id: "event-a" }]; } },
-    notificationHistory: { findMany: async input => { calls.push(input); return [{ status: "sent" }]; } },
+    notificationHistory: { findMany: async input => { calls.push(input); return [{ eventId: "event-a", status: "sent" }]; } },
     recoveryOffer: { findMany: async () => [] },
     creator: { findMany: async () => [] },
     pushSubscription: { findMany: async () => [], deleteMany: async () => {} },
@@ -46,7 +46,10 @@ test("customer export gathers only the requested shop and customer", async () =>
   assert.equal(result.customerId, "42");
   assert.equal(calls[0].where.shop, "a.myshopify.com");
   assert.equal(calls[0].where.customerId.in[1], "gid://shopify/Customer/42");
-  assert.equal(calls[2].where.eventId.in[0], "event-a");
+  // The customer's own notifications, narrowed to this store's events (never all events).
+  assert.equal(calls[1].where.customerId.in[0], "42");
+  assert.equal(calls[2].where.shop, "a.myshopify.com");
+  assert.equal(calls[3].where.eventId.in[0], "event-a");
   assert.equal(result.notifications.length, 1);
 });
 
@@ -79,7 +82,7 @@ test("customer redaction removes orphan order guards and retains guards used by 
     adConsent: { deleteMany: async () => {} }, adMembership: { updateMany: async () => {} }, adConnection: { updateMany: async () => {} },
     guestRecovery: { findMany: async () => [] }, guestEmailProof: { findMany: async () => [], deleteMany: async () => {} },
     brandPortal: { deleteMany: async () => {} }, agencyClient: { deleteMany: async () => {} },
-    wishlistEvent: { findMany: async () => [] }, notificationHistory: { deleteMany: async () => {} }, dataRequest: { deleteMany: async () => {} }, wishlist: { deleteMany: async () => {} }, recoveryOffer: { deleteMany: async () => {} },
+    wishlistEvent: { findMany: async () => [] }, notificationHistory: { findMany: async () => [], deleteMany: async () => {} }, dataRequest: { deleteMany: async () => {} }, wishlist: { deleteMany: async () => {} }, recoveryOffer: { deleteMany: async () => {} },
   };
   const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: { $transaction: operation => operation(tx) } } });
   await api.redactCustomer("a.myshopify.com", "42");
@@ -102,7 +105,7 @@ for (const file of ["webhooks.customers.redact.jsx", "webhooks.shop.redact.jsx",
   test(`${file} rejects failed authentication before deleting data`, async () => {
     const api = await load(`app/routes/${file}`, {
       [shopifyPath]: { authenticate: { webhook: async () => { throw new Response("Invalid signature", { status: 401 }); } } },
-      [path.join(root, "app/utils/privacy.server.js")]: { redactCustomer: () => assert.fail("Unauthorized deletion"), redactShop: () => assert.fail("Unauthorized deletion") },
+      [path.join(root, "app/utils/privacy.server.js")]: { redactCustomer: () => assert.fail("Unauthorized deletion"), redactShop: () => assert.fail("Unauthorized deletion"), deactivateShop: () => assert.fail("Unauthorized deletion") },
     });
     await assert.rejects(api.action({ request: new Request("https://app.test", { method: "POST" }) }), error => error.status === 401);
   });

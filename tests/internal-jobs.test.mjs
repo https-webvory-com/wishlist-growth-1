@@ -5,7 +5,7 @@ import { load, root } from "./helpers/modules.mjs";
 test("automatic jobs require the private key, installed shop and known task before dispatch", async () => {
   const calls = []; const key = "x".repeat(40);
   const api = await load("app/routes/internal.jobs.jsx", {
-    [path.join(root, "app/utils/meta-campaign-stops.server.js")]: { runMetaCampaignStops() {} },
+    [path.join(root, "app/utils/price-drop-digest.server.js")]: { runPriceDropDigests: async () => ({ sent: 0 }) }, [path.join(root, "app/utils/stock-alerts.server.js")]: { runStockAlerts: async () => ({ sent: 0 }) }, [path.join(root, "app/utils/meta-campaign-stops.server.js")]: { runMetaCampaignStops() {} },
     [path.join(root, "app/db.server.js")]: { default: { adConnection: { findFirst: async () => null }, session: { findFirst: async query => { assert.equal(query.where.isOnline, false); return query.where.shop === "installed.myshopify.com" ? { id: "offline" } : null; } } } },
     [path.join(root, "app/utils/recovery.server.js")]: { runRecovery: async shop => { calls.push([shop, "recovery"]); return { sent: 0 }; } },
     [path.join(root, "app/utils/product-alerts.server.js")]: { runProductAlerts: async shop => { calls.push([shop, "alerts"]); return { sent: 0 }; } },
@@ -26,7 +26,7 @@ test("automatic jobs require the private key, installed shop and known task befo
 test("rollout rollback permits only disabled audience erasure and passes removal-only mode", async () => {
   const key = "x".repeat(40); let erasure = false, calls = 0;
   const api = await load("app/routes/internal.jobs.jsx", {
-    [path.join(root, "app/utils/meta-campaign-stops.server.js")]: { runMetaCampaignStops() {} },
+    [path.join(root, "app/utils/price-drop-digest.server.js")]: { runPriceDropDigests: async () => ({ sent: 0 }) }, [path.join(root, "app/utils/stock-alerts.server.js")]: { runStockAlerts: async () => ({ sent: 0 }) }, [path.join(root, "app/utils/meta-campaign-stops.server.js")]: { runMetaCampaignStops() {} },
     [path.join(root, "app/db.server.js")]: { default: {
       session: { findFirst: async () => ({ id: "offline" }) },
       adConnection: { findFirst: async query => { assert.equal(query.where.shop, "paused.myshopify.com"); assert.equal(query.where.enabled, false); assert.deepEqual(JSON.parse(JSON.stringify(query.where.eraseRequestedAt)), { not: null }); return erasure ? { id: "erasing" } : null; } },
@@ -49,11 +49,28 @@ test("campaign stop jobs survive uninstall and reinstallation without permitting
     metaCampaignStop: { findFirst: async () => pending ? { id: "stop1" } : null },
     adCampaignDraft: { findFirst: async () => null },
     session: { findFirst: async () => assert.fail("Stop-only cleanup must not need an installed session") },
-  } }, [path.join(root, "app/utils/meta-campaign-stops.server.js")]: { runMetaCampaignStops: async shop => { assert.equal(shop, "erased.myshopify.com"); calls++; return { paused: 1 }; } } };
+  } }, [path.join(root, "app/utils/price-drop-digest.server.js")]: { runPriceDropDigests: async () => ({ sent: 0 }) }, [path.join(root, "app/utils/stock-alerts.server.js")]: { runStockAlerts: async () => ({ sent: 0 }) }, [path.join(root, "app/utils/meta-campaign-stops.server.js")]: { runMetaCampaignStops: async shop => { assert.equal(shop, "erased.myshopify.com"); calls++; return { paused: 1 }; } } };
   for (const [file, name] of [["recovery", "runRecovery"], ["report-schedules", "runReportSchedules"], ["retention", "applyRetention"], ["product-alerts", "runProductAlerts"], ["ad-sync", "runAudienceSync"]]) mocks[path.join(root, `app/utils/${file}.server.js`)] = { [name]: () => assert.fail("Ordinary jobs are not part of stop-only dispatch") };
   const api = await load("app/routes/internal.jobs.jsx", mocks, { process: { env: { RECOVERY_CRON_SECRET: key, APP_ROADMAP_SHOPS: "erased.myshopify.com" } } });
   const send = auth => api.action({ request: new Request("https://app.test/internal/jobs", { method: "POST", headers: { Authorization: `Bearer ${auth}` }, body: JSON.stringify({ shop: "erased.myshopify.com", task: "campaign-stops" }) }) });
   assert.equal((await send("wrong")).status, 401); assert.equal(calls, 0);
   assert.equal((await send(key)).status, 200); assert.equal(calls, 1);
   pending = false; assert.equal((await send(key)).status, 404); assert.equal(calls, 1);
+});
+
+test("email alerts (stock alerts, then price drop digests) run for every installed store, also outside the rollout", async () => {
+  const key = "x".repeat(40), calls = [];
+  const api = await load("app/routes/internal.jobs.jsx", {
+    [path.join(root, "app/utils/price-drop-digest.server.js")]: { runPriceDropDigests: async shop => { calls.push([shop, "digest"]); return { sent: 1 }; } },
+    [path.join(root, "app/utils/stock-alerts.server.js")]: { runStockAlerts: async shop => { calls.push([shop, "stock"]); return { sent: 2 }; } },
+    ...Object.fromEntries([["recovery.server.js", "runRecovery"], ["product-alerts.server.js", "runProductAlerts"], ["ad-sync.server.js", "runAudienceSync"], ["report-schedules.server.js", "runReportSchedules"], ["retention.server.js", "applyRetention"]].map(([file, name]) => [path.join(root, "app/utils", file), { [name]: () => assert.fail(`${name} must not run`) }])),
+    [path.join(root, "app/utils/meta-campaign-stops.server.js")]: { runMetaCampaignStops() {} },
+    [path.join(root, "app/db.server.js")]: { default: { adConnection: { findFirst: async () => null }, session: { findFirst: async query => query.where.shop === "outside.myshopify.com" ? { id: "offline" } : null } } },
+  }, { process: { env: { RECOVERY_CRON_SECRET: key, APP_ROADMAP_SHOPS: "rollout.myshopify.com" } } });
+  const send = shop => api.action({ request: new Request("https://example.test/internal/jobs", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ shop, task: "email-alerts" }) }) });
+  const response = await send("outside.myshopify.com");
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { stock: { sent: 2 }, priceDrops: { sent: 1 } });
+  assert.equal((await send("absent.myshopify.com")).status, 404);
+  assert.deepEqual(calls, [["outside.myshopify.com", "stock"], ["outside.myshopify.com", "digest"]]);
 });

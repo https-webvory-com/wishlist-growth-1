@@ -32,7 +32,7 @@ async function assetAccess(context, form, now, transport) {
   if (!canRole(context.access?.role || "legacy", "marketing.manage")) throw new Response("Marketing access required", { status: 403 });
   const shop = context.session.shop;
   if (!roadmapForShop(shop)) throw new Response("Campaigns are disabled for this store.", { status: 404 });
-  await requireIntegrationAccess(shop);
+  await requireIntegrationAccess(shop, "pro");
   const config = adOAuthConfig("meta");
   const connection = await db.adConnection.findUnique({ where: { shop_provider: { shop, provider: "meta" } } });
   if (!config || !connection || connection.eraseRequestedAt || connection.authMode !== "meta_oauth" || connection.apiVersion !== config.apiVersion || !/^[1-9]\d{0,31}$/.test(connection.accountId) || form.get("accountId") !== connection.accountId) throw new Response("The Meta account changed or is unavailable. Refresh and reconnect if needed.", { status: 409 });

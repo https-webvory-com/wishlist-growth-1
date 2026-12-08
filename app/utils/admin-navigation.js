@@ -1,4 +1,5 @@
 import { canRole, isOpenPermission, permissionForPath } from "./roles.js";
+import { requiredTier, tierAllows, TIER_LABELS } from "./plan-tiers.js";
 
 const page = (href, label, options = {}) => ({ href, label, plan: true, roadmap: false, ...options });
 const groups = [
@@ -61,12 +62,17 @@ export function menuPath(pathname) {
   return PARENT_PAGES[path] || path;
 }
 
-export function adminNavigation({ access, hasPlan, roadmapFeaturesEnabled }) {
+// With planTier, a page the plan does not include stays in the menu with the plan it needs
+// ("locked": "Starter" or "Pro"); opening it shows Plans & billing.
+export function adminNavigation({ access, hasPlan, roadmapFeaturesEnabled, planTier }) {
   const role = access?.role || "legacy";
   return groups.map(group => ({ ...group, pages: group.pages.filter(item =>
     (!item.plan || hasPlan) && (!item.roadmap || roadmapFeaturesEnabled) &&
     (isOpenPermission(permissionForPath(item.href)) || canRole(role, permissionForPath(item.href)) || item.unconfigured && !access?.configured)
-  ).map(({ href, label }) => ({ href, label })) })).filter(group => group.pages.length);
+  ).map(({ href, label }) => {
+    const needed = requiredTier(href);
+    return planTier && !tierAllows(planTier, needed) ? { href, label, locked: TIER_LABELS[needed] } : { href, label };
+  }) })).filter(group => group.pages.length);
 }
 
 export function activeAdminGroup(navigation, pathname) {

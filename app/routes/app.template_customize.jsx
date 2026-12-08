@@ -8,7 +8,7 @@ import {
 } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
-import { requireIntegrationAccess } from "../utils/planLimit.server";
+import { requireAlertAccess } from "../utils/planLimit.server";
 import { browserSettings } from "../utils/browser-settings.server";
 import { useState, useCallback, useEffect } from "react";
 import styles from "../styles/analytics.css?url";
@@ -43,7 +43,7 @@ export async function loader({ request }) {
 export async function action({ request }) {
   const { session } = await authenticate.admin(request);
   const shop = session.shop;
-  await requireIntegrationAccess(shop);
+  await requireAlertAccess(shop);
 
   const formData = await request.formData();
 

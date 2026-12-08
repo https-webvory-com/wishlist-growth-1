@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import db from "../db.server";
 import { authenticate } from "../shopify.server";
-import { requireIntegrationAccess } from "../utils/planLimit.server";
+import { requireAlertAccess } from "../utils/planLimit.server";
 import { runRecovery } from "../utils/recovery.server";
 import { validEmail } from "../utils/email.server";
 import { resolveEmailSettings } from "../utils/brevo-config.server";
@@ -18,6 +18,7 @@ import styles from "../styles/analytics.css?url";
 import settingsStyles from "../styles/settings.css?url";
 import { Notes, ReportHeader, formatCount } from "../components/ReportKit";
 import PropTypes from "prop-types";
+import { openSecrets, sealSecrets } from "../utils/settings-secrets.server";
 export const links = () => [{ rel: "stylesheet", href: styles }, { rel: "stylesheet", href: settingsStyles }];
 
 // Wishlist reminders (/app/recovery): when reminders go out, how they are sent and how
@@ -30,7 +31,7 @@ export async function loader({ request }) {
     db.recoveryJob.groupBy({ by: ["hours", "status"], where: { shop: session.shop }, _count: { _all: true } }),
     db.recoveryOffer.count({ where: { shop: session.shop, createdAt: { gte: new Date(Date.now() - 30 * 86400000) } } }),
   ]);
-  const settings = resolveEmailSettings(saved, session.shop);
+  const settings = resolveEmailSettings(openSecrets(saved, session.shop), session.shop);
   return {
     guestRecoveryEnabled: Boolean(settings?.guestRecoveryEnabled), enabled: settings?.recoveryEnabled || false, connected: Boolean(settings?.klaviyoPrivateKey), brevoConnected: Boolean(settings?.brevoApiKey), mailchimpConnected: mailchimpConfigured(settings?.mailchimpApiKey, settings?.mailchimpAudienceId), mailchimpAudienceId: settings?.mailchimpAudienceId || "", omnisendConnected: omnisendConfigured(settings?.omnisendApiKey), smsConnected: smsConfigured(settings), smsVaultReady: credentialVaultReady(), pushReady: Boolean(pushKeys()), provider: settings?.recoveryProvider || "shopify", sender: settings?.emailSender || "", senderName: settings?.emailSenderName || "Wishlist Growth", jobs,
     // ?step=3d opens a reminder step directly (for example the discount on the 3-day step).
@@ -40,7 +41,7 @@ export async function loader({ request }) {
 }
 export async function action({ request }) {
   const { session, access } = await authenticate.admin(request);
-  await requireIntegrationAccess(session.shop);
+  await requireAlertAccess(session.shop);
   const form = await request.formData();
   if (form.get("intent") === "alerts") return { result: await runProductAlerts(session.shop) };
   if (form.get("intent") === "run") return { result: await runRecovery(session.shop) };
@@ -55,7 +56,7 @@ export async function action({ request }) {
   }
   if (form.get("intent") !== "save") throw new Response("Invalid action", { status: 400 });
   const enabled = form.get("enabled") === "on";
-  const settings = resolveEmailSettings(await db.settings.findUnique({ where: { shop: session.shop } }), session.shop);
+  const settings = resolveEmailSettings(openSecrets(await db.settings.findUnique({ where: { shop: session.shop } }), session.shop), session.shop);
   const provider = String(form.get("provider") || "shopify");
   if (!["shopify", "klaviyo", "brevo", "mailchimp", "omnisend", "twilio", "push"].includes(provider)) return { error: "Choose a supported recovery provider." };
   if (enabled && provider === "push" && !pushKeys()) return { error: "The app operator must configure browser push keys and credential encryption first." };
@@ -93,7 +94,8 @@ export async function action({ request }) {
   if (enabled && provider === "klaviyo" && !settings?.klaviyoPrivateKey) return { error: "Connect Klaviyo in Settings before enabling recovery." };
   if (enabled && provider === "brevo" && (!(key || settings?.brevoApiKey) || !validEmail(sender))) return { error: "Add a Brevo API key and verified sender email before enabling recovery." };
   const updates = { recoveryEnabled: enabled, guestRecoveryEnabled, recoveryProvider: provider, ...providerUpdates, ...(provider === "brevo" ? { emailSender: sender, emailSenderName: senderName, ...(key ? { brevoApiKey: key } : {}) } : {}), ...((provider === "shopify" || guestRecoveryEnabled) && enabled ? { shopifyFlowEnabled: true } : {}) };
-  await db.settings.upsert({ where: { shop: session.shop }, create: { shop: session.shop, ...updates }, update: updates });
+  const stored = sealSecrets(session.shop, updates);
+  await db.settings.upsert({ where: { shop: session.shop }, create: { shop: session.shop, ...stored }, update: stored });
   return { success: true };
 }
 

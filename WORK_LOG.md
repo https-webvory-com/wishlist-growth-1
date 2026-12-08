@@ -101,6 +101,7 @@ separate delivery paths; see the deployment section before publishing.
 | Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/analytics.css` (`pr-*` block; `pricing.css` removed 2026-12-07) | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
 | Plan price actually sent to Shopify | `app/billingPlanText/planDetails.js`, `app/shopify.server.js` | `text.js` also displays prices; keep all three consistent | Backend release; test using Shopify test billing |
+| Which pages each plan opens (Free/Starter/Pro), own stores free | `app/utils/plan-tiers.js` (page -> plan map), `app/utils/planLimit.server.js` (`FULL_ACCESS_STORES`, env `FULL_ACCESS_STORES`) | Checked for every `/app` request in `app/utils/access.server.js`; menu badges in `admin-navigation.js`; pricing banner `?locked=` | Backend release; open each page as a Free, Starter and Pro store |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
 | Shared admin look: Jost font, empty states, custom dropdown/date controls | `app/root.jsx`, `app/styles/global.css`, `app/components/EmptyState.js`, `app/components/CustomSelect.js`, `app/components/CustomDateTime.js` | Explanations and limitations stay on each screen, usually inside a collapsible `report-methodology` box; `tests/admin-markup.test.mjs` checks the important wording | Backend/admin release; check every report in empty and filled states and on narrow screens |
 | Dashboard (`/app`): headline numbers, trend chart, shopper journey, top products, recent activity, "Needs your attention", App overview and loading skeleton | `app/routes/app.analytics.jsx` (page), `app/utils/dashboard.server.js` (what each number counts), `app/routes/app.dashboard-data.jsx` (sends the numbers to the page), `app/styles/analytics.css` | The same route's loader calculates values; dates use consistent UTC text until hydration, then browser-local formatting | Backend release; compare figures, reload and refresh across time zones |
@@ -295,7 +296,16 @@ Current source settings, not a promise that these prices/limits will never chang
 | Starter Annual | USD 150 per year | 1,500 ADD events per month |
 | Pro Monthly | USD 39 per billing interval | Marketed as unlimited; implementation uses a high numeric cap |
 | Pro Annual | USD 390 per year | Marketed as unlimited; implementation uses a high numeric cap |
-| Custom Free / explicit VIP overrides | Special configuration | Check `planLimits.js` and `planLimit.server.js`; do not assume ordinary paid billing |
+| Custom Free / explicit VIP overrides | Special configuration | Check `planLimits.js` and `planLimit.server.js`; do not assume ordinary paid billing. Both count as Pro for pages |
+
+Pages by plan (2026-12-08, `app/utils/plan-tiers.js`): Free opens Dashboard, analytics,
+appearance, settings, billing, help and privacy pages; Starter adds Wishlist reports,
+Customers, Reminders and Email templates; Pro adds Campaigns, Customer value, Collection
+reports, Team, POS & Hydrogen, Agency, ads and Scheduled reports. A locked page opens
+Plans & billing instead. The owner's own stores are Pro without billing: the six
+domains in `planLimit.server.js` (TDO, TDO UK, Wholesale Dress Outlet, KO Couture,
+Immediate Apparel, Collection Filter) plus any listed in server env `FULL_ACCESS_STORES`
+(comma-separated `.myshopify.com` domains).
 
 Usage counts additions recorded in analytics, not merely the number of items currently
 in a list. Removing an item does not undo a previous ADD event. Paid access also affects
@@ -314,7 +324,19 @@ otherwise billing is live.
 Shopify sends `products/update` -> `webhooks.products_update.jsx`. The handler compares
 the current variant against saved price/inventory baselines, updates saved state, and
 may emit eligible Klaviyo/Flow events. Out-of-stock, low-stock, and back-in-stock mean
-different transitions; see `stockTransitions` and its tests.
+different transitions; see `stockTransitions` and its tests. The webhook sends nothing
+itself: it only queues alerts and saves the new baseline, in one transaction, then answers
+Shopify. The background worker (task `email-alerts`) checks consent again and sends:
+- stock alerts (`StockAlertJob`, `app/utils/stock-alerts.server.js`) usually within a
+  minute, only if still true (for example not restocked meanwhile), with up to 3 tries;
+- price drops (`PriceDropDigestItem`, `app/utils/price-drop-digest.server.js`) as one
+  grouped email per shopper an hour after the first drop, at most once a day, with up to 6
+  products (Flow metafields `di2_*`..`di6_*` and `digest_more`; Klaviyo event `items`).
+Two Shopify Flow alerts for the same shopper are sent at least 2 minutes apart, because
+Flow emails read the shopper's customer metafields when they run. The shared Flow send
+(customer metafields, trigger, notification history) lives in
+`app/utils/flow-alert.server.js`. The worker must be running (production starts it); without
+it no email alerts go out.
 Klaviyo calls require a saved private key. Without a key or enabled Flow,
 the handler still updates the saved baseline without looking up customer email.
 
@@ -344,8 +366,12 @@ requests are stored for that shop.
 
 Customer/shop redaction and app uninstall use deletion handlers. These are real data
 changes. Test them on disposable test data and back up production before data migrations.
-Removing the app is not a routine troubleshooting step for a missing session, because
-the uninstall handler deletes the store's saved app records.
+Uninstall (`deactivateShop`) removes the access tokens, stops ads and waiting emails, marks
+the plan cancelled and keeps the store's data; `shop/redact` (Shopify sends it 48 hours
+after uninstall) deletes everything (`redactShop`, in batches). If `shop/redact` never
+arrives, the worker deletes the data 7 days after uninstall (`UninstalledShop`, task
+`shop-cleanup`). Removing the app is still not a routine troubleshooting step for a
+missing session: after 48 hours the store's saved app records are gone.
 
 ## File-by-file project map
 
@@ -395,13 +421,14 @@ the uninstall handler deletes the store's saved app records.
 | `app/billingPlanText/planDetails.js` | Recurring charge details and billing return URL |
 | `app/billingPlanText/planLimits.js` | Numeric usage allowances and lifetime/monthly types |
 | `app/utils/billing.server.js` | Reads the explicit test-billing switch |
-| `app/utils/planLimit.server.js` | Resolves plan/overrides, counts actions, and enforces integration eligibility |
+| `app/utils/planLimit.server.js` | Resolves plan/overrides (own stores in `FULL_ACCESS_STORES` plus env `FULL_ACCESS_STORES`), plan tier (`shopPlanTier`), counts actions, and enforces integration eligibility (`"pro"` for ads and scheduled reports) |
+| `app/utils/plan-tiers.js` | Plan -> Free/Starter/Pro tier and admin page -> required tier; shared by the server gate and the menu |
 | `app/utils/storefront.server.js` | Verifies Shopify app proxy context and derives trusted shop/customer identity |
 | `app/utils/wishlist-rules.js` | Input/identifier rules, bulk-import checks, stock-transition rules |
 | `app/utils/wishlist-store.server.js` | Database lock/transaction helper and guest/customer merging |
 | `app/utils/klaviyo.server.js` | Sends Klaviyo events and reports delivery failure |
 | `app/utils/flow.server.js` | Sends Shopify Flow trigger events and validates mutation results |
-| `app/utils/privacy.server.js` | Builds customer exports and deletes customer/shop records in order |
+| `app/utils/privacy.server.js` | Builds customer exports; deletes customer records; on uninstall stops sending and keeps data (`deactivateShop`); on `shop/redact` deletes all store records in batches (`redactShop`) |
 | `app/utils/revenue.server.js` | Exact discounted order-value arithmetic, marked variant aggregation, and shop-scoped currency totals |
 | `app/utils/dashboard.server.js`, `app/routes/app.dashboard-data.jsx` | Dashboard (`/app`) numbers: selected period, headline counts and previous period, top saved products with Shopify details, recent activity, daily trend, revenue, plan usage and app-area status; served to the page by `/app/dashboard-data` after the page appears. `DASHBOARD_DEV_DELAY_MS` (local only) delays them to review the loading skeleton |
 | `app/utils/dashboard-period.js` | Browser-safe dashboard date helpers: UTC day text, custom date range checking, chart event cap |
@@ -409,10 +436,15 @@ the uninstall handler deletes the store's saved app records.
 | `app/utils/collection-reports.server.js`, `app/routes/app.collection-reports.jsx` | Bounded live current collection mapping and precise overlapping revenue/event rollups; incomplete membership disables exports |
 | `app/utils/customer-value.server.js`, `app/routes/app.customer-value.jsx` | Shopify lifetime spend/order counts, exact mean spend per order, explicit page-only repeat-purchaser share, private CSV/Excel exports and safe unavailable states |
 | `app/utils/recovery-providers.server.js` | Fixed-host Mailchimp/Omnisend membership checks and custom reminder event transports; no auto-subscription or provider-body logging |
+| `app/utils/settings-secrets.server.js` | Klaviyo, Brevo, Mailchimp and Omnisend keys in `Settings`: encrypted on save with the credential vault, opened where they are used, old plain keys still work and are encrypted by the worker |
+| `app/utils/customer-email.js` | Reads the shopper's email and email marketing state from `Customer.defaultEmailAddress` (replaces the deprecated `email` / `emailMarketingConsent`) |
 | `app/utils/sms.server.js`, `app/utils/credential-vault.server.js` | Fixed-host Twilio SMS transport, bounded reminder copy and tenant/purpose-bound AES-GCM token encryption; ambiguous sends are not automatically retried |
 | `app/utils/push.server.js`, `app/utils/push-worker.js`, `app/routes/api.push.jsx`, `app/routes/api.push-worker.jsx` | Signed-in browser registration/withdrawal, encrypted endpoint credentials, safe service worker notification/click handling and bounded Web Push transport |
 | `app/utils/channel-dispatch.server.js` | Shop-locked shared SMS/push attempt caps, owned queue validation, stable reservation and atomic terminal marker |
 | `app/utils/browser-settings.server.js` | Positive list of settings fields permitted in admin browser responses; provider secrets and future unknown columns excluded |
+| `app/utils/price-drop-digest.server.js` | Queues price drops from the product webhook and sends one grouped price drop email per shopper (1 hour wait, once a day, 6 products in Flow emails, up to 20 in the Klaviyo `items` list) |
+| `app/utils/stock-alerts.server.js` | Queues sold out / low stock / back in stock alerts from the product webhook; the worker re-checks and sends them (Klaviyo + Flow), keeps Flow alerts per shopper 2 minutes apart, retries up to 3 times |
+| `app/utils/flow-alert.server.js` | One Shopify Flow product alert: writes the customer metafields (deletes empty optional ones), fires the trigger, records `NotificationHistory` |
 | `app/utils/product-alerts.server.js`, `app/utils/notification-copy.js` | Timestamped product alert enqueue, bounded processing, live price/inventory and consent recheck, SMS/push copy |
 | `app/utils/wishlist-actions.server.js` | Shared authoritative variant/quota/merge/mutation and integration logic for signed theme, POS and trusted server routes |
 | `app/routes/app.connections.jsx`, `app/routes/api.headless.jsx`, `app/utils/headless-auth.server.js`, `integrations/hydrogen/` | Owner/admin connection configuration and encrypted server key; HMAC/replay-limited trusted Hydrogen server adapter/setup |
@@ -607,6 +639,10 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `spreadsheet.test.mjs` | OOXML ZIP structure, exact text, escaped XML, no formulas, and explicit Excel limits |
 | `database-migrations.test.mjs` | Entire SQL chain on test-only PGlite PostgreSQL, runtime column coverage, exact decimals, uniqueness, cascading cleanup |
 | `access-and-retention.test.mjs`, `workspace.test.mjs` | Roles, path normalization, installer-identity rejection, verified bootstrap, audit exclusion, retention and cross-store proof boundaries |
+| `shop-uninstall.test.mjs` | Uninstall keeps data but stops sending and cancels the plan; Free save count survives a quick reinstall; batched shop deletion of a large store; 7-day worker fallback and reinstall |
+| `settings-secrets.test.mjs` | Email service keys: encrypted on save, read back, bound to store and purpose, old plain keys, no vault key on the server, worker encryption of old keys |
+| `stock-alerts.test.mjs` | Stock alert worker: consent, stale alerts dropped, Flow spacing per shopper, retries without double Klaviyo events, empty email links, metafield/Flow failures |
+| `price-drop-digest.test.mjs` | Grouped price drop email: 1-hour wait, once a day, biggest drop first, 6 products plus "N more", bought or price-back-up products left out, consent, retry after failure |
 | `team-management.test.mjs`, `internal-jobs.test.mjs`, `smoke-start-services.mjs` | Last-owner/admin privilege boundaries, private installed-shop task dispatch, and synthetic production startup smoke |
 | `collection-reports.test.mjs`, `campaigns.test.mjs`, `campaign-storefront.test.mjs` | Collection pagination/limits/overlap/large money, campaign validation/scope/proof conflicts, browser consent/owner/expiry/revocation and signed-context API ownership |
 | `customer-value.test.mjs` | Exact large lifetime amounts, separate app revenue, duplicate IDs, missing/invalid Shopify values, shop-owned pagination, bounded queries, node-ID mismatch and authenticated exports |
@@ -618,6 +654,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `customers.test.mjs` | Customers page: owner-only list, totals, groups, sort/paging, invalid params, search, Shopify outage fallback, details with live prices, PII-free export, render |
 | `report-schedules.test.mjs`, `gifts.test.mjs`, `guest-capture.test.mjs` | Schedule dispatch/auth/lifecycle, registry paid/refund uncertainty, native consent and per-shop opt-in capture |
 | `helpers/render-admin.mjs` | Shared actual-route SSR renderer for regression assertions and local preview |
+| `plan-tiers.test.mjs` | Pages by plan: Free/Starter/Pro redirects and 403s, own stores and env list, ad stop-only after a plan ends, Pro-only ads and scheduled reports, menu badges |
 | `admin-navigation.test.mjs` | All existing destinations remain reachable, permission-safe category entry points, roadmap/plan filtering, direct-page matching and rendered accessible category navigation |
 | `preview-roadmap.mjs` | Localhost-only synthetic UI/browser fixtures; never connects to real stores or providers |
 | `preview-core.mjs` | Localhost-only actual theme-asset fixture for sharing overlays, clipboard/device denials, exact prices, outages and imports over 100 variants; run `node tests/preview-core.mjs` |
@@ -659,6 +696,9 @@ comes from the private runtime `DATABASE_URL`, not from this guide.
 | `Settings` | Integration preferences/credentials and email branding/navigation settings | Settings/template screens, event delivery, privacy cleanup |
 | `Plan` | Selected/synchronized plan, subscription ID/status/period end | Pricing/layout/subscription handler, usage checks |
 | `Customization` | Storefront appearance, labels, layout, toast/display settings | Customizer load/save, appearance API, frontend renderers |
+| `PriceDropDigestItem` | One waiting price drop per saved item (product details, price before the first drop, latest price, time queued); `Wishlist.priceDropDigestAt` is when that shopper last got a price drop email | Product-update handler queues, digest worker sends and deletes; removed with the saved item (cascade) |
+| `StockAlertJob` | One waiting sold out / low stock / back in stock alert per saved item and kind (product details, stock, tries, next try, lock, Klaviyo-sent time); deleted when sent, dropped or given up | Product-update handler queues, stock alert worker sends; removed with the saved item (cascade) |
+| `UninstalledShop` | Store that uninstalled the app and when; its data waits for `shop/redact` | Uninstall webhook writes it; `redactShop` removes it; worker deletes the store's data 7 days later if needed, or drops the row when the store installed again |
 | `WishlistEvent` | Price/stock notification event details | Product-update handler and privacy cleanup |
 | `NotificationHistory` | Event/customer/channel delivery status | Product notification handler, privacy export/cleanup |
 | `DataRequest` | Shop-scoped privacy request and prepared export JSON | Customer-data-request webhook and request/download page |
@@ -924,6 +964,211 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:3f273ab6c23b1798abae2909828f25868d0e17ad -->
+### Push 3f273ab: recorded 2026-12-08T12:11:16.271Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/3f273ab6c23b1798abae2909828f25868d0e17ad).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/72df61eb419c005c919392c63b2d850c41e1e950...3f273ab6c23b1798abae2909828f25868d0e17ad).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [3f273ab](https://github.com/https-webvory-com/wishlist-growth-1/commit/3f273ab6c23b1798abae2909828f25868d0e17ad) Merge branch 'designer' of https://github.com/https-webvory-com/wishlist-growth-1 into designer
+- [3c1679d](https://github.com/https-webvory-com/wishlist-growth-1/commit/3c1679dac356a390ec5aa99d31bd7b447f35f38b) Uninstall keeps data until shop/redact; batched shop deletion; fix duplicate index
+- [eb11be8](https://github.com/https-webvory-com/wishlist-growth-1/commit/eb11be8b0a41745699b2056dc8ca108bdeb80f95) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [BACKEND\_PLAN.md](<BACKEND_PLAN.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/internal.jobs.jsx](<app/routes/internal.jobs.jsx>).
+- Changed: [app/routes/webhooks.app.uninstalled.jsx](<app/routes/webhooks.app.uninstalled.jsx>).
+- Changed: [app/utils/privacy.server.js](<app/utils/privacy.server.js>).
+- Added: [prisma/migrations/20261208150000\_uninstalled\_shop/migration.sql](<prisma/migrations/20261208150000_uninstalled_shop/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [tests/customer-and-privacy.test.mjs](<tests/customer-and-privacy.test.mjs>).
+- Changed: [tests/forecast-scheduler.test.mjs](<tests/forecast-scheduler.test.mjs>).
+- Changed: [tests/review-fixes.test.mjs](<tests/review-fixes.test.mjs>).
+- Changed: [tests/route-boundaries.test.mjs](<tests/route-boundaries.test.mjs>).
+- Added: [tests/shop-uninstall.test.mjs](<tests/shop-uninstall.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
+<!-- push:72df61eb419c005c919392c63b2d850c41e1e950 -->
+### Push 72df61e: recorded 2026-12-08T12:04:17.029Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/72df61eb419c005c919392c63b2d850c41e1e950).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/2ccc1c6862af4a918f19500f12a8b0a4a7f0029e...72df61eb419c005c919392c63b2d850c41e1e950).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [72df61e](https://github.com/https-webvory-com/wishlist-growth-1/commit/72df61eb419c005c919392c63b2d850c41e1e950) Merge branch 'designer' of https://github.com/https-webvory-com/wishlist-growth-1 into designer
+- [c37cfbb](https://github.com/https-webvory-com/wishlist-growth-1/commit/c37cfbbdb3dc0cc6697c08c86e9f91d6fdf40565) Database speed: Analytics indexes and a lighter plan check
+- [d97828b](https://github.com/https-webvory-com/wishlist-growth-1/commit/d97828b495b42123c5fc0f09ff5243742b803fcd) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [BACKEND\_PLAN.md](<BACKEND_PLAN.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/api.plan-status.jsx](<app/routes/api.plan-status.jsx>).
+- Changed: [app/utils/planLimit.server.js](<app/utils/planLimit.server.js>).
+- Added: [prisma/migrations/20261208140000\_analytics\_indexes/migration.sql](<prisma/migrations/20261208140000_analytics_indexes/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/rules-and-plans.test.mjs](<tests/rules-and-plans.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
+<!-- push:2ccc1c6862af4a918f19500f12a8b0a4a7f0029e -->
+### Push 2ccc1c6: recorded 2026-12-08T11:58:23.350Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/2ccc1c6862af4a918f19500f12a8b0a4a7f0029e).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/6c650bd78290fb3555a161eda586ce5485b58227...2ccc1c6862af4a918f19500f12a8b0a4a7f0029e).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [2ccc1c6](https://github.com/https-webvory-com/wishlist-growth-1/commit/2ccc1c6862af4a918f19500f12a8b0a4a7f0029e) Encrypt email service keys; new consent field; stock alerts with newer payloads; alerts over the save limit
+- [f0a5d2b](https://github.com/https-webvory-com/wishlist-growth-1/commit/f0a5d2be7de54f6e85641ce3bbb522c75ecde54d) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [BACKEND\_PLAN.md](<BACKEND_PLAN.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/graphQl/query.js](<app/graphQl/query.js>).
+- Changed: [app/routes/app.pricing.jsx](<app/routes/app.pricing.jsx>).
+- Changed: [app/routes/app.recovery.jsx](<app/routes/app.recovery.jsx>).
+- Changed: [app/routes/app.settings.jsx](<app/routes/app.settings.jsx>).
+- Changed: [app/routes/app.template\_customize.jsx](<app/routes/app.template_customize.jsx>).
+- Changed: [app/routes/webhooks.products\_update.jsx](<app/routes/webhooks.products_update.jsx>).
+- Added: [app/utils/customer-email.js](<app/utils/customer-email.js>).
+- Changed: [app/utils/email-consent.server.js](<app/utils/email-consent.server.js>).
+- Changed: [app/utils/faq-content.js](<app/utils/faq-content.js>).
+- Changed: [app/utils/guest-recovery.server.js](<app/utils/guest-recovery.server.js>).
+- Changed: [app/utils/planLimit.server.js](<app/utils/planLimit.server.js>).
+- Changed: [app/utils/price-drop-digest.server.js](<app/utils/price-drop-digest.server.js>).
+- Changed: [app/utils/product-alerts.server.js](<app/utils/product-alerts.server.js>).
+- Changed: [app/utils/recovery.server.js](<app/utils/recovery.server.js>).
+- Added: [app/utils/settings-secrets.server.js](<app/utils/settings-secrets.server.js>).
+- Changed: [app/utils/stock-alerts.server.js](<app/utils/stock-alerts.server.js>).
+- Changed: [app/utils/wishlist-actions.server.js](<app/utils/wishlist-actions.server.js>).
+- Changed: [app/utils/wishlist-rules.js](<app/utils/wishlist-rules.js>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [tests/browser-settings.test.mjs](<tests/browser-settings.test.mjs>).
+- Changed: [tests/experience-routes.test.mjs](<tests/experience-routes.test.mjs>).
+- Changed: [tests/guest-email-recovery.test.mjs](<tests/guest-email-recovery.test.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+- Changed: [tests/price-drop-digest.test.mjs](<tests/price-drop-digest.test.mjs>).
+- Changed: [tests/product-channel-alerts.test.mjs](<tests/product-channel-alerts.test.mjs>).
+- Changed: [tests/product-webhooks.test.mjs](<tests/product-webhooks.test.mjs>).
+- Changed: [tests/push.test.mjs](<tests/push.test.mjs>).
+- Changed: [tests/recovery-provider-settings.test.mjs](<tests/recovery-provider-settings.test.mjs>).
+- Changed: [tests/recovery.test.mjs](<tests/recovery.test.mjs>).
+- Changed: [tests/review-fixes.test.mjs](<tests/review-fixes.test.mjs>).
+- Changed: [tests/rules-and-plans.test.mjs](<tests/rules-and-plans.test.mjs>).
+- Added: [tests/settings-secrets.test.mjs](<tests/settings-secrets.test.mjs>).
+- Changed: [tests/sms.test.mjs](<tests/sms.test.mjs>).
+- Changed: [tests/stock-alerts.test.mjs](<tests/stock-alerts.test.mjs>).
+- Changed: [tests/tracking-and-orders.test.mjs](<tests/tracking-and-orders.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
+<!-- push:6c650bd78290fb3555a161eda586ce5485b58227 -->
+### Push 6c650bd: recorded 2026-12-08T11:27:35.980Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/6c650bd78290fb3555a161eda586ce5485b58227).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/d260a0eb57ca936c812f72817ad93ba71de2a8c4...6c650bd78290fb3555a161eda586ce5485b58227).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [6c650bd](https://github.com/https-webvory-com/wishlist-growth-1/commit/6c650bd78290fb3555a161eda586ce5485b58227) Grouped price drop emails; stock alerts sent by the background worker
+- [f011275](https://github.com/https-webvory-com/wishlist-growth-1/commit/f011275eb5dd589939b341bfdd5804776ac9497d) docs: record consent and Flow fix release \[skip ci\]
+- [ad486fb](https://github.com/https-webvory-com/wishlist-growth-1/commit/ad486fb0805784aba85a3b43b2cb24d7d99f9a96) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [BACKEND\_PLAN.md](<BACKEND_PLAN.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/constants/emailTemplates.js](<app/constants/emailTemplates.js>).
+- Changed: [app/routes/app.settings.jsx](<app/routes/app.settings.jsx>).
+- Changed: [app/routes/internal.jobs.jsx](<app/routes/internal.jobs.jsx>).
+- Changed: [app/routes/webhooks.products\_update.jsx](<app/routes/webhooks.products_update.jsx>).
+- Changed: [app/utils/email-preview.js](<app/utils/email-preview.js>).
+- Changed: [app/utils/faq-content.js](<app/utils/faq-content.js>).
+- Added: [app/utils/flow-alert.server.js](<app/utils/flow-alert.server.js>).
+- Added: [app/utils/price-drop-digest.server.js](<app/utils/price-drop-digest.server.js>).
+- Added: [app/utils/stock-alerts.server.js](<app/utils/stock-alerts.server.js>).
+- Added: [prisma/migrations/20261208120000\_price\_drop\_digest/migration.sql](<prisma/migrations/20261208120000_price_drop_digest/migration.sql>).
+- Added: [prisma/migrations/20261208130000\_stock\_alert\_jobs/migration.sql](<prisma/migrations/20261208130000_stock_alert_jobs/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [tests/forecast-scheduler.test.mjs](<tests/forecast-scheduler.test.mjs>).
+- Changed: [tests/internal-jobs.test.mjs](<tests/internal-jobs.test.mjs>).
+- Added: [tests/price-drop-digest.test.mjs](<tests/price-drop-digest.test.mjs>).
+- Changed: [tests/product-webhooks.test.mjs](<tests/product-webhooks.test.mjs>).
+- Added: [tests/stock-alerts.test.mjs](<tests/stock-alerts.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
+<!-- push:d260a0eb57ca936c812f72817ad93ba71de2a8c4 -->
+### Push d260a0e: recorded 2026-12-08T10:52:23.820Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/d260a0eb57ca936c812f72817ad93ba71de2a8c4).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/979648ace7414f74e4537753749eb6d6434aefcf...d260a0eb57ca936c812f72817ad93ba71de2a8c4).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [d260a0e](https://github.com/https-webvory-com/wishlist-growth-1/commit/d260a0eb57ca936c812f72817ad93ba71de2a8c4) Alerts only for subscribed shoppers; fix Flow alerts with empty email links; SQLite-safe createMany
+- [604811d](https://github.com/https-webvory-com/wishlist-growth-1/commit/604811db0b888d55ef9391f937bd7516c058105e) docs: record current build back live \[skip ci\]
+- [07ae271](https://github.com/https-webvory-com/wishlist-growth-1/commit/07ae271f339a17d13b273d4b8213bc6cc3509b3f) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [BACKEND\_PLAN.md](<BACKEND_PLAN.md>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/graphQl/mutations.js](<app/graphQl/mutations.js>).
+- Changed: [app/graphQl/query.js](<app/graphQl/query.js>).
+- Changed: [app/routes/app.settings.jsx](<app/routes/app.settings.jsx>).
+- Changed: [app/routes/webhooks.products\_update.jsx](<app/routes/webhooks.products_update.jsx>).
+- Added: [app/utils/create-many.server.js](<app/utils/create-many.server.js>).
+- Added: [app/utils/email-consent.server.js](<app/utils/email-consent.server.js>).
+- Changed: [app/utils/faq-content.js](<app/utils/faq-content.js>).
+- Changed: [app/utils/guest-recovery.server.js](<app/utils/guest-recovery.server.js>).
+- Changed: [app/utils/product-alerts.server.js](<app/utils/product-alerts.server.js>).
+- Changed: [app/utils/wishlist-actions.server.js](<app/utils/wishlist-actions.server.js>).
+- Changed: [app/utils/wishlist-store.server.js](<app/utils/wishlist-store.server.js>).
+- Added: [tests/create-many.test.mjs](<tests/create-many.test.mjs>).
+- Changed: [tests/product-webhooks.test.mjs](<tests/product-webhooks.test.mjs>).
+- Changed: [tests/recovery.test.mjs](<tests/recovery.test.mjs>).
+- Changed: [tests/tracking-and-orders.test.mjs](<tests/tracking-and-orders.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
+<!-- push:979648ace7414f74e4537753749eb6d6434aefcf -->
+### Push 979648a: recorded 2026-12-08T07:47:08.404Z
 <!-- push:224c1c109b174b79c49ba4374a8efa7c614c53ee -->
 ### Push 224c1c1: recorded 2026-12-08T10:54:11.442Z
 
@@ -8441,3 +8686,373 @@ served a new build at 16:29 IST (`/assets/manifest-4e666dcf.js`); its Settings b
 "subscribed to email marketing" and its FAQ bundle has "have not unsubscribed from
 wishlist emails" (observed). The Actions run itself was not viewed (private repository).
 Not yet checked on a live store: a Flow product alert after this deploy.
+
+## 2026-12-08: Price drops sent as one grouped email per shopper (local, designer branch)
+
+Problem: every price drop was emailed on its own, straight from the product webhook. In a
+store-wide sale a shopper with many saved products got one email per product, and a big
+sale made the webhook slow (one customer lookup and Flow send per saved item).
+
+After:
+- Backend: the product webhook now only queues a price drop (`PriceDropDigestItem`, one
+  row per saved item; a second drop keeps the first old price). The background worker
+  (`scripts/scheduled-jobs.mjs` -> `/internal/jobs`, task now named `email-alerts`, see the next entry) sends one email
+  per shopper an hour after the first drop, at most one price drop email per shopper per
+  24 hours, biggest drop first. Products that went back up in price or were bought are
+  left out. Same consent rule as before (subscribed in Shopify, not unsubscribed in the
+  app). A failed send keeps the products and retries in an hour. Turning price drop
+  alerts off removes waiting drops. The task runs for every installed
+  store, not only roadmap stores. Sold out, low stock and back in stock are unchanged and
+  still sent right away.
+- Shopify Flow: one "Wishlist Price Drop" trigger per digest. The featured product uses
+  the same metafields as before; products 2-6 use new customer metafields
+  `di2_t/v/u/i/o/n` ... `di6_*` and `digest_more` (count beyond 6). Unused slots are
+  deleted so an older email never shows stale products.
+- Klaviyo: one "Wishlist Price Drop" event; the old fields describe the biggest drop, plus
+  new `itemCount` and `items` (up to 20 products) that a Klaviyo template can loop over.
+- Admin frontend: the price drop email template has a "More from your wishlist on sale"
+  list (hidden when there is only one product) and the preview shows two sample extra
+  products. Alerts card text and the FAQ explain the grouping. Merchants who already
+  copied the price drop HTML must copy it again to show the extra products; old HTML
+  still works and shows the featured product only.
+- Storefront and customer-account extension: no change.
+- Database: new table `PriceDropDigestItem` and column `Wishlist.priceDropDigestAt`
+  (migration `prisma/migrations/20261208120000_price_drop_digest`). Designer's SQLite was
+  updated with `prisma db push`. At release, main's Postgres `schema.prisma` needs the
+  same model, the `Wishlist.priceDropDigestAt` field and the `WishlistItem.priceDropDigest`
+  relation added by hand.
+
+Files: added `app/utils/price-drop-digest.server.js`, `app/utils/flow-alert.server.js`
+(Flow send moved out of the webhook unchanged, plus extra fields and fields to clear),
+`prisma/migrations/20261208120000_price_drop_digest/migration.sql`,
+`tests/price-drop-digest.test.mjs`; changed `app/routes/webhooks.products_update.jsx`,
+`app/routes/internal.jobs.jsx`, `scripts/scheduled-jobs.mjs`, `prisma/schema.prisma`,
+`app/constants/emailTemplates.js`, `app/utils/email-preview.js`,
+`app/routes/app.settings.jsx`, `app/utils/faq-content.js`, `BACKEND_PLAN.md`; tests
+`tests/product-webhooks.test.mjs`, `tests/internal-jobs.test.mjs`,
+`tests/forecast-scheduler.test.mjs`.
+
+Checks run: `npm run lint` passed, `npm run typecheck` passed, `npm test` 739 of 739
+passed, `npm run build` passed.
+
+Not done yet / limits: not committed, pushed or deployed. Not tried end to end on a store:
+under `npm run dev` the worker does not run, so the digest was only tested with unit
+tests. The Klaviyo `items` list is only useful once a merchant's Klaviyo template loops
+over it. Purchase check uses app analytics (`PURCHASE` events), so a purchase the app did
+not record is not excluded.
+
+## 2026-12-08: Stock alerts sent by the background worker instead of the webhook (local, designer branch)
+
+Problem: sold out, low stock and back in stock alerts were sent inside the product
+webhook: per saved item a customer lookup, about 30 metafield writes, a Flow trigger and a
+Klaviyo call. With many shoppers saving a product this can pass Shopify's webhook time
+limit, so Shopify retries and alerts can be missed or sent twice. Two alerts for the same
+shopper at the same time could overwrite each other's customer metafields, so a Flow email
+could show the wrong product.
+
+After:
+- Backend: the product webhook only queues alerts (`StockAlertJob`, and price drops as
+  before) and saves the new price/stock, together in one database transaction, and reads all
+  saved variants in one query. It no longer calls Shopify, Klaviyo or Flow. The worker task
+  `email-alerts` (renamed from `price-digest`, which was never released) runs stock alerts
+  and then price drop digests for every installed store. Before sending it checks again:
+  stock alerts still on, paid plan, shopper subscribed, alert still true (a product that was
+  restocked again is not emailed as sold out), not older than a day. Failures retry after 5
+  and 30 minutes, then give up; a Klaviyo event already sent is not sent again on retry
+  (and carries a unique id). Flow alerts for one shopper are at least 2 minutes apart; the
+  price drop digest also waits if the shopper just got a Flow alert. The digest now sends
+  Flow before Klaviyo and treats a Flow failure as a failure (retry in an hour).
+- Merchants and shoppers: stock alerts arrive up to about a minute later than before. Email
+  content, triggers and templates are unchanged.
+- Admin frontend, storefront, customer-account extension: no change.
+- Database: new table `StockAlertJob` (migration
+  `prisma/migrations/20261208130000_stock_alert_jobs`). Designer's SQLite updated with
+  `prisma db push`. At release, main's Postgres `schema.prisma` needs the `StockAlertJob`
+  model and the `WishlistItem.stockAlertJobs` relation added by hand.
+- Depends on the worker: production starts it (`APP_ROADMAP_ALL_SHOPS`). Under local
+  `npm run dev` the worker does not run, so local stock alerts are queued but not sent.
+
+Files: added `app/utils/stock-alerts.server.js`,
+`prisma/migrations/20261208130000_stock_alert_jobs/migration.sql`,
+`tests/stock-alerts.test.mjs`; changed `app/routes/webhooks.products_update.jsx`,
+`app/utils/flow-alert.server.js` (returns "sent"/"failed"),
+`app/utils/price-drop-digest.server.js`, `app/routes/internal.jobs.jsx`,
+`scripts/scheduled-jobs.mjs`, `prisma/schema.prisma`, `BACKEND_PLAN.md`; tests
+`tests/product-webhooks.test.mjs` (now tests queueing only; the consent, Flow, metafield
+and empty-link tests moved to `tests/stock-alerts.test.mjs`),
+`tests/price-drop-digest.test.mjs`, `tests/internal-jobs.test.mjs`,
+`tests/forecast-scheduler.test.mjs`.
+
+Checks run: `npm run lint` passed, `npm run typecheck` passed, `npm test` 757 of 757
+passed (includes the PGlite migration test), `npm run build` passed.
+
+Not done yet / limits: not committed, pushed or deployed; not tried on a store. Not done
+from Step 3: checking whether stock changes made without a product edit arrive through
+`products/update` (may need the `inventory_levels/update` webhook and a new scope). A
+retry after Shopify accepted a Flow trigger but the answer was lost can still send that
+Flow email twice.
+
+## 2026-12-08: Marketing follow-ups: email keys encrypted, new consent field, newer webhook payloads, alerts over the save limit (local, designer branch)
+
+Four marketing changes, made together after the stock alert work.
+
+1. Email service keys encrypted (BACKEND_PLAN Step 5)
+- Problem: the Klaviyo, Brevo, Mailchimp and Omnisend API keys were saved as plain text.
+- After (backend): new keys are encrypted when saved (Settings page for Klaviyo, Reminders
+  page for the others) with the existing credential vault, bound to the store and the key's
+  purpose. They are decrypted only where a key is used (alerts, reminders, Klaviyo events,
+  Reminders page checks). Keys saved before this change still work. The background worker
+  encrypts them, 50 stores per run, and only if the key did not change in the meantime.
+  Admin pages still show only "connected". If the server has no `RECOVERY_CREDENTIAL_KEY`,
+  keys are saved in plain text as before and nothing breaks. A key that cannot be
+  decrypted (vault key removed or changed) counts as not connected and is logged, so the
+  merchant must enter it again. No database migration: the same columns hold the
+  encrypted value.
+- Operator: confirm that production has a fixed `RECOVERY_CREDENTIAL_KEY`. Changing or
+  losing it makes every encrypted key unreadable.
+
+2. Consent field (smaller audit item)
+- `Customer.email` and `Customer.emailMarketingConsent` are deprecated. Email alerts,
+  reminders and guest email recovery now read `Customer.defaultEmailAddress { emailAddress
+  marketingState }` (`app/utils/customer-email.js`). This was checked against the Admin
+  API 2026-04 schema with the Shopify dev tools. It could not be run on the dev store
+  because the Shopify connector needed a new sign-in. The rule is the same: only
+  SUBSCRIBED. SMS consent is unchanged: in 2026-04 the suggested replacement field is
+  itself deprecated and points to a field that does not exist yet.
+
+3. Stock alerts with newer product webhook payloads (Step 3 check)
+- Finding (Shopify docs, not yet seen on a store): the `products/update` payload for
+  webhook API 2026-07, which the app subscribes with, no longer has
+  `variants[].inventory_management`. The webhook only queued stock alerts when that field
+  was set, so with these payloads **no stock alert (sold out, low stock, back in stock)
+  would be queued**, also before today's changes.
+- After: `stockTracked` (`app/utils/wishlist-rules.js`) uses the field when present.
+  When it is missing, it uses the quantity; an untracked variant's quantity does not
+  change, so it causes no alert. The SMS/push alert path uses the same check and also
+  re-checks `inventoryItem.tracked` with Shopify before sending. The saved
+  "available" flag keeps its old rule.
+- Still open: whether a stock change from an order (no product edit) sends
+  `products/update` must be seen on a store. If it does not, the
+  `variants/out_of_stock` and `variants/in_stock` topics (products scope, no new scope)
+  could cover sold out and back in stock; low stock would need `inventory_levels/update`
+  and the `read_inventory` scope.
+
+4. Alerts over the monthly save limit (owner's decision: keep them running)
+- Before: on a paid plan that reached its monthly save limit, price drop and stock alerts,
+  reminders and the Klaviyo/Flow wishlist events stopped, and the alert settings were
+  locked.
+- After: they keep running for every paid plan (`hasAlertAccess` in
+  `app/utils/planLimit.server.js`). Only new saves stop. Free still has no alerts. The
+  Settings, Reminders and Email template pages stay editable over the limit
+  (`requireAlertAccess`). Ads and scheduled reports still need remaining usage. The
+  Settings banner, pricing text and two FAQ answers say this.
+
+Files: added `app/utils/settings-secrets.server.js`, `app/utils/customer-email.js`,
+`tests/settings-secrets.test.mjs`. Changed `app/routes/app.settings.jsx`,
+`app/routes/app.recovery.jsx`, `app/routes/app.template_customize.jsx`,
+`app/routes/app.pricing.jsx`, `app/routes/webhooks.products_update.jsx`,
+`app/graphQl/query.js`, `app/utils/email-consent.server.js`,
+`app/utils/guest-recovery.server.js`, `app/utils/recovery.server.js`,
+`app/utils/wishlist-actions.server.js`, `app/utils/stock-alerts.server.js`,
+`app/utils/price-drop-digest.server.js`, `app/utils/product-alerts.server.js`,
+`app/utils/planLimit.server.js`, `app/utils/wishlist-rules.js`,
+`app/utils/faq-content.js`, `scripts/scheduled-jobs.mjs`, `BACKEND_PLAN.md`. Test mocks
+updated in `tests/` (recovery, guest-email-recovery, tracking-and-orders, sms, push,
+product-channel-alerts, product-webhooks, stock-alerts, price-drop-digest,
+rules-and-plans, review-fixes, browser-settings, experience-routes,
+recovery-provider-settings, helpers/render-admin).
+
+Checks run: `npm run lint` passed, `npm run typecheck` passed, `npm test` 769 of 769
+passed, `npm run build` passed. GraphQL fields validated against Admin API 2026-04.
+
+Not done: not committed, pushed or deployed; nothing tried on a store. Storefront and
+customer-account extension: no change.
+
+## 2026-12-08: Database speed - Analytics indexes and a lighter plan check (local, designer branch)
+
+Problem (BACKEND_PLAN Step 2): the save limit is counted from `Analytics` (shop + "ADD" +
+date) on every save, every storefront plan-status call and on the dashboard, with no
+index for that filter. "Was this saved item bought?" checks (reminders, price drop
+digest, SMS/push alerts, customer details) filter by `wishlistId`, which had no index at
+all. The same applies when a wishlist is deleted: its analytics rows are set to null.
+Every alert, webhook and reminder also counted all saves only to learn the plan name.
+
+After:
+- Database: two new indexes on `Analytics`: `(shop, eventType, createdAt)` and
+  `(wishlistId, variantId, eventType)`. Migration
+  `prisma/migrations/20261208140000_analytics_indexes` (`CREATE INDEX IF NOT EXISTS`, no
+  data change). At release, main's Postgres schema needs the two new `@@index` lines.
+  Correction (same day): the first commit of this change (`c37cfbb`) wrongly added the
+  existing `(shop, createdAt, id)` index a second time to designer's `schema.prisma`, which
+  makes Prisma reject the schema; the tests did not catch it. Removed in the next commit.
+- Backend: `hasAlertAccess` reads only the plan (`currentPlanName`), without counting
+  saves. The storefront plan-status call (`api.plan-status.jsx`) uses `cachedPlanLimit`,
+  a copy kept up to 30 seconds per store in the server's memory. Saving an item still
+  counts exactly inside the save, so the limit is never passed because of the cache.
+- Shoppers: after the limit is reached or a plan changes, the storefront can show the
+  old state for up to 30 seconds; a save in that time is still refused correctly.
+- Admin frontend, customer-account extension, external services: no change.
+
+Note for release: creating an index on a very large `Analytics` table briefly blocks
+writes to that table while it is built (during the deploy's migration step).
+
+Files: `prisma/schema.prisma`, new migration above, `app/utils/planLimit.server.js`,
+`app/routes/api.plan-status.jsx`, `tests/rules-and-plans.test.mjs`, `BACKEND_PLAN.md`.
+
+Checks run: `npm run lint` passed, `npm run typecheck` passed, `npm test` 771 of 771
+passed (includes the PGlite migration chain), `npm run build` passed. Local SQLite
+updated with `prisma db push`; both indexes present.
+
+Not done: not committed, pushed or deployed. Speed gain not measured on production data.
+
+## 2026-12-08: Uninstall and privacy deletion that always finishes (local, designer branch)
+
+Problem (BACKEND_PLAN Step 4):
+- Uninstall and `shop/redact` deleted all of a store's data in one database transaction
+  with Prisma's default 5-second limit, and loaded every event ID of the store into one
+  query. A large store could time out or exceed the database's parameter limit, so these
+  required Shopify compliance webhooks could keep failing.
+- Customer redaction and customer export also loaded all of the store's event IDs.
+- Uninstall deleted the plan and the save history right away, so uninstalling and
+  installing again gave a Free store a new 500-save allowance.
+
+After (backend and database; owner agreed 2026-12-08):
+- Uninstall (`webhooks.app.uninstalled.jsx` -> `deactivateShop`):
+  - removes the access tokens (sessions);
+  - stops Meta campaigns and schedules ad audience removal (as before);
+  - cancels waiting stock alerts, price drop digests, reminders and SMS/push alerts;
+  - pauses report schedules and marks the plan cancelled;
+  - records `UninstalledShop`.
+  Saves, settings and wishlists stay until `shop/redact`. A reinstall within that time
+  therefore keeps the Free plan's lifetime count and the settings. A paid plan must be
+  bought again; Shopify cancels the charge on uninstall.
+- `shop/redact` (`redactShop`) deletes notifications and events, analytics and
+  wishlists in batches (1,000 rows, 200 wishlists), each in its own transaction of up to
+  60 seconds. The remaining small tables follow, and sessions go last. A retry continues
+  where it stopped.
+- Customer redaction runs in a transaction of up to 60 seconds. Customer redaction and
+  export now start from the customer's own notifications instead of all store events.
+- Worker (`scripts/scheduled-jobs.mjs`):
+  - Task `shop-cleanup` deletes a store's data 7 days after uninstall if `shop/redact`
+    never came.
+  - A store that installed the app again has its marker removed within one worker run
+    (about 30 seconds).
+  - Uninstalled stores get no reminder, alert, report or retention tasks; ad cleanup
+    still runs.
+- Admin frontend, storefront, customer-account extension: no change.
+- Database: new table `UninstalledShop` (migration
+  `prisma/migrations/20261208150000_uninstalled_shop`). Designer's SQLite updated with
+  `prisma db push`. At release, main's Postgres schema needs the `UninstalledShop` model.
+
+Limits:
+- After `shop/redact` (48 hours), Shopify's rules require deleting the store's data, so a
+  reinstall after that still starts a new Free allowance.
+- If Shopify sends `shop/redact` even though the store installed again, the data is
+  deleted, as Shopify asks.
+
+Files: `app/utils/privacy.server.js`, `app/routes/webhooks.app.uninstalled.jsx`,
+`app/routes/internal.jobs.jsx`, `scripts/scheduled-jobs.mjs`, `prisma/schema.prisma`, the
+migration above, `BACKEND_PLAN.md`. Tests: new `tests/shop-uninstall.test.mjs`; updated
+`tests/customer-and-privacy.test.mjs`, `tests/review-fixes.test.mjs`,
+`tests/route-boundaries.test.mjs`, `tests/forecast-scheduler.test.mjs`.
+
+Checks run: `npx prisma validate` passed, `npm run lint` passed, `npm run typecheck`
+passed, `npm test` 777 of 777 passed (PGlite migration chain included), `npm run build`
+passed.
+
+Not done: not committed, pushed or deployed. A real uninstall, reinstall and privacy
+request on a test store is still needed (BACKEND_PLAN Step 7).
+
+## 2026-12-08: A store given Custom Free keeps it after uninstall (local, designer branch)
+
+Problem: `deactivateShop` (uninstall) marked every plan row cancelled. A store the app
+owner had given "Custom Free" would lose it on uninstall and come back as Free.
+
+After (backend only): uninstall cancels only paid plans (`planName` not "Free" or
+"Custom Free"). Note: the Step 4 entry above says "not committed"; it was pushed to
+designer later in commit `3f273ab`.
+
+Files: `app/utils/privacy.server.js`; test added in `tests/shop-uninstall.test.mjs`.
+Checks: `npm run lint` passed, `npm test` 778 of 778 passed.
+
+## 2026-12-08: Pages opened by plan - Free, Starter, Pro (local, designer branch)
+
+Problem: every installed store could open every admin page whatever its plan. Only the
+alert features (and the ad and report-schedule actions) checked for a paid plan, and
+"paid" meant Starter or Pro alike. The owner's own stores are free through a list in the
+code, and adding another store meant a code change.
+
+Decision (owner, 2026-12-08, "Mera suggestion"):
+- Free: Dashboard and basic wishlist analytics, Appearance, Features, Alerts &
+  integrations page, Plans & billing, Help, Data requests, Stores, Data retention, Audit.
+- Starter: also Wishlist reports, Customers, Reminders, Email templates, stock and price
+  alerts, Klaviyo.
+- Pro: also Campaigns (and Profit & ROI), Customer value, Collection reports, Team,
+  POS & Hydrogen, Agency, Ad audiences, Ad campaigns, Scheduled reports.
+- The owner's own stores and "Custom Free" stores count as Pro.
+
+After:
+- Admin frontend:
+  - The menu still shows locked pages, with a small "Starter" or "Pro" badge.
+  - Opening a locked page goes to Plans & billing with a banner naming the plan it needs.
+  - Plans & billing lists what each plan opens. The newer pages are listed only for
+    stores that have them (roadmap rollout).
+- Backend:
+  - One check in `authorizeAdminContext` (`app/utils/access.server.js`) runs for every
+    `/app` page and action.
+  - Opening a locked page redirects to `/app/pricing?locked=starter|pro`. The redirect
+    keeps `shop`, `host`, `embedded` and `locale`.
+  - Saving on a locked page, or downloading from it, answers 403.
+  - Ads stay stoppable after a plan ends. A store with a Meta campaign or an ad
+    connection can still open Ad campaigns and Ad audiences, pause or refresh a campaign,
+    and delete a connection. It cannot start, budget or sync anything.
+  - Ads (connect, create, activate, budget, audience sync) and Scheduled reports now need
+    Pro (`requireIntegrationAccess(shop, "pro")`), also in the background worker.
+    Starter stores' audience sync only removes members.
+  - More own stores can be added without a code change: set server env
+    `FULL_ACCESS_STORES` to a comma-separated list of `.myshopify.com` domains. It is
+    added to the two built-in domains, never replaces them.
+- Storefront, customer-account extension, database: no change. No migration.
+- External services: none. Shopify billing is unchanged.
+
+Effect on live stores once released: Free stores lose Customers and Email templates.
+These were open to every store before (original pages). Starter stores lose the Pro
+pages. Check with the owner before release that this is still wanted.
+
+Limits:
+- A store that drops from Pro keeps its Team roles; they are still enforced, but Team
+  can only be changed again on Pro.
+- Storefront API routes (POS, Hydrogen, push) are not tier-checked here. They follow
+  their existing checks.
+
+Files:
+- New `app/utils/plan-tiers.js` (plan -> tier and page -> tier map).
+- `app/utils/access.server.js`, `app/utils/planLimit.server.js` (`isFullAccessStore`,
+  `shopPlanTier`, tier in `hasIntegrationAccess`/`requireIntegrationAccess`).
+- `app/utils/admin-navigation.js`, `app/routes/app.jsx`,
+  `app/styles/admin-navigation.css`.
+- `app/routes/app.pricing.jsx`, `app/billingPlanText/text.js`.
+- `app/routes/app.advertising.jsx`, `app/routes/app.report-schedules.jsx`,
+  `app/utils/ad-campaigns.server.js`, `app/utils/meta-campaign-assets.server.js`,
+  `app/utils/meta-campaign-controls.server.js`, `app/utils/ad-sync.server.js`,
+  `app/utils/report-schedules.server.js`.
+
+Tests:
+- New `tests/plan-tiers.test.mjs`.
+- Plan mocks added in `tests/access-and-retention.test.mjs`,
+  `tests/admin-download-routes.test.mjs`, `tests/meta-campaign-controls.test.mjs` and
+  `tests/helpers/render-admin.mjs`.
+
+Checks run: `npm run lint` passed, `npm run typecheck` passed, `npm test` 785 of 785
+passed, `npm run build` passed. No schema change.
+
+Not done: not committed, pushed or deployed. Still to check on a test store: a Free,
+Starter and Pro store opening each page, and the menu badges.
+
+Update (same day): the owner asked for full access on all their stores. The built-in
+list in `app/utils/planLimit.server.js` is now TDO (`thedressoutlet`), TDO UK
+(`thedressoutletuk`), Wholesale Dress Outlet (`wholesaledressoutlet`), KO Couture
+(`discountdresses`), Immediate Apparel (`immediateapparel`) and Collection Filter
+(`collection-filter-pro`), all `.myshopify.com`. The domains came from the TDO dashboard
+store list and the repo. Every other store follows its billing plan. Test updated in
+`tests/plan-tiers.test.mjs`.

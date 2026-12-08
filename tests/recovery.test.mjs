@@ -14,8 +14,8 @@ for (const mode of ["sent", "changed email", "expired proof", "app opt-out"]) te
   const writes = [], sent = [], emailHash = createHash("sha256").update("fixture@example.test").digest("hex");
   const client = { settings: { findUnique: async () => ({ recoveryEnabled: true, recoveryProvider: "shopify", shopifyFlowEnabled: true, guestRecoveryEnabled: true }) }, recoveryJob: { findMany: async () => [{ id: "j1", itemId: "i1", hours: 24, attempts: 0, createdAt: new Date("2026-10-26") }], updateMany: async () => ({ count: 1 }), update: async query => writes.push(query.data) }, wishlistItem: { findFirst: async () => ({ id: "i1", productId: "11", variantId: "22", variantItem: {}, wishlist: { id: "w1", customerId: null, guestRecovery: { shop: "a.myshopify.com", customerId: "42", emailHash, expiresAt: new Date(mode === "expired proof" ? "2026-10-26" : "2027-01-01") } } }) }, analytics: { findFirst: async () => null }, emailPreference: { findUnique: async () => ({ subscribed: mode !== "app opt-out" }) } };
   const api = await load("app/utils/recovery.server.js", { [path.join(root, "app/db.server.js")]: { default: client },
-    [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async (_query, options) => { assert.equal(options.variables.id, "gid://shopify/Customer/42"); return { json: async () => ({ data: { customer: { email: mode === "changed email" ? "other@example.test" : "fixture@example.test", emailMarketingConsent: { marketingState: "SUBSCRIBED" } } } }) }; } } }) } },
-    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
+    [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async (_query, options) => { assert.equal(options.variables.id, "gid://shopify/Customer/42"); return { json: async () => ({ data: { customer: { defaultEmailAddress: { emailAddress: mode === "changed email" ? "other@example.test" : "fixture@example.test", marketingState: "SUBSCRIBED" } } } }) }; } } }) } },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasAlertAccess: async () => true },
     [path.join(root, "app/utils/flow.server.js")]: { triggerShopifyFlowEvent: async (_admin, _handle, payload) => { sent.push(payload); return true; } },
   });
   await api.runRecovery("a.myshopify.com", new Date("2026-10-27")); assert.equal(sent.length, mode === "sent" ? 1 : 0); assert.equal(writes.at(-1).status, mode === "sent" ? "sent" : "skipped");
@@ -47,9 +47,9 @@ for (const mode of ["sent", "purchased", "removed", "guest", "unsubscribed", "mi
       [path.join(root, "app/db.server.js")]: { default: db },
       [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async () => {
         if (mode === "consent outage") throw new Error("Shopify unavailable");
-        return { json: async () => ({ data: { customer: { email: mode === "missing email" ? null : "test@example.test", emailMarketingConsent: { marketingState: mode === "unsubscribed" ? "UNSUBSCRIBED" : "SUBSCRIBED" } } } }) };
+        return { json: async () => ({ data: { customer: { defaultEmailAddress: { emailAddress: mode === "missing email" ? null : "test@example.test", marketingState: mode === "unsubscribed" ? "UNSUBSCRIBED" : "SUBSCRIBED" } } } }) };
       } } }) } },
-      [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
+      [path.join(root, "app/utils/planLimit.server.js")]: { hasAlertAccess: async () => true },
       [path.join(root, "app/utils/klaviyo.server.js")]: { trackKlaviyoEvent: async (...args) => { sent.push(args); return !["provider failure", "final failure"].includes(mode); } },
     });
     const result = await api.runRecovery(owner.shop, new Date("2026-10-27T00:00:00Z"));
@@ -96,7 +96,7 @@ test("removal emits its Klaviyo event once without blocking ordinary wishlist re
   f.db.plan.findUnique = async () => ({ planName: "Starter Monthly", status: "ACTIVE" });
   f.db.settings.findUnique = async () => ({ klaviyoPrivateKey: "test-only" });
   const original = f.admin.graphql;
-  f.admin.graphql = async query => query.includes("getCustomer") ? { json: async () => ({ data: { customer: { email: "test@example.test", emailMarketingConsent: { marketingState: "SUBSCRIBED" } } } }) } : original(query);
+  f.admin.graphql = async query => query.includes("getCustomer") ? { json: async () => ({ data: { customer: { defaultEmailAddress: { emailAddress: "test@example.test", marketingState: "SUBSCRIBED" } } } }) } : original(query);
   f.mocks[path.join(root, "app/utils/klaviyo.server.js")] = { trackKlaviyoEvent: async (_key, _email, event) => { events.push(event); return true; } };
   const api = await load("app/routes/api.wishlist.jsx", f.mocks);
   await api.action({ request: f.request({}) });
@@ -127,8 +127,8 @@ for (const mode of ["SUBSCRIBED", "UNSUBSCRIBED", "disabled", "rejected"]) test(
   };
   const api = await load("app/utils/recovery.server.js", {
     [path.join(root, "app/db.server.js")]: { default: db },
-    [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async () => ({ json: async () => ({ data: { customer: { email: "test@example.test", emailMarketingConsent: { marketingState: consent } } } }) }) } }) } },
-    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
+    [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async () => ({ json: async () => ({ data: { customer: { defaultEmailAddress: { emailAddress: "test@example.test", marketingState: consent } } } }) }) } }) } },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasAlertAccess: async () => true },
     [path.join(root, "app/utils/klaviyo.server.js")]: { trackKlaviyoEvent: () => assert.fail("Wrong provider") },
     [path.join(root, "app/utils/email.server.js")]: { recoveryEmail() {}, sendBrevoEmail: () => assert.fail("Wrong provider") },
     [path.join(root, "app/utils/flow.server.js")]: { triggerShopifyFlowEvent: async (_admin, handle, payload) => { sent.push({ handle, payload }); return mode !== "rejected"; } },
@@ -151,8 +151,8 @@ for (const subscribed of [true, false]) test(`Brevo recovery respects app unsubs
   };
   const api = await load("app/utils/recovery.server.js", {
     [path.join(root, "app/db.server.js")]: { default: db },
-    [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async () => ({ json: async () => ({ data: { customer: { email: "test@example.test", emailMarketingConsent: { marketingState: "SUBSCRIBED" } } } }) }) } }) } },
-    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
+    [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async () => ({ json: async () => ({ data: { customer: { defaultEmailAddress: { emailAddress: "test@example.test", marketingState: "SUBSCRIBED" } } } }) }) } }) } },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasAlertAccess: async () => true },
     [path.join(root, "app/utils/klaviyo.server.js")]: { trackKlaviyoEvent: () => assert.fail("Wrong provider") },
     [path.join(root, "app/utils/email.server.js")]: { recoveryEmail: () => ({ subject: "Wishlist", text: "Fixture reminder" }), sendBrevoEmail: async (_settings, email) => { sent.push(email); return true; } },
   });
@@ -168,8 +168,8 @@ for (const provider of ["mailchimp", "omnisend"]) for (const delivery of ["accep
   const real = await import("../app/utils/recovery-providers.server.js");
   const api = await load("app/utils/recovery.server.js", {
     [path.join(root, "app/db.server.js")]: { default: db },
-    [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async () => ({ json: async () => ({ data: { customer: { email: "fixture@example.test", emailMarketingConsent: { marketingState: "SUBSCRIBED" } } } }) }) } }) } },
-    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
+    [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async () => ({ json: async () => ({ data: { customer: { defaultEmailAddress: { emailAddress: "fixture@example.test", marketingState: "SUBSCRIBED" } } } }) }) } }) } },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasAlertAccess: async () => true },
     [path.join(root, "app/utils/recovery-providers.server.js")]: { mailchimpConfigured: real.mailchimpConfigured, omnisendConfigured: real.omnisendConfigured, sendRecoveryEvent: async (_settings, actualProvider, event) => { calls.push({ ...event, properties: await event.properties() }); assert.equal(actualProvider, provider); return delivery; } },
   });
   await api.runRecovery("a.myshopify.com", new Date("2026-10-27"));
@@ -182,8 +182,8 @@ for (const eligible of [true, false]) test(`native recovery offer is prepared on
   const db = { settings: { findUnique: async () => ({ recoveryEnabled: true, recoveryProvider: "shopify", shopifyFlowEnabled: true, recoveryOfferEnabled: true }) }, recoveryJob: { findMany: async () => [{ id: "j1", itemId: "i1", hours: 72, attempts: 0, createdAt: new Date("2026-10-24") }], updateMany: async () => ({ count: 1 }), update: async query => writes.push(query.data) }, wishlistItem: { findFirst: async () => ({ id: "i1", productId: "11", variantId: "22", variantItem: {}, wishlist: { id: "w1", customerId: "42" } }) }, analytics: { findFirst: async () => null } };
   const api = await load("app/utils/recovery.server.js", {
     [path.join(root, "app/db.server.js")]: { default: db },
-    [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async () => ({ json: async () => ({ data: { customer: { email: "fixture@example.test", emailMarketingConsent: { marketingState: eligible ? "SUBSCRIBED" : "UNSUBSCRIBED" } } } }) }) } }) } },
-    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
+    [path.join(root, "app/shopify.server.js")]: { unauthenticated: { admin: async () => ({ admin: { graphql: async () => ({ json: async () => ({ data: { customer: { defaultEmailAddress: { emailAddress: "fixture@example.test", marketingState: eligible ? "SUBSCRIBED" : "UNSUBSCRIBED" } } } }) }) } }) } },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasAlertAccess: async () => true },
     [path.join(root, "app/utils/recovery-offers.server.js")]: { recoveryOffer: async (_db, _admin, shop) => { offers.push(shop); return { discountCode: "WG-FIXTURE", discountPercent: "10", discountExpiresAt: "2026-10-28T00:00:00Z", discountUrl: "https://a.myshopify.com/discount/WG-FIXTURE" }; } },
     [path.join(root, "app/utils/flow.server.js")]: { triggerShopifyFlowEvent: async (_admin, _handle, payload) => { events.push(payload); return true; } },
   });

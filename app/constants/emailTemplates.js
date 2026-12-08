@@ -3,6 +3,48 @@
  * Stored statically so merchants get instant access upon app installation.
  */
 
+// Products 2-6 of a price drop digest (customer metafields di2_* ... di6_*, written by
+// app/utils/price-drop-digest.server.js) and the "and N more" line. Empty slots are deleted,
+// so a single-product email shows only the featured product above.
+const m = key => `customer.metafields.wishlist.${key}`;
+const digestCard = slot => `
+                                {% if ${m(`di${slot}_t`)} != blank %}
+                                <tr>
+                                    <td style="padding: 12px 0; border-bottom: 1px solid #f0f0f0;">
+                                        <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                                            <tr>
+                                                <td width="96" valign="top" style="width: 96px; padding-right: 16px;">
+                                                    {% if ${m(`di${slot}_i`)} != blank %}<a href="{{ ${m(`di${slot}_u`)} }}" style="text-decoration: none;"><img src="{{ ${m(`di${slot}_i`)} }}" alt="{{ ${m(`di${slot}_t`)} }}" width="96" style="width: 96px; height: auto; display: block; border-radius: 4px;"></a>{% endif %}
+                                                </td>
+                                                <td valign="middle" style="text-align: left;">
+                                                    <a href="{{ ${m(`di${slot}_u`)} }}" style="text-decoration: none; color: #1a1a1a; font-family: 'Georgia', serif; font-size: 17px;">{{ ${m(`di${slot}_t`)} }}</a>
+                                                    {% if ${m(`di${slot}_v`)} != blank %}<div style="font-size: 13px; color: #888888; margin-top: 4px;">{{ ${m(`di${slot}_v`)} }}</div>{% endif %}
+                                                    <div style="margin-top: 8px;">
+                                                        <span style="text-decoration: line-through; color: #999999; font-size: 14px; margin-right: 10px;">\${{ ${m(`di${slot}_o`)} }}</span>
+                                                        <span style="color: #b02a2a; font-size: 18px; font-weight: bold;">\${{ ${m(`di${slot}_n`)} }}</span>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                                {% endif %}`;
+const PRICE_DROP_DIGEST = `
+                <!-- MORE PRICE DROPS (shown only when several saved products dropped) -->
+                {% if ${m("di2_t")} != blank %}
+                <tr>
+                    <td style="padding: 0 40px 40px;">
+                        <h3 style="margin: 0 0 8px 0; font-family: 'Georgia', serif; font-size: 20px; color: #2c1a1d; text-align: center;">More from your wishlist on sale</h3>
+                        <table width="100%" cellpadding="0" cellspacing="0" border="0">${[2, 3, 4, 5, 6].map(digestCard).join("")}
+                        </table>
+                        {% if ${m("digest_more")} != blank %}
+                        <p style="margin: 20px 0 0 0; font-size: 14px; color: #555555; text-align: center;">And {{ ${m("digest_more")} }} more saved items are on sale. <a href="{{ shop.url }}" style="color: #b02a2a;">Visit the store</a></p>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endif %}
+`;
+
 export const EMAIL_HTML_TEMPLATES = {
   back_in_stock: {
     id: "back_in_stock",
@@ -1017,6 +1059,7 @@ export const EMAIL_HTML_TEMPLATES = {
                     </td>
                 </tr>
 
+${PRICE_DROP_DIGEST}
                 <!-- DIVIDER -->
                 <tr>
                     <td style="padding: 0 40px;">

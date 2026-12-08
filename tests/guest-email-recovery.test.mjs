@@ -12,10 +12,10 @@ async function setup() {
   const api = await load("app/utils/guest-recovery.server.js", {
     [path.join(root, "app/db.server.js")]: { default: tx },
     [path.join(root, "app/utils/wishlist-store.server.js")]: { withWishlistLock: async (tenant, operation) => { assert.equal(tenant, shop); return operation(tx); } },
-    [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => true },
+    [path.join(root, "app/utils/planLimit.server.js")]: { hasAlertAccess: async () => true },
     [path.join(root, "app/utils/flow.server.js")]: { triggerShopifyFlowEvent: async (_admin, handle, payload) => { sends.push({ handle, payload }); return true; } },
   });
-  const admin = { graphql: async query => ({ json: async () => ({ data: query.includes("GuestRecoveryContact") ? { customers: { nodes: [{ id: "gid://shopify/Customer/42", email: state.customerEmail, emailMarketingConsent: { marketingState: state.subscribed ? "SUBSCRIBED" : "UNSUBSCRIBED" } }] } } : { customer: { email: state.customerEmail, emailMarketingConsent: { marketingState: state.subscribed ? "SUBSCRIBED" : "UNSUBSCRIBED" } } } }) }) };
+  const admin = { graphql: async query => ({ json: async () => ({ data: query.includes("GuestRecoveryContact") ? { customers: { nodes: [{ id: "gid://shopify/Customer/42", defaultEmailAddress: { emailAddress: state.customerEmail, marketingState: state.subscribed ? "SUBSCRIBED" : "UNSUBSCRIBED" } }] } } : { customer: { defaultEmailAddress: { emailAddress: state.customerEmail, marketingState: state.subscribed ? "SUBSCRIBED" : "UNSUBSCRIBED" } } } }) }) };
   return { api, state, sends, writes, queued, settings, owner, admin };
 }
 test("guest proof issuance never returns a bearer link, hashes tokens and limits repeated mail requests", async () => {

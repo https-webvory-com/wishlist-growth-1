@@ -13,7 +13,7 @@ test("Shopify recovery can be enabled without external credentials and does not 
     "../styles/settings.css?url": { default: "settings.css" }, "../styles/analytics.css?url": { default: "analytics.css" },
     [shopifyPath]: { authenticate: { admin: async () => ({ session: { shop: "a.myshopify.com" } }) } },
     [dbPath]: { default: { settings: { findUnique: async () => ({}), upsert: async query => { saved = query; } } } },
-    [path.join(root, "app/utils/planLimit.server.js")]: { requireIntegrationAccess: async () => {} },
+    [path.join(root, "app/utils/planLimit.server.js")]: { requireIntegrationAccess: async () => {}, requireAlertAccess: async () => {}, hasAlertAccess: async () => true },
     [path.join(root, "app/utils/recovery.server.js")]: { runRecovery() {} },
     [path.join(root, "app/utils/product-alerts.server.js")]: { runProductAlerts() {} },
   }, {}, { transform: source => source.slice(0, source.indexOf("export default function")) });

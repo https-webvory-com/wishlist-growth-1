@@ -77,7 +77,8 @@ test("failed stop delivery retries until the bounded credential deadline then re
 
 test("rollout-off authorization permits existing campaign reads/pause but rejects financial intents", async () => {
   const f = await ready();
-  const client = { ...f.db, teamMember: { count: async () => 1, findUnique: async () => ({ role: "marketing" }) } };
+  // A Free store (no paid plan): stopping an existing campaign is still allowed.
+  const client = { ...f.db, plan: { findUnique: async () => null }, teamMember: { count: async () => 1, findUnique: async () => ({ role: "marketing" }) } };
   const auth = await load("app/utils/access.server.js", { [path.join(root, "app/db.server.js")]: { default: client } });
   const request = intent => new Request("https://app.test/app/ad-campaigns", { method: "POST", body: new URLSearchParams({ intent }) });
   const context = { ...f.context, sessionToken: { sub: "42" } };

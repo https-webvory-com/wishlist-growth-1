@@ -47,7 +47,7 @@ export async function controlMetaCampaign(context, draftId, intent, form, now = 
   const shop = context.session.shop, financial = ["activate", "budget"].includes(intent);
   if (financial) {
     if (!roadmapForShop(shop)) throw new Response("Campaign activation and budget changes are disabled for this store.", { status: 404 });
-    await requireIntegrationAccess(shop);
+    await requireIntegrationAccess(shop, "pro");
     if (form.get(intent === "activate" ? "confirmSpend" : "confirmBudget") !== "on") throw new Response("Confirm the displayed spending authorization before continuing.", { status: 400 });
   }
   const row = await withWishlistLock(shop, async tx => {
@@ -70,7 +70,7 @@ export async function controlMetaCampaign(context, draftId, intent, form, now = 
   const write = async (resource, values) => {
     if (values.status === "ACTIVE") {
       if (!roadmapForShop(shop)) throw new Response("Activation was disabled before completion.", { status: 409 });
-      await requireIntegrationAccess(shop);
+      await requireIntegrationAccess(shop, "pro");
     }
     await save({ control: { ...(row.control || {}), step: resource } });
     wrote = true;

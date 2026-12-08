@@ -18,6 +18,16 @@ export function validateWishlistInput(body) {
   return [{ variantId: normalizeId(body.variantId), ...(body.status === "added" ? { productId: normalizeId(body.productId) } : {}) }];
 }
 
+// Does Shopify track this variant's stock? Older product webhook payloads say so in
+// inventory_management ("shopify" or null). Newer ones (the app subscribes with 2026-07) no
+// longer send that field; then the quantity is used, because an untracked variant's quantity
+// does not change, so it never produces a stock alert.
+export function stockTracked(variant) {
+  if (!variant) return false;
+  if (variant.inventory_management !== undefined) return Boolean(variant.inventory_management);
+  return Number.isFinite(variant.inventory_quantity);
+}
+
 export function stockTransitions(previous, current) {
   if (!Number.isFinite(previous) || !Number.isFinite(current)) return [];
   const events = [];

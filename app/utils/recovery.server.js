@@ -1,6 +1,7 @@
+import { EMAIL_FIELDS, customerEmailAddress, emailSubscribed } from "./customer-email";
 import db from "../db.server";
 import { unauthenticated } from "../shopify.server";
-import { hasIntegrationAccess } from "./planLimit.server";
+import { hasAlertAccess } from "./planLimit.server";
 import { trackKlaviyoEvent } from "./klaviyo.server";
 import { randomBytes, createHash } from "node:crypto";
 import { recoveryEmail, sendBrevoEmail } from "./email.server";
@@ -12,13 +13,14 @@ import { recoveryOffer } from "./recovery-offers.server";
 import { smsConfigured, validSmsPhone, recoverySms, sendRecoverySms } from "./sms.server";
 import { pushKeys, deliverPush } from "./push.server";
 import { reserveChannelDispatch } from "./channel-dispatch.server";
+import { openSecrets } from "./settings-secrets.server";
 
 export async function runRecovery(shop, now = new Date()) {
-  const settings = resolveEmailSettings(await db.settings.findUnique({ where: { shop } }), shop);
+  const settings = resolveEmailSettings(openSecrets(await db.settings.findUnique({ where: { shop } }), shop), shop);
   const provider = settings.recoveryProvider || (settings.klaviyoPrivateKey ? "klaviyo" : "shopify");
   const direct = provider === "brevo";
   const configured = provider === "push" ? Boolean(pushKeys()) : provider === "twilio" ? smsConfigured(settings) : provider === "shopify" ? settings.shopifyFlowEnabled : direct ? settings.brevoApiKey && settings.emailSender : provider === "mailchimp" ? mailchimpConfigured(settings.mailchimpApiKey, settings.mailchimpAudienceId) : provider === "omnisend" ? omnisendConfigured(settings.omnisendApiKey) : provider === "klaviyo" && settings.klaviyoPrivateKey;
-  if (!settings.recoveryEnabled || !configured || !(await hasIntegrationAccess(shop))) return { sent: 0, skipped: 0, failed: 0, disabled: true };
+  if (!settings.recoveryEnabled || !configured || !(await hasAlertAccess(shop))) return { sent: 0, skipped: 0, failed: 0, disabled: true };
   // A crash during the final send must not leave the job permanently "sending".
   await db.recoveryJob.updateMany({ where: { shop, status: "sending", attempts: { gte: 5 }, lockedUntil: { lte: now } }, data: { status: "failed", lockedUntil: null } });
   const eligible = { shop, dueAt: { lte: now }, attempts: { lt: 5 }, OR: [{ status: "pending" }, { status: "sending", lockedUntil: { lte: now } }] };
@@ -59,7 +61,7 @@ export async function runRecovery(shop, now = new Date()) {
         await db.recoveryJob.update({ where: { id: job.id }, data: { status, lockedUntil: null } });
         result[status === "sent" ? "sent" : status === "skipped" ? "skipped" : "failed"]++; continue;
       }
-      const fields = provider === "twilio" ? "phone smsMarketingConsent { marketingState }" : "email emailMarketingConsent { marketingState }";
+      const fields = provider === "twilio" ? "phone smsMarketingConsent { marketingState }" : EMAIL_FIELDS;
       const response = await admin.graphql(`query RecoveryCustomer($id: ID!) { customer(id: $id) { ${fields} } }`, { variables: { id: `gid://shopify/Customer/${recipientId}` } });
       const json = await response.json();
       if (json.errors) throw new Error("Unable to check marketing consent");
@@ -80,7 +82,8 @@ export async function runRecovery(shop, now = new Date()) {
         await db.recoveryJob.update({ where: { id: job.id }, data: { status, lockedUntil: null } });
         result[status === "sent" ? "sent" : status === "skipped" ? "skipped" : "failed"]++; continue;
       }
-      if (!customer?.email || customer.emailMarketingConsent?.marketingState !== "SUBSCRIBED" || guest && createHash("sha256").update(customer.email.trim().toLowerCase()).digest("hex") !== guest.emailHash) {
+      const email = customerEmailAddress(customer);
+      if (!email || !emailSubscribed(customer) || guest && createHash("sha256").update(email.trim().toLowerCase()).digest("hex") !== guest.emailHash) {
         await db.recoveryJob.update({ where: { id: job.id }, data: { status: "skipped", lockedUntil: null } }); result.skipped++; continue;
       }
       const metric = job.hours === 168 ? "Abandoned Wishlist Alert" : "Wishlist Reminder";
@@ -92,7 +95,7 @@ export async function runRecovery(shop, now = new Date()) {
         if (!preference.subscribed) {
           await db.recoveryJob.update({ where: { id: job.id }, data: { status: "skipped", lockedUntil: null } }); result.skipped++; continue;
         }
-        success = await sendBrevoEmail(settings, { to: customer.email, ...recoveryEmail({ shop, item, hours: job.hours, unsubscribeToken: preference.unsubscribeToken, ...await offerValues() }), uniqueId: `wishlist-recovery-${job.id}` });
+        success = await sendBrevoEmail(settings, { to: email, ...recoveryEmail({ shop, item, hours: job.hours, unsubscribeToken: preference.unsubscribeToken, ...await offerValues() }), uniqueId: `wishlist-recovery-${job.id}` });
       } else if (provider === "shopify") {
         if (![recipientId, item.productId].every(value => Number.isSafeInteger(Number(value)) && Number(value) > 0)) throw new Error("Invalid Flow entity reference");
         success = await triggerShopifyFlowEvent(admin, "wishlist-reminder-ready", {
@@ -105,11 +108,11 @@ export async function runRecovery(shop, now = new Date()) {
       } else if (["mailchimp", "omnisend"].includes(provider)) {
         const preference = await db.emailPreference.findUnique({ where: { wishlistId: owner.id } });
         if (preference?.subscribed === false) { await db.recoveryJob.update({ where: { id: job.id }, data: { status: "skipped", lockedUntil: null } }); result.skipped++; continue; }
-        const delivery = await sendRecoveryEvent(settings, provider, { email: customer.email, properties: async () => ({ shop, productId: item.productId, variantId: item.variantId, productTitle: item.variantItem?.product_title || "", recoveryHours: String(job.hours), productUrl: `https://${shop}/products/${encodeURIComponent(item.variantItem?.product_handle || "")}?variant=${item.variantId}`, ...await offerValues() }), jobId: `wishlist-recovery-${job.id}`, now: new Date(new Date(job.createdAt).getTime() + job.hours * 3600000) });
+        const delivery = await sendRecoveryEvent(settings, provider, { email, properties: async () => ({ shop, productId: item.productId, variantId: item.variantId, productTitle: item.variantItem?.product_title || "", recoveryHours: String(job.hours), productUrl: `https://${shop}/products/${encodeURIComponent(item.variantItem?.product_handle || "")}?variant=${item.variantId}`, ...await offerValues() }), jobId: `wishlist-recovery-${job.id}`, now: new Date(new Date(job.createdAt).getTime() + job.hours * 3600000) });
         if (delivery === "skipped") { await db.recoveryJob.update({ where: { id: job.id }, data: { status: "skipped", lockedUntil: null } }); result.skipped++; continue; }
         success = delivery === "accepted";
       } else {
-        success = await trackKlaviyoEvent(settings.klaviyoPrivateKey, customer.email, metric, { shop, productId: item.productId, variantId: item.variantId, title: item.variantItem?.product_title, recoveryHours: job.hours, url: `https://${shop}/products/${encodeURIComponent(item.variantItem?.product_handle || "")}?variant=${item.variantId}`, ...await offerValues() }, `wishlist-recovery-${job.id}`);
+        success = await trackKlaviyoEvent(settings.klaviyoPrivateKey, email, metric, { shop, productId: item.productId, variantId: item.variantId, title: item.variantItem?.product_title, recoveryHours: job.hours, url: `https://${shop}/products/${encodeURIComponent(item.variantItem?.product_handle || "")}?variant=${item.variantId}`, ...await offerValues() }, `wishlist-recovery-${job.id}`);
       }
       if (!success) throw new Error("Recovery provider rejected event");
       await db.recoveryJob.update({ where: { id: job.id }, data: { status: "sent", lockedUntil: null } }); result.sent++;

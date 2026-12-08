@@ -90,7 +90,7 @@ Tasks:
 
 ## Step 2 - Database speed (indexes and plan-limit count)
 
-**Status:** Not started · **Size:** Small · **Priority:** High
+**Status:** Done in code 2026-12-08 (not released) · **Size:** Small · **Priority:** High
 
 **Problem (confirmed):** the `Analytics` table has no index on `(shop, eventType,
 createdAt)`. The plan limit counts saves with that filter on every storefront plan-status
@@ -99,19 +99,28 @@ request and every save, and the dashboard uses it too. Purchase checks by wishli
 
 Tasks:
 
-- [ ] Postgres migration adding `@@index([shop, eventType, createdAt])` to `Analytics`.
-- [ ] Postgres migration adding an index for wishlist purchase checks
+- [x] Postgres migration adding `@@index([shop, eventType, createdAt])` to `Analytics`.
+- [x] Postgres migration adding an index for wishlist purchase checks
   (`wishlistId`, `variantId`, `eventType`), after confirming the exact query.
-- [ ] Make `checkPlanLimit` cheaper: short in-memory cache per shop (for example 30-60
+- [x] Make `checkPlanLimit` cheaper (`cachedPlanLimit`; alert checks read only the plan): short in-memory cache per shop (for example 30-60
   seconds) for the storefront plan-status call; the save path keeps the exact count.
-- [ ] Run the migration test (PGlite) and the full test suite.
+- [x] Run the migration test (PGlite) and the full test suite.
 - [ ] Live check: migration applied on deploy; storefront plan-status still correct.
 
 ---
 
 ## Step 3 - Make the product-update webhook fast and reliable
 
-**Status:** Not started · **Size:** Medium-Large · **Priority:** High
+**Status:** Mostly done in code 2026-12-08 (not released; inventory webhook check left) · **Size:** Medium-Large · **Priority:** High
+
+**Done (price drops, 2026-12-08, local):** price drops are no longer sent from the webhook.
+They are queued (`PriceDropDigestItem`) and the worker sends one grouped email per shopper
+(1 hour wait, once a day, up to 6 products, "N more"). See
+`app/utils/price-drop-digest.server.js` and the WORK_LOG entry of that date.
+
+**Done (stock alerts, 2026-12-08, local):** sold out, low stock and back in stock are queued
+(`StockAlertJob`) and sent by the worker (`app/utils/stock-alerts.server.js`). The webhook
+now only queues and saves the baseline in one transaction.
 
 **Problem:** `webhooks.products_update.jsx` does all the work inside the webhook request:
 queries per variant and per saved item, a customer email lookup, and for each event two
@@ -122,17 +131,16 @@ overwrite the same customer metafields. Inventory-only changes may not send
 
 Tasks:
 
-- [ ] Webhook only records what changed (price/stock transitions) as queued jobs and
+- [x] Webhook only records what changed (price/stock transitions) as queued jobs and
   answers Shopify at once; reuse the `ProductAlertJob` pattern and the worker lease.
-- [ ] Worker sends the Klaviyo events / Flow triggers in batches, with retry and a
+- [x] Worker sends the Klaviyo events / Flow triggers in batches, with retry and a
   "sent" marker so a retry never sends twice.
-- [ ] Remove the shared metafield race (one write per event, or event data in the
-  trigger payload instead of shared customer metafields - check what the Flow
-  templates read before changing).
-- [ ] Check whether stock changes arrive via `products/update`; if not, add the
+- [x] Remove the shared metafield race: Flow alerts for one shopper are kept 2 minutes
+  apart, because the merchant's Flow email templates read the customer metafields.
+- [ ] (Partly 2026-12-08: payloads without `inventory_management` handled by `stockTracked`; order-driven stock changes still to be seen on a store.) Check whether stock changes arrive via `products/update`; if not, add the
   `inventory_levels/update` webhook and the needed scope (this needs a Shopify app
   deploy and merchants to approve the new scope).
-- [ ] Tests: large number of savers, retry without double send, concurrent events.
+- [x] Tests: large number of savers, retry without double send, concurrent events.
 - [ ] Live check: change price and stock of a saved product on a test store; alerts
   arrive once.
 
@@ -140,7 +148,7 @@ Tasks:
 
 ## Step 4 - Uninstall and privacy deletion that always finishes
 
-**Status:** Not started · **Size:** Medium · **Priority:** Medium-High
+**Status:** Done in code 2026-12-08 (not released; live check pending) · **Size:** Medium · **Priority:** Medium-High
 
 **Problem:** `app/utils/privacy.server.js` deletes all of a store's data in one database
 transaction with the default timeout and loads all event IDs at once. For a large store
@@ -150,19 +158,23 @@ plan's lifetime limit of 500 saves.
 
 Tasks:
 
-- [ ] Delete in batches (like retention does, 1,000 rows at a time) or with a longer,
+- [x] Delete in batches (like retention does, 1,000 rows at a time) or with a longer,
   explicit transaction timeout.
-- [ ] Decision: on uninstall, keep a minimal record of Free-plan usage so reinstalling
+- [x] Decision (owner, 2026-12-08): uninstall keeps the data until `shop/redact` (48 hours), with a 7-day worker fallback. On uninstall, keep a minimal record of Free-plan usage so reinstalling
   does not reset the limit? (Check Shopify's data rules for `shop/redact` first: after
   `shop/redact`, store data must be removed.)
-- [ ] Tests with many rows; redaction completes and is safe to run twice.
+- [x] Tests with many rows; redaction completes and is safe to run twice.
 - [ ] Live check: a real customer data request and a test uninstall on a test store.
 
 ---
 
 ## Step 5 - Encrypt saved API keys
 
-**Status:** Not started · **Size:** Medium · **Priority:** Medium
+**Status:** Done in code 2026-12-08 (not released; live check pending) · **Size:** Medium · **Priority:** Medium
+
+**Done:** `app/utils/settings-secrets.server.js` encrypts on save, decrypts where used, and the
+worker encrypts old plain keys. Needs a fixed `RECOVERY_CREDENTIAL_KEY` in production; without
+it keys stay plain text as before.
 
 **Problem (confirmed):** the Klaviyo private key is saved as plain text
 (`app/routes/app.settings.jsx`, schema field `klaviyoPrivateKey`), and so are the Brevo,
@@ -171,10 +183,10 @@ vault (`app/utils/credential-vault.server.js`).
 
 Tasks:
 
-- [ ] Save these keys with `sealCredential` and read them with the vault.
-- [ ] Postgres migration plus a one-time script that encrypts existing keys.
-- [ ] Keep working if the vault key is not configured (clear error message, no crash).
-- [ ] Tests: saved value is not plain text; sending still works; disconnect clears it.
+- [x] Save these keys with `sealCredential` and read them with the vault.
+- [x] Existing keys encrypted by the worker (no migration needed: same columns).
+- [x] Keep working if the vault key is not configured (plain text as before, no crash).
+- [x] Tests: saved value is not plain text; sending still works; disconnect clears it.
 - [ ] Live check: an existing Klaviyo store still sends after the change.
 
 ---
@@ -239,15 +251,16 @@ for stores listed in the server setting `APP_ROADMAP_SHOPS`.
 
 ## Smaller items found in the audit (do when convenient)
 
-- [ ] `Customer.emailMarketingConsent` is deprecated in Admin API 2026-10 (use
+- [x] (Done 2026-12-08: email now reads `defaultEmailAddress`; SMS unchanged until Shopify's replacement exists.) `Customer.emailMarketingConsent` is deprecated in Admin API 2026-10 (use
   `defaultEmailAddress.marketingState`). The app uses API 2026-04, where it still works;
   change `GET_CUSTOMER_EMAIL`, `app/utils/recovery.server.js` and the guest-recovery query
   when the app's API version is raised (found 2026-12-08).
 
 - [ ] `FULL_ACCESS_STORES` (stores with free full access) is written in code
   (`app/utils/planLimit.server.js`); move it to a setting.
-- [ ] When a paid store goes over its monthly limit, all alerts and reminders stop
-  (`hasIntegrationAccess`). Confirm this is wanted.
+- [x] When a paid store goes over its monthly limit, all alerts and reminders stop
+  (`hasIntegrationAccess`). Owner decided 2026-12-08: keep them running; only new saves stop
+  (`hasAlertAccess`).
 - [ ] Webhook API version in `shopify.app.toml` and the Admin API version in
   `app/shopify.server.js` differ; align them on the next Shopify version update.
 - [ ] Add tests for modules without any: `app/utils/dashboard.server.js`,
