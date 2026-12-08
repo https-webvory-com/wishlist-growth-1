@@ -124,6 +124,11 @@ model Analytics {
   @@index([orderId])
   @@index([shop, campaignId])
   @@index([shop, createdAt, id])
+  // Plan limit count, dashboard and reports (shop + event type + date range).
+  @@index([shop, eventType, createdAt])
+  // "Was this saved item bought?" checks and per-wishlist purchases; also used when a wishlist is deleted.
+  @@index([wishlistId, variantId, eventType])
+  @@index([shop, createdAt, id])
 }
 
 model Campaign {

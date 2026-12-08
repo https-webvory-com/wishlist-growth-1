@@ -59,7 +59,7 @@ for (const [name, used, allowed] of [["Free", 0, false], ["Starter Annual", 1499
 }
 for (const [name, used, allowed] of [["Free", 0, false], ["Starter Annual", 1499, true], ["Starter Annual", 1500, true], ["Pro Monthly", 100000, true]]) {
   test(`alerts keep running for paid plans over the save limit: ${name} at ${used} actions`, async () => {
-    const api = await load("app/utils/planLimit.server.js", { [path.join(root, "app/db.server.js")]: { default: { plan: { findUnique: async () => ({ planName: name, status: "ACTIVE" }) }, analytics: { count: async () => used } } } });
+    const api = await load("app/utils/planLimit.server.js", { [path.join(root, "app/db.server.js")]: { default: { plan: { findUnique: async () => ({ planName: name, status: "ACTIVE" }) }, analytics: { count: async () => assert.fail(`alerts need only the plan, not the ${used} saves counted`) } } } });
     assert.equal(await api.hasAlertAccess("a.myshopify.com"), allowed);
   });
 }
@@ -78,3 +78,23 @@ for (const [name, price, interval] of [["Starter Monthly", 15, "EVERY_30_DAYS"],
     assert.equal(result.interval, interval);
   });
 }
+
+test("storefront plan status is reused for 30 seconds per store; saves still count exactly", async () => {
+  let counts = 0;
+  const api = await load("app/utils/planLimit.server.js", { [path.join(root, "app/db.server.js")]: { default: { plan: { findUnique: async () => ({ planName: "Starter Annual", status: "ACTIVE" }) }, analytics: { count: async () => { counts++; return 10; } } } } });
+  const now = 1_000_000;
+  assert.equal((await api.cachedPlanLimit("a.myshopify.com", now)).used, 10);
+  await api.cachedPlanLimit("a.myshopify.com", now + 29000);
+  assert.equal(counts, 1);
+  await api.cachedPlanLimit("b.myshopify.com", now + 1000);
+  assert.equal(counts, 2);
+  await api.cachedPlanLimit("a.myshopify.com", now + 30001);
+  assert.equal(counts, 3);
+  await api.checkPlanLimit("a.myshopify.com");
+  assert.equal(counts, 4);
+});
+
+test("full access stores keep alert access without a plan row", async () => {
+  const api = await load("app/utils/planLimit.server.js", { [path.join(root, "app/db.server.js")]: { default: { plan: { findUnique: async () => assert.fail("no lookup for full access stores") } } } });
+  assert.equal(await api.hasAlertAccess("TheDressOutlet.myshopify.com"), true);
+});

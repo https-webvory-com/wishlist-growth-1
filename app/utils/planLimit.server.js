@@ -9,9 +9,29 @@ export async function hasIntegrationAccess(shop) {
 // Alerts and reminders to shoppers who already saved products keep running on a paid plan
 // even when the month's save limit is reached; only new saves stop then (owner's decision,
 // 2026-12-08). Free plans have no alerts.
-export async function hasAlertAccess(shop) {
-  const status = await checkPlanLimit(shop);
-  return status.planName !== "Free";
+export async function hasAlertAccess(shop, client = db) {
+  // Only the plan matters here, so the saves are not counted.
+  return (await currentPlanName(shop, client)) !== "Free";
+}
+
+// The shop's active plan name ("Free" without an active paid plan), without counting saves.
+export async function currentPlanName(shop, client = db) {
+  if (FULL_ACCESS_STORES.some(domain => domain.toLowerCase() === shop?.toLowerCase())) return "Pro Monthly";
+  const plan = await client.plan.findUnique({ where: { shop } });
+  return plan?.status === "ACTIVE" && Object.hasOwn(PLAN_LIMITS, plan.planName) ? plan.planName : "Free";
+}
+
+// The storefront asks for the plan status on page loads. A copy up to 30 seconds old is
+// used there; saving an item always counts exactly (checkPlanLimit inside the save).
+const PLAN_STATUS_TTL_MS = 30000;
+const planStatusCache = new Map();
+export async function cachedPlanLimit(shop, now = Date.now()) {
+  const hit = planStatusCache.get(shop);
+  if (hit && hit.expires > now) return hit.value;
+  const value = await checkPlanLimit(shop);
+  if (planStatusCache.size > 5000) planStatusCache.clear();
+  planStatusCache.set(shop, { value, expires: now + PLAN_STATUS_TTL_MS });
+  return value;
 }
 
 export async function requireAlertAccess(shop) {

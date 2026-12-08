@@ -90,7 +90,7 @@ Tasks:
 
 ## Step 2 - Database speed (indexes and plan-limit count)
 
-**Status:** Not started · **Size:** Small · **Priority:** High
+**Status:** Done in code 2026-12-08 (not released) · **Size:** Small · **Priority:** High
 
 **Problem (confirmed):** the `Analytics` table has no index on `(shop, eventType,
 createdAt)`. The plan limit counts saves with that filter on every storefront plan-status
@@ -99,12 +99,12 @@ request and every save, and the dashboard uses it too. Purchase checks by wishli
 
 Tasks:
 
-- [ ] Postgres migration adding `@@index([shop, eventType, createdAt])` to `Analytics`.
-- [ ] Postgres migration adding an index for wishlist purchase checks
+- [x] Postgres migration adding `@@index([shop, eventType, createdAt])` to `Analytics`.
+- [x] Postgres migration adding an index for wishlist purchase checks
   (`wishlistId`, `variantId`, `eventType`), after confirming the exact query.
-- [ ] Make `checkPlanLimit` cheaper: short in-memory cache per shop (for example 30-60
+- [x] Make `checkPlanLimit` cheaper (`cachedPlanLimit`; alert checks read only the plan): short in-memory cache per shop (for example 30-60
   seconds) for the storefront plan-status call; the save path keeps the exact count.
-- [ ] Run the migration test (PGlite) and the full test suite.
+- [x] Run the migration test (PGlite) and the full test suite.
 - [ ] Live check: migration applied on deploy; storefront plan-status still correct.
 
 ---

@@ -8822,3 +8822,39 @@ passed, `npm run build` passed. GraphQL fields validated against Admin API 2026-
 
 Not done: not committed, pushed or deployed; nothing tried on a store. Storefront and
 customer-account extension: no change.
+
+## 2026-12-08: Database speed - Analytics indexes and a lighter plan check (local, designer branch)
+
+Problem (BACKEND_PLAN Step 2): the save limit is counted from `Analytics` (shop + "ADD" +
+date) on every save, every storefront plan-status call and on the dashboard, with no
+index for that filter. "Was this saved item bought?" checks (reminders, price drop
+digest, SMS/push alerts, customer details) filter by `wishlistId`, which had no index at
+all. The same applies when a wishlist is deleted: its analytics rows are set to null.
+Every alert, webhook and reminder also counted all saves only to learn the plan name.
+
+After:
+- Database: two new indexes on `Analytics`: `(shop, eventType, createdAt)` and
+  `(wishlistId, variantId, eventType)`. Migration
+  `prisma/migrations/20261208140000_analytics_indexes` (`CREATE INDEX IF NOT EXISTS`, no
+  data change). Designer's `schema.prisma` also lists the existing
+  `(shop, createdAt, id)` index again, so it matches the migrations. At release, main's
+  Postgres schema needs the two new `@@index` lines.
+- Backend: `hasAlertAccess` reads only the plan (`currentPlanName`), without counting
+  saves. The storefront plan-status call (`api.plan-status.jsx`) uses `cachedPlanLimit`,
+  a copy kept up to 30 seconds per store in the server's memory. Saving an item still
+  counts exactly inside the save, so the limit is never passed because of the cache.
+- Shoppers: after the limit is reached or a plan changes, the storefront can show the
+  old state for up to 30 seconds; a save in that time is still refused correctly.
+- Admin frontend, customer-account extension, external services: no change.
+
+Note for release: creating an index on a very large `Analytics` table briefly blocks
+writes to that table while it is built (during the deploy's migration step).
+
+Files: `prisma/schema.prisma`, new migration above, `app/utils/planLimit.server.js`,
+`app/routes/api.plan-status.jsx`, `tests/rules-and-plans.test.mjs`, `BACKEND_PLAN.md`.
+
+Checks run: `npm run lint` passed, `npm run typecheck` passed, `npm test` 771 of 771
+passed (includes the PGlite migration chain), `npm run build` passed. Local SQLite
+updated with `prisma db push`; both indexes present.
+
+Not done: not committed, pushed or deployed. Speed gain not measured on production data.
