@@ -5,6 +5,8 @@ import { runRecovery } from "../utils/recovery.server";
 import { runReportSchedules } from "../utils/report-schedules.server";
 import { applyRetention } from "../utils/retention.server";
 import { runProductAlerts } from "../utils/product-alerts.server";
+import { runPriceDropDigests } from "../utils/price-drop-digest.server";
+import { runStockAlerts } from "../utils/stock-alerts.server";
 import { runAudienceSync } from "../utils/ad-sync.server";
 import { runMetaCampaignStops } from "../utils/meta-campaign-stops.server";
 import { roadmapEnabledForShop } from "../utils/launch-mode";
@@ -13,13 +15,21 @@ export async function action({ request }) {
   if (!validJobAuthorization(request.headers.get("Authorization"), process.env.RECOVERY_CRON_SECRET)) return new Response("Unauthorized", { status: 401 });
   let body; try { body = await request.json(); } catch { return new Response("Invalid JSON", { status: 400 }); }
   const { shop, task } = body || {};
-  if (typeof shop !== "string" || !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop) || !["recovery", "reports", "retention", "alerts", "audiences", "campaign-stops"].includes(task)) return new Response("Invalid job", { status: 400 });
+  if (typeof shop !== "string" || !/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop) || !["recovery", "reports", "retention", "alerts", "audiences", "campaign-stops", "email-alerts"].includes(task)) return new Response("Invalid job", { status: 400 });
   const enabled = roadmapEnabledForShop(shop, process.env);
   if (task === "campaign-stops") {
     const pending = await db.metaCampaignStop.findFirst({ where: { shop }, select: { id: true } });
     const existing = await db.adCampaignDraft.findFirst({ where: { shop, provider: "meta", status: { in: ["active", "controlling", "control_uncertain"] } }, select: { id: true } });
     if (!pending && (enabled || !existing)) return new Response("No stop-only cleanup", { status: 404 });
     return Response.json(await runMetaCampaignStops(shop), { headers: { "Cache-Control": "private, no-store" } });
+  }
+  // Stock and price drop email alerts are an original feature: they run for every installed
+  // store. Stock alerts go first; the digest then waits if a Flow alert was just sent.
+  if (task === "email-alerts") {
+    if (!await db.session.findFirst({ where: { shop, isOnline: false }, select: { id: true } })) return new Response("Shop not installed", { status: 404 });
+    const stock = await runStockAlerts(shop);
+    const priceDrops = await runPriceDropDigests(shop);
+    return Response.json({ stock, priceDrops }, { headers: { "Cache-Control": "private, no-store" } });
   }
   if (!enabled && !(task === "audiences" && await db.adConnection.findFirst({ where: { shop, enabled: false, eraseRequestedAt: { not: null } }, select: { id: true } }))) return new Response("Roadmap not enabled for this shop", { status: 404 });
   if (!await db.session.findFirst({ where: { shop, isOnline: false }, select: { id: true } }) && !(task === "audiences" && await db.adConnection.findFirst({ where: { shop, enabled: false, eraseRequestedAt: { not: null } }, select: { id: true } }))) return new Response("Shop not installed", { status: 404 });

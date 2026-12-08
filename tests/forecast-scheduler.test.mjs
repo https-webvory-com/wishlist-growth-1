@@ -6,6 +6,8 @@ test("scheduled worker dispatches through the private installed-shop gate and on
   const handlers = {}, requests = [], empty = { findMany: async () => [] };
   let disconnected = false, purged = false;
   const db = { metaCampaignStop: { findMany: async query => { assert.ok(query.where.nextAttemptAt.lte); return [{ shop: "uninstalled.myshopify.com" }]; } }, adCampaignDraft: { findMany: async query => { assert.deepEqual(Array.from(query.where.shop.notIn), ["fixture.myshopify.com"]); return [{ shop: "rollback.myshopify.com" }]; } }, settings: empty, reportSchedule: empty, dataPolicy: empty, productAlertJob: empty, adConnection: empty, adOAuthAttempt: { deleteMany: async () => {} },
+    priceDropDigestItem: { findMany: async query => { assert.ok(new Date(query.where.queuedAt.lte) <= new Date(Date.now() - 3599000)); assert.equal(query.where.shop, undefined); return [{ shop: "digest.myshopify.com" }, { shop: "both.myshopify.com" }]; } },
+    stockAlertJob: { findMany: async query => { assert.ok(new Date(query.where.nextAttemptAt.lte) <= new Date()); assert.equal(query.where.shop, undefined); return [{ shop: "stock.myshopify.com" }, { shop: "both.myshopify.com" }]; } },
     forecastJob: {
       deleteMany: async query => { assert.ok(new Date(query.where.requestedAt.lt) < new Date()); purged = true; },
       findMany: async () => assert.fail("Sales forecasts were removed; no forecast work is dispatched"),
@@ -20,5 +22,5 @@ test("scheduled worker dispatches through the private installed-shop gate and on
       assert.equal(url.pathname, "/internal/jobs"); assert.equal(options.headers.Authorization, `Bearer ${"x".repeat(40)}`); requests.push(JSON.parse(options.body)); return new Response("{}");
     },
   });
-  assert.deepEqual(requests, [{ shop: "uninstalled.myshopify.com", task: "campaign-stops" }, { shop: "rollback.myshopify.com", task: "campaign-stops" }]); assert.ok(disconnected && purged);
+  assert.deepEqual(requests, [{ shop: "uninstalled.myshopify.com", task: "campaign-stops" }, { shop: "rollback.myshopify.com", task: "campaign-stops" }, { shop: "stock.myshopify.com", task: "email-alerts" }, { shop: "both.myshopify.com", task: "email-alerts" }, { shop: "digest.myshopify.com", task: "email-alerts" }]); assert.ok(disconnected && purged);
 });

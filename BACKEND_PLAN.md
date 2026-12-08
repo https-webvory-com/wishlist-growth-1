@@ -111,7 +111,16 @@ Tasks:
 
 ## Step 3 - Make the product-update webhook fast and reliable
 
-**Status:** Not started · **Size:** Medium-Large · **Priority:** High
+**Status:** Mostly done in code 2026-12-08 (not released; inventory webhook check left) · **Size:** Medium-Large · **Priority:** High
+
+**Done (price drops, 2026-12-08, local):** price drops are no longer sent from the webhook.
+They are queued (`PriceDropDigestItem`) and the worker sends one grouped email per shopper
+(1 hour wait, once a day, up to 6 products, "N more"). See
+`app/utils/price-drop-digest.server.js` and the WORK_LOG entry of that date.
+
+**Done (stock alerts, 2026-12-08, local):** sold out, low stock and back in stock are queued
+(`StockAlertJob`) and sent by the worker (`app/utils/stock-alerts.server.js`). The webhook
+now only queues and saves the baseline in one transaction.
 
 **Problem:** `webhooks.products_update.jsx` does all the work inside the webhook request:
 queries per variant and per saved item, a customer email lookup, and for each event two
@@ -122,17 +131,16 @@ overwrite the same customer metafields. Inventory-only changes may not send
 
 Tasks:
 
-- [ ] Webhook only records what changed (price/stock transitions) as queued jobs and
+- [x] Webhook only records what changed (price/stock transitions) as queued jobs and
   answers Shopify at once; reuse the `ProductAlertJob` pattern and the worker lease.
-- [ ] Worker sends the Klaviyo events / Flow triggers in batches, with retry and a
+- [x] Worker sends the Klaviyo events / Flow triggers in batches, with retry and a
   "sent" marker so a retry never sends twice.
-- [ ] Remove the shared metafield race (one write per event, or event data in the
-  trigger payload instead of shared customer metafields - check what the Flow
-  templates read before changing).
+- [x] Remove the shared metafield race: Flow alerts for one shopper are kept 2 minutes
+  apart, because the merchant's Flow email templates read the customer metafields.
 - [ ] Check whether stock changes arrive via `products/update`; if not, add the
   `inventory_levels/update` webhook and the needed scope (this needs a Shopify app
   deploy and merchants to approve the new scope).
-- [ ] Tests: large number of savers, retry without double send, concurrent events.
+- [x] Tests: large number of savers, retry without double send, concurrent events.
 - [ ] Live check: change price and stock of a saved product on a test store; alerts
   arrive once.
 

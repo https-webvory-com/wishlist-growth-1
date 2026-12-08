@@ -40,6 +40,11 @@ export function previewValues(brand, shopName) {
     "customer.metafields.wishlist.new_price": "199.00",
     "customer.metafields.wishlist.inventory_quantity": "2",
   });
+  // Two more products, so the price drop preview shows the "More from your wishlist" list.
+  [["Sample saved dress", "Small", "180.00", "135.00"], ["Sample saved top", "Medium", "60.00", "48.00"]].forEach(([title, variant, oldPrice, newPrice], index) => {
+    const slot = `customer.metafields.wishlist.di${index + 2}_`;
+    Object.assign(values, { [`${slot}t`]: title, [`${slot}v`]: variant, [`${slot}u`]: "#", [`${slot}i`]: SAMPLE_IMAGE, [`${slot}o`]: oldPrice, [`${slot}n`]: newPrice });
+  });
   return values;
 }
 

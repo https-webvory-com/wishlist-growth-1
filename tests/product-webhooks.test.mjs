@@ -3,175 +3,134 @@ import path from "node:path";
 import test from "node:test";
 import { load, root } from "./helpers/modules.mjs";
 
-async function productFixture({ previousInventory = 10, inventory = 10, previousPrice = 20, price = 20, customerId = "42", enabled = true, flow = false, klaviyoKey = "pk_test", tracked = true, email = "a@example.test", metafields = "success", flowSuccess = true, topic = "PRODUCTS_UPDATE", empty = false, settingsMode = "default", consent = "SUBSCRIBED", appOptOut = false, deleteMode = "ok" } = {}) {
-  const calls = { klaviyo: [], flow: [], history: [], updates: [], chunks: [], queries: [], deletes: [] };
+// The product webhook only queues alerts and saves the new price/stock baseline. Sending
+// (consent check, Klaviyo, Shopify Flow) is tested in stock-alerts.test.mjs and
+// price-drop-digest.test.mjs.
+async function productFixture({ previousInventory = 10, inventory = 10, previousPrice = 20, price = 20, customerId = "42", enabled = true, flow = false, klaviyoKey = "pk_test", tracked = true, topic = "PRODUCTS_UPDATE", empty = false, priceDropAlerts = true, restockAlerts = true, failQueue = false } = {}) {
+  const calls = { updates: [], queries: [], queued: [], stock: [], transactions: 0, external: 0 };
   const item = { id: "item-1", variantId: "22", lastPrice: previousPrice, lastInventoryCount: previousInventory, variantItem: { product_title: "Dress", price: 2000 }, wishlist: { id: "w1", customerId } };
-  const settings = { priceDropAlerts: true, restockAlerts: true, shopifyFlowEnabled: flow, klaviyoPrivateKey: klaviyoKey };
-  let settingsReads = 0;
-  const admin = { graphql: async (query, options) => {
-    if (query.includes("getCustomer")) {
-      if (email === "error") throw new Error("Customer API unavailable");
-      return { json: async () => ({ data: { customer: { email, emailMarketingConsent: { marketingState: consent } } } }) };
+  const settings = { priceDropAlerts, restockAlerts, shopifyFlowEnabled: flow, klaviyoPrivateKey: klaviyoKey };
+  const admin = { graphql: async () => { calls.external++; throw new Error("The webhook must not call Shopify"); } };
+  const db = {
+    settings: { findUnique: async () => ({ ...settings }) },
+    wishlistItem: {
+      findMany: async input => { calls.queries.push(input); return empty ? [] : [item]; },
+      update: async input => { calls.updates.push(input); Object.assign(item, input.data); },
+    },
+    priceDropDigestItem: {
+      findUnique: async ({ where }) => calls.queued.find(row => row.itemId === where.itemId) || null,
+      create: async ({ data }) => { calls.queued.push({ ...data }); return data; },
+      update: async ({ where, data }) => Object.assign(calls.queued.find(row => row.itemId === where.itemId), data),
+    },
+    stockAlertJob: {
+      findUnique: async ({ where }) => calls.stock.find(row => row.itemId === where.itemId_eventType.itemId && row.eventType === where.itemId_eventType.eventType) || null,
+      create: async ({ data }) => { if (failQueue) throw new Error("Database down"); calls.stock.push({ ...data }); return data; },
+      update: async ({ where, data }) => Object.assign(calls.stock.find(row => row.itemId === where.itemId_eventType.itemId && row.eventType === where.itemId_eventType.eventType), data),
+    },
+  };
+  // Like a database transaction: nothing is kept when a step fails.
+  db.$transaction = async work => {
+    calls.transactions++;
+    const before = { queued: calls.queued.length, stock: calls.stock.length, updates: calls.updates.length, item: { ...item } };
+    try { return await work(db); } catch (error) {
+      calls.queued.length = before.queued; calls.stock.length = before.stock; calls.updates.length = before.updates; Object.assign(item, before.item);
+      throw error;
     }
-    if (query.includes("metafieldsDelete")) {
-      calls.deletes.push(options.variables.metafields);
-      if (deleteMode === "throw") throw new Error("Delete unavailable");
-      return { json: async () => ({ data: { metafieldsDelete: { deletedMetafields: [], userErrors: [] } } }) };
-    }
-    if (metafields === "throw") throw new Error("Metafield API unavailable");
-    calls.chunks.push(options.variables.metafields);
-    // Like Shopify: a blank value fails the whole metafieldsSet call.
-    const blank = options.variables.metafields.some(field => !String(field.value).trim());
-    return { json: async () => metafields === "missing" ? { data: {} } : { data: { metafieldsSet: { userErrors: metafields === "error" ? [{ message: "Denied" }] : blank ? [{ field: ["metafields", "0", "value"], message: "Value can't be blank." }] : [] } } } };
-  } };
+  };
   const api = await load("app/routes/webhooks.products_update.jsx", {
-    [path.join(root, "app/shopify.server.js")]: { authenticate: { webhook: async () => ({ shop: "a.myshopify.com", topic, admin, payload: { id: 11, title: "Dress", handle: "dress", variants: [{ id: 22, title: "Small", price: String(price), inventory_quantity: inventory, inventory_management: tracked ? "shopify" : null, inventory_policy: "deny" }] } }) } },
-    [path.join(root, "app/db.server.js")]: { default: {
-      settings: { findUnique: async () => {
-        settingsReads++;
-        if (settingsMode === "deleted" && settingsReads > 1) return null;
-        if (settingsMode === "configured") return new Proxy(settings, { get: (target, key) => key in target ? target[key] : String(key).includes("Url") || String(key).includes("Social") ? "https://example.test" : "Configured" });
-        return { ...settings };
-      } },
-      wishlistItem: { findMany: async input => { calls.queries.push(input); return empty ? [] : [item]; }, update: async input => { calls.updates.push(input); Object.assign(item, input.data); } },
-      wishlistEvent: { create: async input => ({ id: "event-1", ...input.data }) },
-      notificationHistory: { create: async input => calls.history.push(input.data) },
-      emailPreference: { findUnique: async ({ where }) => { assert.equal(where.wishlistId, "w1"); return appOptOut ? { subscribed: false } : null; } },
-    } },
+    [path.join(root, "app/shopify.server.js")]: {
+      authenticate: { webhook: async () => ({ shop: "a.myshopify.com", topic, admin, payload: { id: 11, title: "Dress", handle: "dress", variants: [{ id: 22, title: "Small", price: String(price), inventory_quantity: inventory, inventory_management: tracked ? "shopify" : null, inventory_policy: "deny" }, { id: 23, title: "Large", price: "20", inventory_quantity: 10, inventory_management: "shopify", inventory_policy: "deny" }] } }) },
+      unauthenticated: { admin: async () => assert.fail("The webhook must not call Shopify") },
+    },
+    [path.join(root, "app/db.server.js")]: { default: db },
     [path.join(root, "app/utils/planLimit.server.js")]: { hasIntegrationAccess: async () => enabled },
-    [path.join(root, "app/utils/klaviyo.server.js")]: { trackKlaviyoEvent: async (...args) => { calls.klaviyo.push(args); return true; } },
-    [path.join(root, "app/utils/flow.server.js")]: { triggerShopifyFlowEvent: async (...args) => { calls.flow.push(args); return flowSuccess; } },
+    [path.join(root, "app/utils/klaviyo.server.js")]: { trackKlaviyoEvent: async () => assert.fail("The webhook must not send Klaviyo events") },
+    [path.join(root, "app/utils/flow.server.js")]: { triggerShopifyFlowEvent: async () => assert.fail("The webhook must not trigger Flow") },
   });
   return { api, calls, item, run: () => api.action({ request: new Request("https://app.test/webhooks/products_update", { method: "POST" }) }) };
 }
 
-for (const [name, input, event] of [
-  ["price drop", { price: 15 }, "Wishlist Price Drop"],
-  ["unchanged price", {}, null],
-  ["price increase", { price: 25 }, null],
-  ["missing baseline price", { previousPrice: null, price: 15 }, null],
-  ["out of stock", { inventory: 0 }, "Wishlist Out of Stock"],
-  ["low stock", { inventory: 5 }, "Wishlist Low Stock"],
-  ["small restock", { previousInventory: 0, inventory: 2 }, "Wishlist Back in Stock"],
-  ["five to six", { previousInventory: 5, inventory: 6 }, null],
-  ["untracked inventory", { inventory: 0, tracked: false }, null],
-  ["guest wishlist", { customerId: null, inventory: 0 }, null],
-  ["unpaid plan", { enabled: false, inventory: 0 }, null],
-  ["missing customer email", { email: null, inventory: 0 }, null],
-  ["shopper not subscribed to email marketing", { consent: "NOT_SUBSCRIBED", price: 15 }, null],
-  ["shopper unsubscribed in Shopify", { consent: "UNSUBSCRIBED", inventory: 0 }, null],
-  ["shopper consent pending", { consent: "PENDING", previousInventory: 0, inventory: 2 }, null],
-  ["shopper unsubscribed from wishlist emails in the app", { appOptOut: true, price: 15 }, null],
-  ["customer API failure", { email: "error", inventory: 0 }, null],
-  ["missing inventory baseline", { previousInventory: null, inventory: 0 }, null],
+for (const [name, input, stock, priceDrop] of [
+  ["price drop", { price: 15 }, [], true],
+  ["unchanged price", {}, [], false],
+  ["price increase", { price: 25 }, [], false],
+  ["missing baseline price", { previousPrice: null, price: 15 }, [], false],
+  ["out of stock", { inventory: 0 }, ["out_of_stock"], false],
+  ["low stock", { inventory: 5 }, ["low_stock"], false],
+  ["small restock", { previousInventory: 0, inventory: 2 }, ["back_in_stock"], false],
+  ["five to six", { previousInventory: 5, inventory: 6 }, [], false],
+  ["untracked inventory", { inventory: 0, tracked: false }, [], false],
+  ["guest wishlist", { customerId: null, inventory: 0, price: 15 }, [], false],
+  ["unpaid plan", { enabled: false, inventory: 0, price: 15 }, [], false],
+  ["no Klaviyo and no Flow", { klaviyoKey: null, inventory: 0, price: 15 }, [], false],
+  ["stock alerts switched off", { restockAlerts: false, inventory: 0 }, [], false],
+  ["price drop alerts switched off", { priceDropAlerts: false, price: 15 }, [], false],
+  ["missing inventory baseline", { previousInventory: null, inventory: 0 }, [], false],
+  ["price drop and sold out together", { price: 15, inventory: 0 }, ["out_of_stock"], true],
 ]) {
   test(`product webhook ${name}`, async () => {
     const f = await productFixture(input);
     assert.equal((await f.run()).status, 200);
-    assert.equal(f.calls.klaviyo.length, event ? 1 : 0);
-    if (event) {
-      assert.equal(f.calls.klaviyo[0][0], "pk_test");
-      assert.equal(f.calls.klaviyo[0][2], event);
-    }
+    assert.deepEqual(f.calls.stock.map(row => row.eventType), stock);
+    assert.equal(f.calls.queued.length, priceDrop ? 1 : 0);
+    assert.equal(f.calls.transactions, stock.length || priceDrop ? 1 : 0);
+    assert.equal(f.calls.external, 0);
     assert.equal(f.calls.updates.length, 1);
     assert.equal(f.item.lastInventoryCount, input.inventory ?? 10);
-    assert.equal(f.calls.queries[0].where.wishlist.shop, "a.myshopify.com");
     assert.equal(f.item.variantItem.available, input.tracked === false || (input.inventory ?? 10) > 0);
   });
 }
-test("product webhook replay does not repeat a delivered price drop", async () => {
+
+test("product webhook reads all saved variants in one query", async () => {
+  const f = await productFixture({ inventory: 0 });
+  await f.run();
+  assert.equal(f.calls.queries.length, 1);
+  assert.deepEqual(Array.from(f.calls.queries[0].where.variantId.in), ["22", "23"]);
+  assert.equal(f.calls.queries[0].where.wishlist.shop, "a.myshopify.com");
+});
+
+test("a stock alert is queued with the product details the email needs", async () => {
+  const f = await productFixture({ previousInventory: 0, inventory: 3, flow: true, klaviyoKey: null });
+  await f.run();
+  const { createdAt, nextAttemptAt, ...row } = f.calls.stock[0];
+  assert.ok(Number.isFinite(new Date(createdAt).getTime()) && Number.isFinite(new Date(nextAttemptAt).getTime()));
+  assert.deepEqual(JSON.parse(JSON.stringify(row)), { shop: "a.myshopify.com", itemId: "item-1", eventType: "back_in_stock", productId: "11", variantId: "22", title: "Dress", variantTitle: "Small", handle: "dress", image: "", price: 20, inventory: 3, attempts: 0, lockedUntil: null, klaviyoSentAt: null });
+});
+
+test("a repeated webhook does not queue the same alert twice", async () => {
+  const f = await productFixture({ inventory: 0, price: 15 });
+  await f.run();
+  await f.run();
+  assert.equal(f.calls.stock.length, 1);
+  assert.equal(f.calls.queued.length, 1);
+});
+
+test("if queueing fails, the new baseline is not saved, so Shopify's retry queues the alert", async () => {
+  const f = await productFixture({ inventory: 0, failQueue: true });
+  await assert.rejects(f.run());
+  assert.equal(f.item.lastInventoryCount, 10);
+  assert.equal(f.calls.updates.length, 0);
+});
+
+test("product price drop is queued once and nothing is sent right away", async () => {
   const f = await productFixture({ price: 15 });
   await f.run();
   await f.run();
-  assert.equal(f.calls.klaviyo.length, 1);
+  assert.equal(f.calls.queued.length, 1);
+  const { queuedAt, ...row } = f.calls.queued[0];
+  assert.ok(Number.isFinite(new Date(queuedAt).getTime()));
+  assert.deepEqual(row, { shop: "a.myshopify.com", wishlistId: "w1", itemId: "item-1", productId: "11", variantId: "22", oldPrice: 20, title: "Dress", variantTitle: "Small", handle: "dress", image: "", newPrice: 15 });
 });
-test("product webhook skips unconfigured Klaviyo and still saves the new baseline", async () => {
-  const f = await productFixture({ price: 15, klaviyoKey: null });
-  await f.run();
-  assert.equal(f.calls.klaviyo.length, 0);
-  assert.equal(f.calls.flow.length, 0);
-  assert.equal(f.calls.chunks.length, 0);
-  assert.equal(f.item.lastPrice, 15);
-});
-test("product webhook keeps Flow delivery when Klaviyo is unconfigured", async () => {
-  const f = await productFixture({ price: 15, flow: true, klaviyoKey: null });
-  await f.run();
-  assert.equal(f.calls.klaviyo.length, 0);
-  assert.equal(f.calls.flow.length, 1);
-  assert.equal(f.calls.history[0].status, "sent");
-});
+
 test("unrelated product webhook topic does no work", async () => {
   const f = await productFixture({ topic: "PRODUCTS_CREATE" });
   await f.run();
   assert.equal(f.calls.queries.length, 0);
 });
-for (const [name, input, expected] of [
-  ["success", {}, "sent"], ["Flow failure", { flowSuccess: false }, "failed"],
-  ["metafield errors", { metafields: "error" }, "failed"], ["missing metafield response", { metafields: "missing" }, "failed"],
-  ["metafield transport failure", { metafields: "throw" }, "failed"],
-]) {
-  test(`notification history ${name}`, async () => {
-    const f = await productFixture({ price: 15, flow: true, ...input });
-    await f.run();
-    assert.equal(f.calls.history[0].status, expected);
-    assert.equal(f.calls.history[0].customerId, "42");
-    assert.equal(f.calls.history[0].eventId, "event-1");
-    assert.ok(f.calls.chunks.every(chunk => chunk.length <= 25));
-    if (input.metafields) assert.equal(f.calls.flow.length, 0);
-  });
-}
-test("product updates without saved items send no notifications", async () => {
-  const f = await productFixture({ empty: true });
+
+test("product updates without saved items queue nothing", async () => {
+  const f = await productFixture({ empty: true, inventory: 0 });
   await f.run();
   assert.equal(f.calls.updates.length, 0);
-  assert.equal(f.calls.klaviyo.length, 0);
-});
-for (const [name, input, handle] of [
-  ["restock", { previousInventory: 0, inventory: 2 }, "wishlist-back-in-stock"],
-  ["out of stock", { inventory: 0 }, "wishlist-out-of-stock"],
-  ["low stock", { inventory: 5 }, "wishlist-low-stock"],
-  ["custom branding", { price: 15, settingsMode: "configured" }, "wishlist-price-drop"],
-  ["settings deleted during delivery", { price: 15, settingsMode: "deleted" }, "wishlist-price-drop"],
-]) {
-  test(`Flow stock delivery ${name}`, async () => {
-    const f = await productFixture({ flow: true, ...input });
-    await f.run();
-    assert.equal(f.calls.flow[0][1], handle);
-    assert.equal(f.calls.history[0].status, "sent");
-    assert.ok(f.calls.chunks.flat().some(field => field.key === "event_id" && field.value === "event-1"));
-  });
-}
-
-for (const input of [{ consent: "NOT_SUBSCRIBED" }, { appOptOut: true }]) test(`product webhook sends no Flow alert without consent: ${JSON.stringify(input)}`, async () => {
-  const f = await productFixture({ ...input, price: 15, flow: true });
-  await f.run();
-  assert.equal(f.calls.klaviyo.length, 0);
-  assert.equal(f.calls.flow.length, 0);
-  assert.equal(f.calls.chunks.length, 0);
-  assert.equal(f.calls.updates.length, 1);
-});
-
-test("empty optional email links are not set but deleted, so the Flow alert still goes out", async () => {
-  const f = await productFixture({ price: 15, flow: true });
-  await f.run();
-  assert.equal(f.calls.history[0].status, "sent");
-  assert.equal(f.calls.flow.length, 1);
-  const set = f.calls.chunks.flat();
-  assert.ok(set.every(field => String(field.value).trim()));
-  assert.ok(!set.some(field => /^(hnav5|hnav6|fnav4|fnav5)_/.test(field.key)));
-  assert.deepEqual(f.calls.deletes.flat().map(field => field.key), ["hnav5_l", "hnav5_u", "hnav6_l", "hnav6_u", "fnav4_l", "fnav4_u", "fnav5_l", "fnav5_u"]);
-  assert.ok(f.calls.deletes.flat().every(field => field.namespace === "wishlist" && field.ownerId === "gid://shopify/Customer/42"));
-});
-test("filled optional email links are set and nothing is deleted", async () => {
-  const f = await productFixture({ price: 15, flow: true, settingsMode: "configured" });
-  await f.run();
-  assert.equal(f.calls.history[0].status, "sent");
-  assert.equal(f.calls.deletes.length, 0);
-  assert.ok(f.calls.chunks.flat().some(field => field.key === "fnav5_l" && field.value === "Configured"));
-});
-test("a failed cleanup of empty links does not stop the alert", async () => {
-  const f = await productFixture({ price: 15, flow: true, deleteMode: "throw" });
-  await f.run();
-  assert.equal(f.calls.history[0].status, "sent");
-  assert.equal(f.calls.flow.length, 1);
+  assert.equal(f.calls.stock.length, 0);
 });

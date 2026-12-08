@@ -19,7 +19,7 @@ while (!stopped) {
       await db.forecastJob.deleteMany({ where: { requestedAt: { lt: new Date(Date.now() - 7 * 86400000) } } });
       const enabledShops = roadmapShopFilter(process.env);
       const allShops = roadmapAllShops(process.env);
-      const [recovery, reports, retention, alerts, audiences, campaignStops, rollbackCampaigns] = await Promise.all([
+      const [recovery, reports, retention, alerts, audiences, campaignStops, rollbackCampaigns, digests, stockAlerts] = await Promise.all([
         db.settings.findMany({ where: { shop: enabledShops, recoveryEnabled: true }, select: { shop: true } }),
         db.reportSchedule.findMany({ where: { shop: enabledShops, enabled: true }, distinct: ["shop"], select: { shop: true } }),
         db.dataPolicy.findMany({ where: { shop: enabledShops, enabled: true }, select: { shop: true } }),
@@ -28,8 +28,11 @@ while (!stopped) {
         db.metaCampaignStop.findMany({ where: { nextAttemptAt: { lte: new Date() } }, distinct: ["shop"], select: { shop: true } }),
         // Stores taken out of the rollout get their running Meta campaigns stopped; with APP_ROADMAP_ALL_SHOPS=true no store is outside.
         allShops ? [] : db.adCampaignDraft.findMany({ where: { shop: { notIn: enabledShops.in }, provider: "meta", status: { in: ["active", "controlling", "control_uncertain"] } }, distinct: ["shop"], select: { shop: true } }),
+        // Stock alerts and price drop digests are the original email alerts, so every store, not only the rollout.
+        db.priceDropDigestItem.findMany({ where: { queuedAt: { lte: new Date(Date.now() - 3600000) } }, distinct: ["shop"], select: { shop: true } }),
+        db.stockAlertJob.findMany({ where: { nextAttemptAt: { lte: new Date() } }, distinct: ["shop"], select: { shop: true } }),
       ]);
-      const tasks = [...[...new Set([...campaignStops, ...rollbackCampaigns].map(row => row.shop))].map(shop => ({ shop, task: "campaign-stops" })), ...recovery.map(row => ({ shop: row.shop, task: "recovery" })), ...alerts.map(row => ({ shop: row.shop, task: "alerts" })), ...audiences.map(row => ({ shop: row.shop, task: "audiences" })), ...reports.map(row => ({ shop: row.shop, task: "reports" })), ...retention.map(row => ({ shop: row.shop, task: "retention" }))];
+      const tasks = [...[...new Set([...campaignStops, ...rollbackCampaigns].map(row => row.shop))].map(shop => ({ shop, task: "campaign-stops" })), ...recovery.map(row => ({ shop: row.shop, task: "recovery" })), ...alerts.map(row => ({ shop: row.shop, task: "alerts" })), ...[...new Set([...stockAlerts, ...digests].map(row => row.shop))].map(shop => ({ shop, task: "email-alerts" })), ...audiences.map(row => ({ shop: row.shop, task: "audiences" })), ...reports.map(row => ({ shop: row.shop, task: "reports" })), ...retention.map(row => ({ shop: row.shop, task: "retention" }))];
       const batch = Array.from({ length: Math.min(20, tasks.length) }, (_, i) => tasks[(offset + i) % tasks.length]);
       offset = tasks.length ? (offset + batch.length) % tasks.length : 0;
       for (const task of batch) {

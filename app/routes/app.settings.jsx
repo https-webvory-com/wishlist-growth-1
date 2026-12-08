@@ -79,7 +79,7 @@ export const action = async ({ request }) => {
 // The two alert switches and the two services that send them. Alerts go out through
 // Shopify Flow and/or Klaviyo (webhooks.products_update.jsx).
 const ALERTS = [
-  { name: "priceDropAlerts", aria: "Enable price drop notifications", icon: "↓", title: "Price drop", text: "When a saved product gets cheaper.", template: "price_drop" },
+  { name: "priceDropAlerts", aria: "Enable price drop notifications", icon: "↓", title: "Price drop", text: "When saved products get cheaper. One email an hour after the first drop, at most once a day, with up to 6 products.", template: "price_drop" },
   { name: "restockAlerts", aria: "Enable back-in-stock notifications", icon: "↺", title: "Stock alerts", text: "When a saved product is back in stock, running low or sold out.", template: "back_in_stock" },
 ];
 
