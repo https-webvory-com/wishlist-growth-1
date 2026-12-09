@@ -596,6 +596,16 @@ model Customization {
   stickyMobile                Boolean  @default(false)
   recommendationsEnabled      Boolean  @default(false)
   guestCaptureEnabled         Boolean  @default(false)
+  // "Manage lists, gifts & compare" button on the wishlist page (off by default, 2026-12-09).
+  listToolsEnabled            Boolean  @default(false)
+  // Product page button design (2026-12-09). Defaults keep the original look: heart icon,
+  // icon and text, solid, below the add to cart button, no save count.
+  wishlistIcon                String   @default("heart")
+  pdpBtnType                  String   @default("icon_text")
+  pdpBtnStyle                 String   @default("solid")
+  pdpBtnPosition              String   @default("below")
+  pdpShowSaveCount            Boolean  @default(false)
+  pdpSaveCountMin             Int      @default(5)
 }
 
 model SavedList {

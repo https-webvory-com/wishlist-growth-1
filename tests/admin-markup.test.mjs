@@ -168,7 +168,7 @@ test("new admin screens reuse the existing design classes and named controls", a
   assert.match(reports, /class="analytics-dashboard rp-page"/); assert.match(reports, /aria-label="Reporting period"/); assert.match(reports, /name="days" value="30" class="period-seg-btn is-active"/); assert.match(reports, /aria-label="Report section filter"/); assert.match(reports, /Conversion funnel/);
   const experience = await renderRoute("app.experience", { floatingLauncher: true });
   assert.match(experience, /class="analytics-dashboard rp-page"/); assert.match(experience, /id="wishlist-custom-css"/); assert.match(experience, /name="floatingLauncher"/);
-  assert.match(experience, /role="switch" id="xp-floatingLauncher" name="floatingLauncher" checked=""/); assert.match(experience, /1 of 5 on/);
+  assert.match(experience, /role="switch" id="xp-floatingLauncher" name="floatingLauncher" checked=""/); assert.match(experience, /1 of 6 on/); assert.match(experience, /name="listToolsEnabled"\/>/); // off by default
   assert.doesNotMatch(experience, /first\./); assert.match(await renderRoute("app.experience", {}), /Turn on “Floating wishlist button” first\./); assert.match(experience, /href="\/app\/branding"/);
   assert.match(experience, /class="xp-launcher"/); assert.doesNotMatch(experience, /class="xp-panel"/); // preview follows the switches
   const recovery = await renderRoute("app.recovery", { enabled: false, connected: false, jobs: [] });

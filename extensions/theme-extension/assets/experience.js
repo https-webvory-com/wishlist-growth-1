@@ -313,7 +313,8 @@
     if (config.floatingLauncher) {
       const launcher = button("♡ Wishlist", () => config.wishlistDrawer ? open() : location.assign("/pages/wishlist")); launcher.className = "wg-experience-launcher"; document.body.append(launcher);
     }
-    if (document.querySelector("#wishlist-grid-container")) {
+    // Off unless the merchant turns on "Lists, gift registries & compare" (Wishlist features).
+    if (config.listToolsEnabled === true && document.querySelector("#wishlist-grid-container")) {
       const manage = button("Manage lists, gifts & compare", open); manage.className = "wg-experience-manage"; document.querySelector("#wishlist-grid-container").before(manage);
     }
     if (new URL(location.href).searchParams.has("list_token")) await open();

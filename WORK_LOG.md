@@ -101,6 +101,7 @@ separate delivery paths; see the deployment section before publishing.
 | Pricing page layout, tabs, buttons, banners | `app/routes/app.pricing.jsx`, `app/styles/analytics.css` (`pr-*` block; `pricing.css` removed 2026-12-07) | `app/billingPlanText/text.js` for plan descriptions | Backend release; view Free, monthly, annual, and active-plan states |
 | Plan feature wording | `app/billingPlanText/text.js` | Wording does not itself enforce a restriction | Backend release; compare displayed features with server rules |
 | Plan price actually sent to Shopify | `app/billingPlanText/planDetails.js`, `app/shopify.server.js` | `text.js` also displays prices; keep all three consistent | Backend release; test using Shopify test billing |
+| Product page wishlist button design: position, type, style, icon, saved-by count | `app/utils/pdp-design.js` (allowed values, icon paths), `app/routes/app.customization.jsx` (Appearance -> Product page controls and preview), `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` (storefront button) | `app/routes/api.save-count.jsx` serves the count; values stored on `Customization` | Backend release plus `shopify app deploy`; check each position on the live theme, including phone width |
 | Which pages each plan opens (Free/Starter/Pro), own stores free | `app/utils/plan-tiers.js` (page -> plan map), `app/utils/planLimit.server.js` (`FULL_ACCESS_STORES`, env `FULL_ACCESS_STORES`) | Checked for every `/app` request in `app/utils/access.server.js`; menu badges in `admin-navigation.js`; pricing banner `?locked=` | Backend release; open each page as a Free, Starter and Pro store |
 | Free/Starter/Pro action limits | `app/billingPlanText/planLimits.js` | `app/utils/planLimit.server.js` counts usage; `api.wishlist.jsx` enforces it | Backend release; test the last available slot and the next rejected addition |
 | Shared admin look: Jost font, empty states, custom dropdown/date controls | `app/root.jsx`, `app/styles/global.css`, `app/components/EmptyState.js`, `app/components/CustomSelect.js`, `app/components/CustomDateTime.js` | Explanations and limitations stay on each screen, usually inside a collapsible `report-methodology` box; `tests/admin-markup.test.mjs` checks the important wording | Backend/admin release; check every report in empty and filled states and on narrow screens |
@@ -422,6 +423,7 @@ missing session: after 48 hours the store's saved app records are gone.
 | `app/billingPlanText/planLimits.js` | Numeric usage allowances and lifetime/monthly types |
 | `app/utils/billing.server.js` | Reads the explicit test-billing switch |
 | `app/utils/planLimit.server.js` | Resolves plan/overrides (own stores in `FULL_ACCESS_STORES` plus env `FULL_ACCESS_STORES`), plan tier (`shopPlanTier`), counts actions, and enforces integration eligibility (`"pro"` for ads and scheduled reports) |
+| `app/utils/pdp-design.js` | Product page button design options (position, type, style, icon, saved-by count minimum), their safe defaults and the icon paths; shared by Appearance and `/api/save-count` |
 | `app/utils/plan-tiers.js` | Plan -> Free/Starter/Pro tier and admin page -> required tier; shared by the server gate and the menu |
 | `app/utils/storefront.server.js` | Verifies Shopify app proxy context and derives trusted shop/customer identity |
 | `app/utils/wishlist-rules.js` | Input/identifier rules, bulk-import checks, stock-transition rules |
@@ -567,6 +569,7 @@ usually returns data or processes an event instead of drawing a screen.
 | `privacy.jsx` | `/privacy` | Public privacy policy page |
 | `api.wishlist.jsx` | `/api/wishlist` | Read/shared-read, add, remove, cart event, bulk import, merge, metadata sync |
 | `api.customization.jsx` | `/api/customization` | Read storefront appearance settings through signed proxy |
+| `api.save-count.jsx` | `/api/save-count` | Saved-by count for one product (distinct wishlists), only when the merchant turned it on and the minimum is reached; 5-minute cache |
 | `api.plan-status.jsx` | `/api/plan-status` | Read usage/plan state through signed proxy |
 | `api.handle.wishlist.page.jsx` | `/api/handle/wishlist/page` | Read/provision the fixed wishlist page |
 | `api.customer.profile.wishlist.jsx` | `/api/customer/profile/wishlist` | Customer-account token-authenticated list read, quota state and optional store-currency lookup; currency lookup failure does not hide saved items |
@@ -654,6 +657,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `customers.test.mjs` | Customers page: owner-only list, totals, groups, sort/paging, invalid params, search, Shopify outage fallback, details with live prices, PII-free export, render |
 | `report-schedules.test.mjs`, `gifts.test.mjs`, `guest-capture.test.mjs` | Schedule dispatch/auth/lifecycle, registry paid/refund uncertainty, native consent and per-shop opt-in capture |
 | `helpers/render-admin.mjs` | Shared actual-route SSR renderer for regression assertions and local preview |
+| `pdp-button-design.test.mjs` | Product page button design: defaults, refused values, Appearance save, saved-by count rules and cache, storefront snippet wiring |
 | `plan-tiers.test.mjs` | Pages by plan: Free/Starter/Pro redirects and 403s, own stores and env list, ad stop-only after a plan ends, Pro-only ads and scheduled reports, menu badges |
 | `admin-navigation.test.mjs` | All existing destinations remain reachable, permission-safe category entry points, roadmap/plan filtering, direct-page matching and rendered accessible category navigation |
 | `preview-roadmap.mjs` | Localhost-only synthetic UI/browser fixtures; never connects to real stores or providers |
@@ -9220,3 +9224,340 @@ Not yet checked on a live store: a Free/Starter store seeing locked pages, the o
 stores with full access, stock alerts and price drop digest sent by the worker, an
 uninstall. Server env `RECOVERY_CREDENTIAL_KEY` still to be confirmed by the owner (without
 it, email keys stay plain text as before).
+
+Update (2026-12-08, observed by the owner): POS & Hydrogen on thedressoutletuk shows
+"Credential encryption not configured", so the live server has no valid
+`RECOVERY_CREDENTIAL_KEY` (it must be 32 random bytes in base64, 44 characters ending in
+"="). Until it is set: email service keys are saved as plain text as before, ad tokens
+cannot be saved and no Hydrogen server key can be generated. Setting it needs someone with
+EC2 access to add it to the server `.env`; the container reads `.env` only when it is
+created again (next deploy).
+
+## 2026-12-09: Live wishlist page blank - extension assets return 404 (investigation, observed)
+
+Problem reported by the owner: on live stores the wishlist page (`/pages/wishlist`) shows
+no products, while local (`shopify app dev`) works. The theme has the Wishlist Page block.
+
+Observed:
+- The live storefront API works (`/apps/wishlist/wishlist` for a guest answers 200 with
+  `{"items":[],"wishlistId":null}` on thedressoutlet.co.uk).
+- Both thedressoutlet.co.uk and thedressoutlet.com load the app's theme assets from the
+  Shopify app version `allowed-sources-2026-12-07`
+  (`cdn.shopify.com/extensions/01a25041-.../allowed-sources-2026-12-07/assets/...`). Every
+  one of those files (`wishlist.js`, `wishlist.css`, `markets.js`, `experience.js`) answers
+  404, so the wishlist script never runs and the page stays blank. Another app's assets
+  on the same CDN answer 200.
+- That version is not recorded in this log (deployed 2026-12-07 outside this guide).
+  Locally `shopify app dev` serves the assets itself, which is why local works.
+- Extension code on main and designer is identical; since the last recorded version
+  (`deep-audit-b715aa0`) only `experience.js` changed (creator earnings button removed).
+
+Fix: release a new Shopify app version from a clean `main` checkout
+(`shopify app deploy --config shopify.app.toml --allow-updates`), so stores load new asset
+URLs. Prepared in a separate main copy at `ac7479e`; the deploy command was blocked by
+this computer's permission check and was not run. Not yet verified.
+
+Update (2026-12-09, observed): the active Shopify version `allowed-sources-2026-12-07`
+(created outside git) added the app configuration `[network_access] allowed_sources =
+["https://wishlistgrowth.webvory.com"]`. Shopify requires this declaration from
+2026-12-08 for apps with a theme app extension or app proxy. It was added to main's
+`shopify.app.toml` (commit `1f01e84`, `[skip ci]`, no server redeploy) and checked with
+`shopify app config validate` (valid). Version `wishlist-assets-fix-1f01e84` was then
+deployed and released with `shopify app deploy --allow-updates` (nothing deleted;
+https://dev.shopify.com/dashboard/128967090/apps/365766279169/versions/1287108853761).
+Observed within a minute: thedressoutlet.co.uk and thedressoutlet.com load
+`.../wishlist-assets-fix-1f01e84/assets/wishlist.js`; `wishlist.js`, `wishlist.css`,
+`markets.js` and `experience.js` answer 200. An earlier unreleased version
+`wishlist-assets-fix-ac7479e` (without network access) was created and left unreleased.
+Not yet checked: a product shown on the wishlist page in a browser. Designer's
+`shopify.app.toml` (dev app) does not have `[network_access]` yet.
+
+## 2026-12-09: "Manage lists, gifts & compare" button behind an on/off switch, off by default (local, designer branch)
+
+Problem: since the roadmap rollout went to every store (2026-12-07), the wishlist page
+shows a "Manage lists, gifts & compare" button that opens a side panel (named lists and
+registries, public list links, compare, suggestions, recently viewed). The owner found it
+confusing for shoppers and asked for a simple page and an admin switch.
+
+After:
+- Admin frontend: Storefront -> Features has a sixth switch "Lists, gift registries &
+  compare" (with a preview sketch). It saves at once like the others.
+- Storefront (theme extension): `experience.js` adds the button only when
+  `listToolsEnabled` is true. Off (default), the wishlist page shows only the product grid
+  and its own share button. Shared list links (`?list_token=`) still open as before.
+- Backend: `/app/experience` saves `listToolsEnabled`; `/apps/wishlist/customization`
+  returns it with the other settings (no code change needed there).
+- Database: new column `Customization.listToolsEnabled` (Boolean, default false); migration
+  `prisma/migrations/20261209120000_list_tools_toggle`. Designer SQLite updated with
+  `prisma db push`. At release, main's Postgres schema needs the same field.
+- Customer-account extension, external services: no change.
+
+Release needs both: the server (push to main) and a new Shopify app version
+(`shopify app deploy`) for the storefront change. Until the extension is deployed, stores
+keep showing the button.
+
+Files: `prisma/schema.prisma`, the migration above, `app/routes/app.experience.jsx`,
+`app/styles/analytics.css` (`.xp-lists`), `extensions/theme-extension/assets/experience.js`.
+Tests: `tests/guest-capture.test.mjs` (new test), `tests/admin-markup.test.mjs`.
+
+Checks run: `npx prisma validate` passed, `npm run lint` passed, `npm run typecheck`
+passed, `npm test` 786 of 786 passed, `npm run build` passed.
+
+## 2026-12-09: "On product image" button placement; Appearance organised by store area; dashboard-style colour cards (local, designer branch)
+
+Request: the owner showed a competitor screen with "Near cart button / On product image"
+and asked for the image option; Appearance still felt hard to follow; the storefront
+pages should look like the colourful Dashboard/Reports pages; hover effects should be a
+light tilt, not big zoom and shadow.
+
+After:
+- New product page placement "On product image" (`pdpBtnPosition = "image"`):
+  - Shared values (`app/utils/pdp-design.js`): `image` added to `PDP_BUTTON_POSITIONS`;
+    new `PDP_CART_POSITIONS` (the four positions next to the cart button). No database
+    change: the column is a string and saves already go through `normalizePdpDesign`.
+  - Admin (`app.customization.jsx`): Product page first asks Placement (Near cart button /
+    On product image, picture cards); Position cards show only for near cart. Switching
+    back restores the last cart position. On image, a note says the button is a round
+    icon and Type/Style do not apply there. The preview draws the round heart on the photo.
+  - Storefront (`wishlistIconInProducts.liquid`): the button is added to the main product
+    photo area of the same section (common theme containers such as
+    `.product__media-wrapper`, `media-gallery`, `.product-gallery`), top right, white
+    round 44px, icon in the Button Background colour, filled when saved, text kept for
+    screen readers, count hidden. If no photo area is found it goes below the cart button.
+    It is never added twice.
+- Appearance layout: tabs are now store areas: Collections, Product page, Header (the
+  header heart and counter moved out of the product page tab), Wishlist page, Messages.
+  They are shown as five colour cards across the top (same style as the dashboard KPI
+  cards) with the current choice in each (for example "On product image", "My
+  Wishlist"). Duplicate section headings removed; field labels are normal sentence-size
+  text instead of tiny capitals; shorter preview hint.
+- Features: four colour cards on top by where tools appear (Every page, Product page,
+  After a guest saves, Wishlist page) with "x of y on".
+- Hover effects lightened: small lift with a slight tilt and soft shadow instead of
+  zoom (cards, icons, swatches, buttons).
+- New shared CSS `.sf-cards` / `.sf-card` in `app/styles/analytics.css`.
+- Backend, database, customer-account extension: no change.
+
+Checks run: `npx eslint` passed, `npm run typecheck` passed, `npm test` 791 of 791 passed
+(`tests/pdp-button-design.test.mjs` now also checks the image placement, its fallback and
+no duplicates), `npm run build` passed, snippet script syntax check passed, colour cards
+rendered in headless Chrome. Not checked on a real theme: product photo containers
+differ by theme; untested themes get the below-cart fallback. Storefront change needs a
+new app version (`shopify app deploy`).
+
+Follow-up: the colour cards on both pages now stay at the top while scrolling (sticky
+below the 48px admin tabs). Once stuck they turn into a compact one-line bar (icon,
+name, current value; Features hides the notes) on a light blurred strip; an
+IntersectionObserver (`useStuck` in both routes) switches the compact look. The
+Appearance and Features previews now stick at 124px so they sit below the bar. Below
+760px wide the cards scroll normally. Checks: eslint, typecheck, 791 of 791 tests and
+build passed; the compact bar was rendered in headless Chrome.
+
+Fix, same day: the owner saw the stuck bar flicker. Cause: switching to the compact
+(shorter) bar changed the page height, the browser re-adjusted the scroll, the bar
+un-stuck and grew again, in a loop; the cards' entry animation also replayed each time.
+The compact mode was removed: the cards keep the same size and only get a light
+background and shadow when stuck (`overflow-anchor: none` on the bar). Cards are a
+little shorter overall (12px padding, 1rem value); previews stick at 152px (Appearance)
+and 168px (Features). The store-area icons were off-centre because `PremiumIcon` adds a
+6px right margin; the cards pass `marginRight: 0`. Checks: eslint, 791 of 791 tests and
+build passed.
+
+Style fix, same day: the owner disliked the shadow band under the sticky cards (page
+content showed through it). The strip now has an opaque background (`#f6f6f7`) and a thin
+line instead of a shadow when stuck; cards no longer have shadows (hover and the chosen
+card use border colour only). CSS only (`app/styles/analytics.css`).
+
+Compact sticky bar again, without flicker: the owner asked for the cards to become one
+line when stuck so the page gets the space back. The earlier flicker came from the bar's
+height changing. Now `useStuck` (both routes) measures the bar's full height once and
+keeps it as `min-height`, so the page never moves; when stuck the cards shrink to one
+line (icon, name, value; 46px) on a 62px strip, and the rest of the bar is transparent
+and click-through, so scrolling content shows through the freed space. Previews stick at
+116px. Below 1100px wide the value text is hidden when compact. Checks: eslint, typecheck,
+791 of 791 tests, build passed; the compact bar over scrolling content was rendered in
+headless Chrome, scrolling itself was not tried in the embedded admin.
+
+Smoothness and spacing fix: slow scrolling made the bar flip between normal and compact
+because the stuck test sat on a single pixel. `useStuck` now uses a scroll listener with
+two limits (compact below 36px, back to normal above 60px) so it cannot flip back and
+forth; the cards' entry animation (which replayed when the bar returned to normal) was
+removed, and compact now plays one short fade. The extra empty space around the cards
+came from the hidden marker taking a flex gap and from margin plus padding under the bar;
+the marker is now absolutely positioned and the bar has only 6px padding. Checks: eslint,
+typecheck, 791 of 791 tests and build passed. Not tried by hand in the embedded admin.
+
+Final shape of the cards: the owner still saw an empty band when the compact bar stuck
+(the bar kept its full height so the page would not move). The compact mode, its
+`useStuck` hook, the marker element and the stuck styles were removed. The cards are now
+always one line (icon, name, current value; 52px) and the sticky bar never changes size,
+so there is no flicker and no empty gap. Features area notes moved to a tooltip (`title`).
+Previews stick at 118px. Below 1100px the value text is hidden; below 760px the cards
+are two per row and not sticky. Checks: eslint, typecheck, 791 of 791 tests and build
+passed; the cards were rendered in headless Chrome.
+
+## 2026-12-09: Appearance and Features - colour, hover and live preview interaction; share dialog readability (local, designer branch)
+
+Request: the owner said both admin pages still felt plain ("content content") and asked
+for colour and hover activity; on the storefront the new share dialog text was too small
+and the background blur was unwanted.
+
+After:
+- Features (`app/routes/app.experience.jsx`, `app/styles/analytics.css`), admin only:
+  - Each tool has its own colour (rose, sky, amber, teal, violet, green) for its icon,
+    switch, left bar and the progress meter beside "Shopper tools" (one segment per tool).
+  - Hover or keyboard focus on a tool tints the row, lifts the icon and shows that tool in
+    the store preview: glowing outline if on, faded dashed copy if off, with a coloured
+    tag naming it ("off, preview only"). The side panel and suggestions also draw the
+    floating button they need; the phone sticky button is drawn on desktop while pointed at.
+  - A tool that is on gets a filled icon with a small pop and a green "Live" badge.
+- Appearance (`app/routes/app.customization.jsx`), admin only:
+  - Sticky publish bar at the bottom of the settings: green dot "All changes published",
+    or amber pulsing dot "Unsaved changes" with Discard; gradient Publish button; Reset to
+    default as a quiet link. "Unsaved" compares the form with the last published values,
+    so undoing an edit by hand clears it.
+  - Sub-headings get a small indigo-violet accent bar; colour fields are one rounded chip
+    (swatch + hex) with hover and focus rings; inputs tint on hover; tab icons lift.
+- Storefront share dialog (`extensions/theme-extension/assets/wishlist.css`): sizes are
+  now in px (themes such as Dawn set a 10px root size, which made rem text tiny); title
+  20px, body 15px, share labels 13px. Background blur removed (plain dim); the opening
+  motion no longer scales the card.
+- Backend, database, customer-account extension: no change.
+
+Checks run: `npx eslint` on both routes passed, `npm run typecheck` passed, `npm test` 791
+of 791 passed, `npm run build` passed. Share dialog rendered in headless Chrome with a
+10px root size: text readable. The two admin pages were not viewed in the embedded admin.
+Limits: `color-mix()` needs a 2023+ browser (Shopify admin supports these).
+
+## 2026-12-09: Appearance and Features admin pages - calmer, cleaner look (local, designer branch)
+
+Request: the owner said the Appearance and Features (Storefront) admin screens looked
+crowded and unclear: too many borders, heavy black text, boxes inside boxes.
+
+Before: Appearance had a section card with a second bordered card inside it, a dark navy
+active tab, 20px headings with heavy rules and tiny 10px dark labels; the theme setup steps
+were always open. Features showed six separately bordered boxes with mixed text symbols
+as icons (♡ ▤ ✦ ▯ ✉ ☰) and a long grey paragraph at the bottom.
+
+After (admin frontend only; storefront, backend and database unchanged):
+- Appearance (`app/routes/app.customization.jsx`, inline styles):
+  - No second border inside a section; fields sit directly in the section card.
+  - Tabs are a soft grey bar; the chosen tab is white with indigo text.
+  - Headings are lighter (17px/15px, weight 500, no all-caps for sub-headings), field
+    labels are 11px grey caps, so text reads in clear levels.
+  - Theme setup steps: softer cards and step numbers, "Hide" as a small pill. If the
+    merchant hides the steps the page remembers it in this browser (localStorage key
+    `wg-appearance-setup`).
+- Features (`app/routes/app.experience.jsx`, `app/styles/analytics.css`):
+  - The six tools are one card with thin dividers instead of six boxes. A tool that is
+    on gets an indigo bar on the left and an indigo icon.
+  - Matching line icons (heart, side panel, sparkle, phone, mail, list) replace the text
+    symbols (`FeatureIcon`, placed after the page component so route tests that load
+    only the server code keep working).
+  - The bottom note is a small info box with shorter text.
+- `analytics.css` also restyles `.ap-setup` / `.ap-steps` (only used on Appearance).
+
+Checks run: `npx eslint` on both routes passed, `npm run typecheck` passed, `npm test`
+791 of 791 passed (one route test first failed because the new icons sat above the page
+component; moved below), `npm run build` passed. Not viewed in the embedded admin yet:
+the owner should check both pages in local `shopify app dev`.
+
+## 2026-12-09: Wishlist page share button and share dialog redesign (local, designer branch)
+
+Request: the owner said the share button's shadow was too heavy and the share dialog
+looked plain (grey browser buttons).
+
+Before: the share button had a dark shadow and grew 10% with a brightness flash on hover.
+The dialog was a plain box with a text field and three default-styled buttons (Copy link,
+Share using your device, Close).
+
+After (storefront only, theme extension `assets/wishlist.css` and `assets/wishlist.js`):
+- Share button: soft light shadow, small 5% lift on hover, press feedback, keyboard focus ring.
+- Share dialog: card with a share icon, title, short text and an X close button. The link
+  sits in one field with a Copy link button inside it; after copying the button turns
+  green and says "Copied" for 2 seconds. Below "Or share on": WhatsApp, Facebook, X, Email
+  and More (the phone's own share sheet, shown only where the browser supports it). The
+  background blurs, the card fades in, and a click outside closes it. On phones (600px or
+  narrower) it opens as a bottom sheet. Motion is off for shoppers who ask for reduced
+  motion. The Copy button uses the share button colours from Appearance.
+- The share links only open the chosen site's own share page with the wishlist link; the
+  app sends nothing to those sites.
+- Admin frontend, customer-account extension, backend, database: no change.
+
+Checks run: `node --check` and `npx eslint` on `wishlist.js` passed, `npm test` 791 of 791
+passed. The dialog markup and CSS were rendered in headless Chrome at desktop and 390px
+phone width and looked right. Not yet seen on a real store theme (theme fonts and button
+styles can still affect it). Needs `shopify app deploy` to reach live stores.
+
+## 2026-12-09: Product page wishlist button - position, type, style, icon and saved-by count (local, designer branch)
+
+Request: the owner compared the app with a competitor's admin (reference screenshots) and
+chose five product page options: button type, style, position, icon and a saved-by count.
+
+Before: the product page button was always a full-width solid button with a heart and text,
+added after the theme's add to cart button. Only its labels and colours could change.
+
+After:
+- Admin frontend (Appearance -> Product page tab, "Button design" and "Saved-by count"):
+  - Position: below (default), above, left of or right of the cart button.
+  - Button type: icon and text (default), only text, only icon.
+  - Style: solid (default), outline, plain. Outline and plain use the Button Background
+    colour for text and icon.
+  - Wishlist icon: heart (default), star or bookmark; used on the product page button,
+    product card hearts and the header icon.
+  - Saved-by count: off by default; when on, "(23)" shows on the button once at least the
+    chosen number of shoppers (1, 3, 5, 10 or 25; default 5) saved the product.
+  - The preview shows every option; Reset restores the defaults.
+- Storefront (theme extension snippet): the button gets classes `wl-type-*`, `wl-style-*`,
+  `wl-pos-above`. Left/right wrap the theme's cart button and the wishlist button in a
+  `.wishlist-pdp-row`; if that row is narrower than 200px it falls back to below. When the
+  saved position differs from the cached one, the button is placed again. Icon-only
+  buttons keep an accessible name (`aria-label`). The count is fetched once per product.
+- Backend: new `/apps/wishlist/save-count?productId=` (`api.save-count.jsx`), open to
+  every installed store (added to the original proxy paths). It counts distinct
+  wishlists of the store that saved the product and answers `{ count: null }` when the
+  count is off or below the minimum; results are kept 5 minutes per product. Appearance
+  saves only known values (`normalizePdpDesign`).
+- Database: six `Customization` columns with defaults that keep the original look;
+  migration `prisma/migrations/20261209130000_pdp_button_design`. Designer SQLite updated
+  with `prisma db push`. At release, main's Postgres schema needs the same six fields.
+- Customer-account extension, external services: no change.
+
+Limits:
+- Themes place their cart button differently; left/right was not tried on a real theme.
+  It falls back below only when the row is very narrow, not for every layout problem.
+- The count is social proof, up to 5 minutes old; it does not change when the shopper
+  saves.
+- No DOM test tool is installed, so the storefront code was checked by structure tests
+  and a syntax check, not by running it on a page.
+
+Files: new `app/utils/pdp-design.js`, `app/routes/api.save-count.jsx`,
+`tests/pdp-button-design.test.mjs`, the migration above; changed `prisma/schema.prisma`,
+`app/routes/app.customization.jsx`, `app/utils/storefront.server.js`,
+`extensions/theme-extension/snippets/wishlistIconInProducts.liquid`.
+
+Checks run: `npx prisma validate` passed, `npm run lint` passed, `npm run typecheck`
+passed, `npm test` 791 of 791 passed, `npm run build` passed, `node --check` on the
+snippet's script passed. `prisma generate` reported EPERM because the local dev server
+holds the engine file; the client types were generated. Restart the local dev server
+before saving these settings locally.
+
+Not done: not committed, pushed or deployed; not yet seen on a real product page.
+
+Follow-up, same day: the owner said the text pill controls did not look premium. Admin
+frontend only (no storefront, backend or database change):
+- Position, Button type, Button style and Wishlist icon are now picture cards
+  (`ChoiceCards` in `app.customization.jsx`). Each card draws the option: the cart bar
+  with the wishlist block above, below, left or right; a mini button in the store's own
+  colours and label for each type and style; the icon itself. The chosen card has an
+  indigo border, a soft ring and a tick; cards lift on hover. They work as a radio group
+  for keyboard and screen readers and still send the same hidden form fields.
+- Choosing left or right with a text button shows a tip with a one-click switch to Only
+  icon.
+- Saved-by count is one card: the switch, a live sample "Add to wishlist (23)" in the
+  chosen design (faded while off) and the minimum as chips (1+ to 25+ shoppers).
+Checks run: `npx eslint` on the route passed, `npm run typecheck` passed, `npm test` 791
+of 791 passed, `npm run build` passed. Not yet viewed in the browser.
+Second follow-up: with "Only icon", the Position pictures now draw the wishlist button as
+a small square (as it really looks). Choosing Above or Below with Only icon shows a tip
+that a lone icon looks best beside the cart button, with a one-click move to the right.
