@@ -9729,3 +9729,20 @@ version `pdp-design-ff9b2e0` deployed with `--allow-updates` from the main copy 
 `.../pdp-design-ff9b2e0/assets/wishlist.css` (200, contains the new share dialog).
 Not yet checked by hand on a live store: the product page button options and the saved-by
 count.
+
+
+## 2026-12-09: Product photo button corners and own wishlist icon released (observed)
+
+Release commit `0effee7` on `main` (from designer `e29ba44`; `shopify.app.toml` and
+`shopify.web.toml` not included; main's Postgres `schema.prisma` got only
+`customIconEmpty` and `customIconFilled`), pushed 17:51 IST. Migration
+`20261209140000_custom_wishlist_icon`. Checks in the release copy: `npm ci`, `prisma
+validate`, `prisma generate`, lint, typecheck, `npm test` 792/792, build passed. The live
+server served a new build at 17:57 IST (`/assets/manifest-b11c01c4.js`); its Appearance
+bundle has "Corner on the photo", "Your own" and "Not saved". Shopify app version
+`custom-icon-0effee7` deployed with `--allow-updates` from the main copy and is active.
+thedressoutlet.co.uk home page HTML has the new snippet (`wl-custom-icon-on`, `image_tl`,
+version `custom-icon-0effee7`). thedressoutlet.com loads `custom-icon-0effee7` on
+`/pages/wishlist`, but its home page has no wishlist snippet at all (the Wishlist
+Auto-Inject embed does not load there), so product hearts and the product page button
+were not seen on that store. Not yet checked by hand: uploading an icon on a live store.
