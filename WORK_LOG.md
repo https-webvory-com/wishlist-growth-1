@@ -968,6 +968,46 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:ff9b2e0702b4ba9cce9ceb38dc518c545c56ebfb -->
+### Push ff9b2e0: recorded 2026-12-09T11:54:53.195Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/ff9b2e0702b4ba9cce9ceb38dc518c545c56ebfb).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/25c2be2f0045c4315e02e6bef61da579cdc3a86c...ff9b2e0702b4ba9cce9ceb38dc518c545c56ebfb).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [ff9b2e0](https://github.com/https-webvory-com/wishlist-growth-1/commit/ff9b2e0702b4ba9cce9ceb38dc518c545c56ebfb) Release: product page button design and on-image placement, saved-by count, lists toggle, share dialog, Storefront admin redesign
+- [1f01e84](https://github.com/https-webvory-com/wishlist-growth-1/commit/1f01e8465a6e87f378abe8e650705bd202a7ffdc) App config: declare network access allowed source (Shopify requirement from 2026-12-08) \[skip ci\]
+- [ac7479e](https://github.com/https-webvory-com/wishlist-growth-1/commit/ac7479eb5469fc7e2594cb9fbc15cf31effdd16a) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/routes/api.save-count.jsx](<app/routes/api.save-count.jsx>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/routes/app.experience.jsx](<app/routes/app.experience.jsx>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Added: [app/utils/pdp-design.js](<app/utils/pdp-design.js>).
+- Changed: [app/utils/storefront.server.js](<app/utils/storefront.server.js>).
+- Changed: [extensions/theme-extension/assets/experience.js](<extensions/theme-extension/assets/experience.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.css](<extensions/theme-extension/assets/wishlist.css>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+- Added: [prisma/migrations/20261209120000\_list\_tools\_toggle/migration.sql](<prisma/migrations/20261209120000_list_tools_toggle/migration.sql>).
+- Added: [prisma/migrations/20261209130000\_pdp\_button\_design/migration.sql](<prisma/migrations/20261209130000_pdp_button_design/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [shopify.app.toml](<shopify.app.toml>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/guest-capture.test.mjs](<tests/guest-capture.test.mjs>).
+- Added: [tests/pdp-button-design.test.mjs](<tests/pdp-button-design.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:25c2be2f0045c4315e02e6bef61da579cdc3a86c -->
 ### Push 25c2be2: recorded 2026-12-08T12:37:48.607Z
 
