@@ -7,11 +7,11 @@ import {
 } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { GET_MAIN_THEME } from "../graphQl/query";
 import analyticsStyles from "../styles/analytics.css?url";
-import { ICON_PATHS, PDP_CART_POSITIONS, PDP_BUTTON_STYLES, PDP_BUTTON_TYPES, SAVE_COUNT_MINIMUMS, WISHLIST_ICONS, normalizePdpDesign } from "../utils/pdp-design";
+import { ICON_PATHS, PDP_CART_POSITIONS, PDP_IMAGE_CORNERS, isImagePosition, PDP_BUTTON_STYLES, PDP_BUTTON_TYPES, SAVE_COUNT_MINIMUMS, WISHLIST_ICONS, CUSTOM_ICON_MAX_BYTES, cleanCustomIcon, normalizePdpDesign } from "../utils/pdp-design";
 
 export const links = () => [{ rel: "stylesheet", href: analyticsStyles }];
 
@@ -236,10 +236,14 @@ export default function Customization() {
   const [formState, setFormState] = useState(customization);
   const [activeTab, setActiveTab] = useState("cards");
   // Switching Placement back to "Near cart button" restores the last cart position.
-  const lastCartPosition = useRef(customization.pdpBtnPosition && customization.pdpBtnPosition !== "image" ? customization.pdpBtnPosition : "below");
+  const lastCartPosition = useRef(customization.pdpBtnPosition && !isImagePosition(customization.pdpBtnPosition) ? customization.pdpBtnPosition : "below");
+  const lastImagePosition = useRef(isImagePosition(customization.pdpBtnPosition) ? customization.pdpBtnPosition : "image");
   useEffect(() => {
-    if (formState.pdpBtnPosition && formState.pdpBtnPosition !== "image") lastCartPosition.current = formState.pdpBtnPosition;
+    if (!formState.pdpBtnPosition) return;
+    if (isImagePosition(formState.pdpBtnPosition)) lastImagePosition.current = formState.pdpBtnPosition;
+    else lastCartPosition.current = formState.pdpBtnPosition;
   });
+  const onImage = isImagePosition(formState.pdpBtnPosition);
   // The theme setup steps stay open until the merchant hides them; that choice is remembered.
   const [setupOpen, setSetupOpen] = useState(true);
   useEffect(() => {
@@ -472,6 +476,7 @@ export default function Customization() {
   };
 
   return (
+    <CustomIconContext.Provider value={{ empty: formState.customIconEmpty || "", filled: formState.customIconFilled || "" }}>
     <s-page inlineSize="large" heading="Appearance">
       <PremiumStyles />
 
@@ -555,7 +560,7 @@ export default function Customization() {
         <div className="sf-cards sf-cards--5" role="tablist" aria-label="Where in your store">
           {[
             ["cards", "grid", "Collections", "rose", `Heart · ${String(formState.cardIconPosition || "top-right").split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ")}`],
-            ["buttons", "bag", "Product page", "indigo", formState.pdpBtnPosition === "image" ? "On product image" : (PDP_CART_POSITIONS.find((o) => o.value === (formState.pdpBtnPosition || "below")) || PDP_CART_POSITIONS[0]).label],
+            ["buttons", "bag", "Product page", "indigo", onImage ? `On image · ${(PDP_IMAGE_CORNERS.find((o) => o.value === formState.pdpBtnPosition) || PDP_IMAGE_CORNERS[0]).label}` : (PDP_CART_POSITIONS.find((o) => o.value === (formState.pdpBtnPosition || "below")) || PDP_CART_POSITIONS[0]).label],
             ["header", "arrowUp", "Header", "amber", "Heart & counter"],
             ["page", "file", "Wishlist page", "green", formState.wishlistPageTitle || "My Wishlist"],
             ["more", "bell", "Messages", "sky", formState.showToast === false ? "Pop-ups off" : "Pop-ups on"],
@@ -752,17 +757,30 @@ export default function Customization() {
                       hint="Next to your theme's Add to cart, or as a round icon on the product photo."
                       name="pdpPlacement"
                       options={[{ value: "cart", label: "Near cart button" }, { value: "image", label: "On product image" }]}
-                      value={formState.pdpBtnPosition === "image" ? "image" : "cart"}
-                      onChange={(_, value) => handleFieldChange("pdpBtnPosition", value === "image" ? "image" : lastCartPosition.current)}
+                      value={onImage ? "image" : "cart"}
+                      onChange={(_, value) => handleFieldChange("pdpBtnPosition", value === "image" ? lastImagePosition.current : lastCartPosition.current)}
                       columns={2}
                       submit={false}
                       renderArt={(value) => <PlacementArt placement={value} color={formState.pdpBtnBgColor || "#000000"} />}
                     />
                     <input type="hidden" name="pdpBtnPosition" value={formState.pdpBtnPosition || "below"} />
-                    {formState.pdpBtnPosition === "image" ? (
-                      <p className="choice-tip">
-                        On the photo the button is always a round icon in the top right corner, so Button type and Style below do not apply there. If the theme has no product photo area, it goes below the cart button.
-                      </p>
+                    {onImage ? (
+                      <>
+                        <ChoiceCards
+                          label="Corner on the photo"
+                          hint="A round icon button on the main product photo. Pick the corner that does not cover your product or badges."
+                          name="pdpImageCorner"
+                          options={PDP_IMAGE_CORNERS}
+                          value={formState.pdpBtnPosition}
+                          onChange={(_, value) => handleFieldChange("pdpBtnPosition", value)}
+                          columns={4}
+                          submit={false}
+                          renderArt={(value) => <CornerArt corner={value} color={formState.pdpBtnBgColor || "#000000"} />}
+                        />
+                        <p className="choice-tip">
+                          On the photo the button is always a round icon, so only the Wishlist icon below applies. If your theme has no product photo area, the button goes below the cart button instead.
+                        </p>
+                      </>
                     ) : (
                       <ChoiceCards
                         label="Position"
@@ -786,6 +804,8 @@ export default function Customization() {
                         Tip: beside the cart button, <button type="button" className="choice-tip-link" onClick={() => handleFieldChange("pdpBtnType", "icon")}>Only icon</button> looks cleanest. If your theme has no room there, the button moves below.
                       </p>
                     )}
+                    {!onImage && (
+                      <>
                     <ChoiceCards
                       label="Button type"
                       name="pdpBtnType"
@@ -805,6 +825,14 @@ export default function Customization() {
                       columns={3}
                       renderArt={(value) => <ButtonArt style={value} formState={formState} />}
                     />
+                      </>
+                    )}
+                    {onImage && (
+                      <>
+                        <input type="hidden" name="pdpBtnType" value={formState.pdpBtnType || "icon_text"} />
+                        <input type="hidden" name="pdpBtnStyle" value={formState.pdpBtnStyle || "solid"} />
+                      </>
+                    )}
                     <ChoiceCards
                       label="Wishlist icon"
                       hint="Used on the product page button, product card hearts and the header."
@@ -812,9 +840,37 @@ export default function Customization() {
                       options={WISHLIST_ICONS}
                       value={formState.wishlistIcon || "heart"}
                       onChange={handleFieldChange}
-                      columns={3}
-                      renderArt={(value) => <span className="choice-icon-art"><WishIcon icon={value} size={26} color={formState.cardIconColor || "#ff4d4d"} filled={value === (formState.wishlistIcon || "heart")} /></span>}
+                      columns={4}
+                      renderArt={(value) => (
+                        value === "custom" && !formState.customIconEmpty
+                          ? <span className="choice-icon-art choice-upload-art" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg></span>
+                          : <span className="choice-icon-art"><WishIcon icon={value} size={26} color={formState.cardIconColor || "#ff4d4d"} filled={value === (formState.wishlistIcon || "heart")} /></span>
+                      )}
                     />
+                    <input type="hidden" name="customIconEmpty" value={formState.customIconEmpty || ""} />
+                    <input type="hidden" name="customIconFilled" value={formState.customIconEmpty ? formState.customIconFilled || "" : ""} />
+                    {formState.wishlistIcon === "custom" && (
+                      <div className="icon-upload-panel">
+                        <div className="icon-upload-grid">
+                          <IconUpload
+                            label="Not saved"
+                            hint="Shown before a shopper saves. Required."
+                            value={formState.customIconEmpty || ""}
+                            onChange={(value) => handleFieldChange("customIconEmpty", value)}
+                          />
+                          <IconUpload
+                            label="Saved"
+                            hint="Shown after saving. Optional: without it the same icon is used."
+                            value={formState.customIconFilled || ""}
+                            disabled={!formState.customIconEmpty}
+                            onChange={(value) => handleFieldChange("customIconFilled", value)}
+                          />
+                        </div>
+                        <p className="premium-field-desc">
+                          PNG, WebP or SVG, up to {Math.round(CUSTOM_ICON_MAX_BYTES / 1024)} KB each. A square image with a transparent background looks best (for example 64×64 px). It is shown at icon size on product cards, the product page button and the header.
+                        </p>
+                      </div>
+                    )}
 
                     <s-divider />
 
@@ -1494,10 +1550,10 @@ export default function Customization() {
                             <div className="mock-pdp-large-img">
                               <span style={{ fontSize: "48px" }}>👗</span>
                             </div>
-                            {formState.pdpBtnPosition === "image" && (
+                            {onImage && (
                               <button
                                 type="button"
-                                className="mock-pdp-image-heart"
+                                className={`mock-pdp-image-heart is-${formState.pdpBtnPosition}`}
                                 onClick={handlePdpHeartClick}
                                 aria-label={pdpAdded ? "Remove from wishlist" : "Add to wishlist"}
                                 aria-pressed={pdpAdded}
@@ -1768,6 +1824,7 @@ export default function Customization() {
         </s-button>
       </s-modal>
     </s-page>
+    </CustomIconContext.Provider>
   );
 }
 
@@ -1898,7 +1955,17 @@ const PremiumIcon = ({ name, size = 18, style = {} }) => {
 };
 
 // The wishlist icon (heart, star or bookmark) in the preview, outlined or filled when saved.
-const WishIcon = ({ icon, size, color, filled }) => (
+// The merchant's uploaded icons, so every preview icon can show them.
+const CustomIconContext = createContext({ empty: "", filled: "" });
+
+const WishIcon = ({ icon, size, color, filled }) => {
+  const custom = useContext(CustomIconContext);
+  if (icon === "custom" && custom.empty) {
+    return <img src={filled && custom.filled ? custom.filled : custom.empty} width={size} height={size} alt="" aria-hidden="true" style={{ display: "block", objectFit: "contain" }} />;
+  }
+  return <BuiltInIcon icon={icon} size={size} color={color} filled={filled} />;
+};
+const BuiltInIcon = ({ icon, size, color, filled }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
     viewBox="0 0 24 24"
@@ -1915,6 +1982,45 @@ const WishIcon = ({ icon, size, color, filled }) => (
   </svg>
 );
 WishIcon.propTypes = { icon: PropTypes.string, size: PropTypes.number, color: PropTypes.string, filled: PropTypes.bool };
+BuiltInIcon.propTypes = WishIcon.propTypes;
+
+// One upload box for a custom icon: checks type and size, keeps the image as a data URL.
+const IconUpload = ({ label, hint, value, onChange, disabled }) => {
+  const inputRef = useRef(null);
+  const [error, setError] = useState("");
+  const pick = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!["image/png", "image/webp", "image/svg+xml"].includes(file.type)) { setError("Use a PNG, WebP or SVG file."); return; }
+    if (file.size > CUSTOM_ICON_MAX_BYTES) { setError(`This file is ${Math.ceil(file.size / 1024)} KB. Use one up to ${Math.round(CUSTOM_ICON_MAX_BYTES / 1024)} KB.`); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const clean = cleanCustomIcon(String(reader.result || ""));
+      if (!clean) { setError("This image cannot be used. SVG files must not contain scripts or links."); return; }
+      setError("");
+      onChange(clean);
+    };
+    reader.onerror = () => setError("The file could not be read.");
+    reader.readAsDataURL(file);
+  };
+  return (
+    <div className={`icon-upload${disabled ? " is-disabled" : ""}`}>
+      <span className="premium-label">{label}</span>
+      <div className="icon-upload-row">
+        <span className="icon-upload-preview">{value ? <img src={value} alt="" width="32" height="32" /> : <span aria-hidden="true">—</span>}</span>
+        <div className="icon-upload-actions">
+          <button type="button" className="icon-upload-btn" disabled={disabled} onClick={() => inputRef.current?.click()}>{value ? "Replace" : "Upload"}</button>
+          {value && <button type="button" className="icon-upload-remove" onClick={() => onChange("")}>Remove</button>}
+        </div>
+        <input ref={inputRef} type="file" accept="image/png,image/webp,image/svg+xml" hidden onChange={pick} aria-label={`${label} icon file`} />
+      </div>
+      <span className="premium-field-desc">{hint}</span>
+      {error && <span className="icon-upload-error" role="alert">{error}</span>}
+    </div>
+  );
+};
+IconUpload.propTypes = { label: PropTypes.string.isRequired, hint: PropTypes.string, value: PropTypes.string, onChange: PropTypes.func.isRequired, disabled: PropTypes.bool };
 
 
 // A row of selectable picture cards (radio group). Each card draws what the option looks like.
@@ -1963,6 +2069,14 @@ const PlacementArt = ({ placement, color }) => (
   )
 );
 PlacementArt.propTypes = { placement: PropTypes.string, color: PropTypes.string };
+
+// Mini drawing: the product photo with the heart in the chosen corner.
+const CornerArt = ({ corner, color }) => (
+  <span className="corner-art">
+    <span className={`corner-heart is-${corner}`}><WishIcon icon="heart" size={10} color={color} /></span>
+  </span>
+);
+CornerArt.propTypes = { corner: PropTypes.string, color: PropTypes.string };
 
 // Mini drawing: the cart button (grey) and where the wishlist button goes.
 const PositionArt = ({ position, color, iconOnly }) => {
@@ -2021,7 +2135,7 @@ const PdpPreviewActions = ({ formState, added, onToggle, pdpBtnIconColor }) => {
     </button>
   );
   const cart = <button key="cart" type="button" className="mock-pdp-atc-btn">Add to Cart</button>;
-  if (design.pdpBtnPosition === "image") return <div className="mock-pdp-actions">{cart}</div>;
+  if (isImagePosition(design.pdpBtnPosition)) return <div className="mock-pdp-actions">{cart}</div>;
   const row = design.pdpBtnPosition === "left" || design.pdpBtnPosition === "right";
   const wishFirst = design.pdpBtnPosition === "above" || design.pdpBtnPosition === "left";
   return <div className={`mock-pdp-actions${row ? " is-row" : ""}`}>{wishFirst ? [wish, cart] : [cart, wish]}</div>;
@@ -3373,7 +3487,34 @@ const PremiumStyles = () => (
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); transition: transform 0.15s ease;
     }
     .mock-pdp-image-heart:hover { transform: rotate(-4deg); }
+    .mock-pdp-image-heart.is-image_tl { right: auto; left: 8px; }
+    .mock-pdp-image-heart.is-image_br { top: auto; bottom: 8px; }
+    .mock-pdp-image-heart.is-image_bl { top: auto; bottom: 8px; right: auto; left: 8px; }
+    .corner-art { position: relative; display: block; width: 52px; height: 40px; border-radius: 5px; background: #dbe1ea; }
+    .corner-heart { position: absolute; top: 4px; right: 4px; display: flex; width: 14px; height: 14px; align-items: center; justify-content: center; border-radius: 50%; background: #ffffff; }
+    .corner-heart.is-image_tl { right: auto; left: 4px; }
+    .corner-heart.is-image_br { top: auto; bottom: 4px; }
+    .corner-heart.is-image_bl { top: auto; bottom: 4px; right: auto; left: 4px; }
     .choice-cards.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .choice-upload-art { color: var(--luxury-muted); }
+    .icon-upload-panel { margin: -8px 0 22px; padding: 14px; border: 1px dashed #c7cbe0; border-radius: 12px; background: #fafbfe; }
+    .icon-upload-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 10px; }
+    @media (max-width: 600px) { .icon-upload-grid { grid-template-columns: 1fr; } }
+    .icon-upload { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .icon-upload.is-disabled { opacity: 0.55; }
+    .icon-upload-row { display: flex; align-items: center; gap: 12px; }
+    .icon-upload-preview {
+      display: flex; flex: none; align-items: center; justify-content: center; width: 52px; height: 52px;
+      border: 1px solid #e8ebf2; border-radius: 10px; color: var(--luxury-muted);
+      background: repeating-conic-gradient(#f1f3f8 0% 25%, #ffffff 0% 50%) 50% / 12px 12px;
+    }
+    .icon-upload-preview img { display: block; width: 32px; height: 32px; object-fit: contain; }
+    .icon-upload-actions { display: flex; align-items: center; gap: 8px; }
+    .icon-upload-btn { padding: 7px 14px; border: 1px solid #d9dce6; border-radius: 9px; background: #ffffff; color: var(--luxury-primary); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+    .icon-upload-btn:hover:not(:disabled) { border-color: var(--luxury-accent); color: var(--luxury-accent); }
+    .icon-upload-btn:disabled { cursor: not-allowed; }
+    .icon-upload-remove { padding: 7px 8px; border: 0; background: none; color: #b91c1c; font: inherit; font-size: 13px; cursor: pointer; }
+    .icon-upload-error { font-size: 12.5px; color: #b91c1c; }
     .place-art { display: flex; gap: 6px; width: 86px; height: 40px; }
     .place-photo { position: relative; flex: 0 0 36px; border-radius: 4px; background: #dbe1ea; }
     .place-heart { position: absolute; top: 3px; right: 3px; display: flex; width: 13px; height: 13px; align-items: center; justify-content: center; border-radius: 50%; background: #ffffff; }

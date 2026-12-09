@@ -606,6 +606,10 @@ model Customization {
   pdpBtnPosition              String   @default("below")
   pdpShowSaveCount            Boolean  @default(false)
   pdpSaveCountMin             Int      @default(5)
+  // Merchant's own wishlist icon (wishlistIcon = "custom"): small images as data URLs,
+  // one for "not saved" and an optional one for "saved". Empty = not uploaded (2026-12-09).
+  customIconEmpty             String   @default("")
+  customIconFilled            String   @default("")
 }
 
 model SavedList {

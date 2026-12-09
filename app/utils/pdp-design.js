@@ -6,7 +6,38 @@ export const WISHLIST_ICONS = [
   { value: "heart", label: "Heart" },
   { value: "star", label: "Star" },
   { value: "bookmark", label: "Bookmark" },
+  // The merchant's own uploaded images (customIconEmpty / customIconFilled).
+  { value: "custom", label: "Your own" },
 ];
+// Uploaded icons are kept small: they travel with the store settings on every page.
+export const CUSTOM_ICON_MAX_BYTES = 30 * 1024;
+const CUSTOM_ICON_MAX_CHARS = Math.ceil(CUSTOM_ICON_MAX_BYTES / 3) * 4 + 40;
+const CUSTOM_ICON_PATTERN = /^data:image\/(png|webp|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$/;
+// Markup that has no place in an icon. Icons are shown with <img>, where scripts do not
+// run anyway; refusing them keeps stored data clean.
+const UNSAFE_SVG = /<script|<foreignObject|<iframe|<embed|<object|javascript:|\son[a-z]+\s*=|<!ENTITY/i;
+
+// atob exists in browsers and in Node 16+ (the server runs Node 20+).
+const decodeBase64 = (value) => {
+  try {
+    return atob(value);
+  } catch {
+    return null;
+  }
+};
+
+// A valid uploaded icon as a data URL, or "" for anything else.
+export function cleanCustomIcon(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text || text.length > CUSTOM_ICON_MAX_CHARS) return "";
+  const match = CUSTOM_ICON_PATTERN.exec(text);
+  if (!match) return "";
+  if (match[1] === "svg+xml") {
+    const svg = decodeBase64(text.slice(text.indexOf(",") + 1));
+    if (!svg || !/<svg[\s>]/i.test(svg) || UNSAFE_SVG.test(svg)) return "";
+  }
+  return text;
+}
 export const PDP_BUTTON_TYPES = [
   { value: "icon_text", label: "Icon and text" },
   { value: "text", label: "Only text" },
@@ -22,11 +53,22 @@ export const PDP_BUTTON_POSITIONS = [
   { value: "above", label: "Above cart button" },
   { value: "left", label: "Left of cart button" },
   { value: "right", label: "Right of cart button" },
-  // A round icon button on the main product image (top right corner).
-  { value: "image", label: "On product image" },
+  // A round icon button on the main product image; "image" is the top right corner.
+  { value: "image", label: "On image, top right" },
+  { value: "image_tl", label: "On image, top left" },
+  { value: "image_br", label: "On image, bottom right" },
+  { value: "image_bl", label: "On image, bottom left" },
 ];
-// Positions next to the theme's add to cart button (everything except "image").
-export const PDP_CART_POSITIONS = PDP_BUTTON_POSITIONS.filter(option => option.value !== "image");
+export const isImagePosition = (value) => String(value || "").startsWith("image");
+// Positions next to the theme's add to cart button.
+export const PDP_CART_POSITIONS = PDP_BUTTON_POSITIONS.filter(option => !isImagePosition(option.value));
+// Corners of the product photo (the "On product image" placement).
+export const PDP_IMAGE_CORNERS = [
+  { value: "image", label: "Top right" },
+  { value: "image_tl", label: "Top left" },
+  { value: "image_br", label: "Bottom right" },
+  { value: "image_bl", label: "Bottom left" },
+];
 // The saved-by count shows only from this many shoppers, so a new product never shows "(1)".
 export const SAVE_COUNT_MINIMUMS = [1, 3, 5, 10, 25];
 
@@ -42,8 +84,14 @@ const pick = (value, options, fallback) => options.some(option => option.value =
 // Only known values are saved; anything else falls back to the original look.
 export function normalizePdpDesign(data = {}) {
   const minimum = Number(data.pdpSaveCountMin);
+  const customIconEmpty = cleanCustomIcon(data.customIconEmpty);
+  const customIconFilled = customIconEmpty ? cleanCustomIcon(data.customIconFilled) : "";
+  const icon = pick(data.wishlistIcon, WISHLIST_ICONS, "heart");
   return {
-    wishlistIcon: pick(data.wishlistIcon, WISHLIST_ICONS, "heart"),
+    // "Your own" without an uploaded image falls back to the heart.
+    wishlistIcon: icon === "custom" && !customIconEmpty ? "heart" : icon,
+    customIconEmpty,
+    customIconFilled,
     pdpBtnType: pick(data.pdpBtnType, PDP_BUTTON_TYPES, "icon_text"),
     pdpBtnStyle: pick(data.pdpBtnStyle, PDP_BUTTON_STYLES, "solid"),
     pdpBtnPosition: pick(data.pdpBtnPosition, PDP_BUTTON_POSITIONS, "below"),

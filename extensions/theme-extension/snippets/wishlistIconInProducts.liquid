@@ -119,7 +119,10 @@
     justify-content: center !important;
     transition: transform 0.15s ease !important;
   }
-  .wishlist-product-page-btn.wl-pos-image:hover { transform: scale(1.06); }
+  .wishlist-product-page-btn.wl-pos-image:hover { transform: rotate(-4deg); }
+  .wishlist-product-page-btn.wl-pos-image.wl-image_tl { right: auto !important; left: 14px !important; }
+  .wishlist-product-page-btn.wl-pos-image.wl-image_br { top: auto !important; bottom: 14px !important; }
+  .wishlist-product-page-btn.wl-pos-image.wl-image_bl { top: auto !important; bottom: 14px !important; right: auto !important; left: 14px !important; }
   .wishlist-product-page-btn.wl-pos-image svg {
     display: block !important;
     margin: 0 !important;
@@ -136,6 +139,17 @@
   }
   .wishlist-product-page-btn.wl-pos-image .wishlist-save-count { display: none !important; }
   .wishlist-image-host { position: relative !important; }
+  /* Merchant's own icon (Appearance -> Wishlist icon -> Your own): two images next to each
+     built-in icon; the "saved" one shows when the button or heart is active. */
+  .wl-custom-icon { display: none; flex: none; object-fit: contain; }
+  html.wl-custom-icon-on .wishlist-icon-svg { display: none !important; }
+  html.wl-custom-icon-on .wl-custom-empty { display: block !important; }
+  html.wl-custom-icon-on .is-active .wl-custom-empty { display: none !important; }
+  html.wl-custom-icon-on .is-active .wl-custom-filled { display: block !important; }
+  .wishlist-product-page-btn .wl-custom-icon { margin-right: 12px; }
+  .wishlist-product-page-btn.wl-type-icon .wl-custom-icon,
+  .wishlist-product-page-btn.wl-pos-image .wl-custom-icon { margin-right: 0; }
+  .wishlist-product-page-btn.wl-type-text .wl-custom-icon { display: none !important; }
   .wishlist-save-count {
     margin-left: 6px;
     opacity: 0.85;
@@ -373,7 +387,7 @@
       const pdpDesign = () => ({
         type: pick(customConfig.pdpBtnType, ['icon_text', 'text', 'icon'], 'icon_text'),
         style: pick(customConfig.pdpBtnStyle, ['solid', 'outline', 'plain'], 'solid'),
-        position: pick(customConfig.pdpBtnPosition, ['below', 'above', 'left', 'right', 'image'], 'below')
+        position: pick(customConfig.pdpBtnPosition, ['below', 'above', 'left', 'right', 'image', 'image_tl', 'image_br', 'image_bl'], 'below')
       });
 
       // Put the product page button next to the theme's add to cart button. Left/right wrap
@@ -388,7 +402,7 @@
       };
       const placePdpButton = (btn, addBtn, productForm, position) => {
         injectedPdpPosition = position;
-        if (position === 'image') {
+        if (position.startsWith('image')) {
           const media = findProductMedia(addBtn);
           if (media) { media.classList.add('wishlist-image-host'); btn.classList.add('wl-pos-image'); media.appendChild(btn); return; }
           productForm.appendChild(btn);
@@ -566,10 +580,39 @@
         return variantData ? variantData.id.toString() : null;
       };
 
+      // "Your own" icon: put the uploaded images next to every built-in icon and switch the
+      // page to them. Only image data URLs (checked when the merchant saved) are used.
+      const syncCustomIcons = () => {
+        const empty = String(customConfig.customIconEmpty || '');
+        const on = customConfig.wishlistIcon === 'custom' && /^data:image\/(png|webp|svg\+xml);base64,/.test(empty);
+        document.documentElement.classList.toggle('wl-custom-icon-on', on);
+        if (!on) return;
+        const filled = /^data:image\//.test(customConfig.customIconFilled || '') ? customConfig.customIconFilled : empty;
+        document.querySelectorAll('.wishlist-icon-svg').forEach(svg => {
+          let emptyImg = svg.nextElementSibling;
+          if (!emptyImg || !emptyImg.classList.contains('wl-custom-empty')) {
+            const size = svg.getAttribute('width') || '24';
+            emptyImg = document.createElement('img');
+            emptyImg.className = 'wl-custom-icon wl-custom-empty';
+            emptyImg.alt = '';
+            emptyImg.setAttribute('aria-hidden', 'true');
+            emptyImg.width = Number(size);
+            emptyImg.height = Number(size);
+            const filledImg = emptyImg.cloneNode();
+            filledImg.className = 'wl-custom-icon wl-custom-filled';
+            svg.after(emptyImg, filledImg);
+          }
+          const filledImg = emptyImg.nextElementSibling;
+          if (emptyImg.getAttribute('src') !== empty) emptyImg.setAttribute('src', empty);
+          if (filledImg && filledImg.getAttribute('src') !== filled) filledImg.setAttribute('src', filled);
+        });
+      };
+
       const updateUI = () => {
         const wishlist = getWishlist();
         const path = iconPath();
         document.querySelectorAll('.wishlist-icon-path').forEach(el => { if (el.getAttribute('d') !== path) el.setAttribute('d', path); });
+        syncCustomIcons();
         const wishlistHandles = JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles')) || [];
 
         document.querySelectorAll('.wishlist-btn-container, .wishlist-product-page-btn, .header__icon--wishlist').forEach((el) => {
@@ -620,7 +663,9 @@
               ['icon_text', 'text', 'icon'].forEach(type => el.classList.toggle(`wl-type-${type}`, design.type === type));
               ['solid', 'outline', 'plain'].forEach(style => el.classList.toggle(`wl-style-${style}`, design.style === style));
               el.classList.toggle('wl-pos-above', design.position === 'above');
-              el.classList.toggle('wl-pos-image', design.position === 'image' && Boolean(el.closest('.wishlist-image-host')));
+              const onImage = design.position.startsWith('image') && Boolean(el.closest('.wishlist-image-host'));
+              el.classList.toggle('wl-pos-image', onImage);
+              ['image_tl', 'image_br', 'image_bl'].forEach(corner => el.classList.toggle(`wl-${corner}`, onImage && design.position === corner));
               el.setAttribute('aria-pressed', String(isActive));
               if (text) el.setAttribute('aria-label', text.textContent);
               const countEl = el.querySelector('.wishlist-save-count');
@@ -695,7 +740,7 @@
          wishlistLink.className = 'header__icon header__icon--wishlist';
          wishlistLink.setAttribute('aria-label', 'View wishlist');
          wishlistLink.style.cssText = 'position: relative; display: flex; align-items: center; justify-content: center; color: #000000; cursor: pointer; text-decoration: none; overflow: visible !important;';
-         wishlistLink.innerHTML = `<svg style="width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; overflow: visible;" viewBox="0 0 24 24" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path class="wishlist-icon-path" d="${iconPath()}"></path></svg><span class="wishlist-count-badge" style="position: absolute; top: var(--wishlist-header-count-y, 3px); right: var(--wishlist-header-count-x, 0px); background: var(--wishlist-header-count-bg, #ff4d4d); color: var(--wishlist-header-count-text, white); border-radius: 50%; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; display: none; align-items: center; justify-content: center; font-weight: bold; line-height: 1; border: 2px solid var(--color-background, #fff); box-sizing: border-box;">0</span>`;
+         wishlistLink.innerHTML = `<svg class="wishlist-icon-svg" width="24" height="24" style="width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; overflow: visible;" viewBox="0 0 24 24" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path class="wishlist-icon-path" d="${iconPath()}"></path></svg><span class="wishlist-count-badge" style="position: absolute; top: var(--wishlist-header-count-y, 3px); right: var(--wishlist-header-count-x, 0px); background: var(--wishlist-header-count-bg, #ff4d4d); color: var(--wishlist-header-count-text, white); border-radius: 50%; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; display: none; align-items: center; justify-content: center; font-weight: bold; line-height: 1; border: 2px solid var(--color-background, #fff); box-sizing: border-box;">0</span>`;
          wishlistLink.addEventListener('click', async (e) => {
             e.preventDefault();
             try {

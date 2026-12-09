@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import ts from "typescript";
-import { ICON_PATHS, normalizePdpDesign } from "../app/utils/pdp-design.js";
+import { ICON_PATHS, cleanCustomIcon, normalizePdpDesign } from "../app/utils/pdp-design.js";
 import { load, root } from "./helpers/modules.mjs";
 
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -11,15 +11,42 @@ const dbPath = path.join(root, "app/db.server.js");
 const jsx = { transform: (source, filename) => filename.endsWith(".jsx") ? ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext } }).outputText : source };
 
 test("design settings keep the original look by default and refuse unknown values", () => {
-  assert.deepEqual(normalizePdpDesign(), { wishlistIcon: "heart", pdpBtnType: "icon_text", pdpBtnStyle: "solid", pdpBtnPosition: "below", pdpShowSaveCount: false, pdpSaveCountMin: 5 });
-  assert.deepEqual(normalizePdpDesign({ wishlistIcon: "star", pdpBtnType: "icon", pdpBtnStyle: "outline", pdpBtnPosition: "right", pdpShowSaveCount: "on", pdpSaveCountMin: "10" }), { wishlistIcon: "star", pdpBtnType: "icon", pdpBtnStyle: "outline", pdpBtnPosition: "right", pdpShowSaveCount: true, pdpSaveCountMin: 10 });
+  const none = { customIconEmpty: "", customIconFilled: "" };
+  assert.deepEqual(normalizePdpDesign(), { wishlistIcon: "heart", ...none, pdpBtnType: "icon_text", pdpBtnStyle: "solid", pdpBtnPosition: "below", pdpShowSaveCount: false, pdpSaveCountMin: 5 });
+  assert.deepEqual(normalizePdpDesign({ wishlistIcon: "star", pdpBtnType: "icon", pdpBtnStyle: "outline", pdpBtnPosition: "right", pdpShowSaveCount: "on", pdpSaveCountMin: "10" }), { wishlistIcon: "star", ...none, pdpBtnType: "icon", pdpBtnStyle: "outline", pdpBtnPosition: "right", pdpShowSaveCount: true, pdpSaveCountMin: 10 });
+  assert.equal(normalizePdpDesign({ pdpBtnPosition: "image_bl" }).pdpBtnPosition, "image_bl");
+  assert.equal(normalizePdpDesign({ pdpBtnPosition: "image_middle" }).pdpBtnPosition, "below");
   assert.deepEqual(normalizePdpDesign({ wishlistIcon: "<script>", pdpBtnType: "huge", pdpBtnStyle: "x", pdpBtnPosition: "top", pdpShowSaveCount: "yes", pdpSaveCountMin: "7" }), normalizePdpDesign());
+});
+
+test("uploaded icons: only small PNG, WebP or SVG images without scripts are kept", () => {
+  const svg = (markup) => `data:image/svg+xml;base64,${Buffer.from(markup).toString("base64")}`;
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const heart = svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 21 3 12a5 5 0 0 1 9-6 5 5 0 0 1 9 6z"/></svg>');
+  assert.equal(cleanCustomIcon(png), png);
+  assert.equal(cleanCustomIcon(heart), heart);
+  for (const bad of [
+    svg('<svg onload="alert(1)"></svg>'),
+    svg('<svg><script>alert(1)</script></svg>'),
+    svg('<svg><a href="javascript:alert(1)"><path/></a></svg>'),
+    svg('<svg><foreignObject><div/></foreignObject></svg>'),
+    svg("not an svg"),
+    "data:text/html;base64,PGgxPmhpPC9oMT4=",
+    "data:image/jpeg;base64,/9j/4AAQ",
+    "https://example.com/icon.png",
+    `data:image/png;base64,${"A".repeat(50000)}`,
+  ]) assert.equal(cleanCustomIcon(bad), "", bad.slice(0, 40));
+  // "Your own" needs the first image; the second is dropped without it.
+  assert.equal(normalizePdpDesign({ wishlistIcon: "custom" }).wishlistIcon, "heart");
+  assert.deepEqual(normalizePdpDesign({ wishlistIcon: "custom", customIconFilled: png }), normalizePdpDesign({ wishlistIcon: "heart" }));
+  const saved = normalizePdpDesign({ wishlistIcon: "custom", customIconEmpty: heart, customIconFilled: png });
+  assert.deepEqual([saved.wishlistIcon, saved.customIconEmpty, saved.customIconFilled], ["custom", heart, png]);
 });
 
 test("the schema defaults match the original look", async () => {
   const schema = await readFile(path.join(root, "prisma/schema.prisma"), "utf8");
   const model = schema.split("model Customization {")[1].split("\n}")[0];
-  for (const [field, value] of Object.entries({ wishlistIcon: '"heart"', pdpBtnType: '"icon_text"', pdpBtnStyle: '"solid"', pdpBtnPosition: '"below"', pdpShowSaveCount: "false", pdpSaveCountMin: "5" })) {
+  for (const [field, value] of Object.entries({ wishlistIcon: '"heart"', pdpBtnType: '"icon_text"', pdpBtnStyle: '"solid"', pdpBtnPosition: '"below"', pdpShowSaveCount: "false", pdpSaveCountMin: "5", customIconEmpty: '""', customIconFilled: '""' })) {
     assert.match(model, new RegExp(`${field}\\s+\\w+\\s+@default\\(${value}\\)`), field);
   }
 });
@@ -87,10 +114,13 @@ test("the storefront button follows the design settings", async () => {
   // Every icon on the page uses the chosen path.
   assert.equal((snippet.match(/class="wishlist-icon-path" d="\$\{iconPath\(\)\}"/g) || []).length, 3);
   // Unknown values fall back to the original look.
-  assert.match(snippet, /pick\(customConfig\.pdpBtnPosition, \['below', 'above', 'left', 'right', 'image'\], 'below'\)/);
+  assert.match(snippet, /pick\(customConfig\.pdpBtnPosition, \['below', 'above', 'left', 'right', 'image', 'image_tl', 'image_br', 'image_bl'\], 'below'\)/);
   // "On product image" goes on the product photo, falls back below without one, and is never added twice.
   assert.match(snippet, /if \(media\) \{ media\.classList\.add\('wishlist-image-host'\); btn\.classList\.add\('wl-pos-image'\); media\.appendChild\(btn\); return; \}/);
   assert.match(snippet, /\.wishlist-image-host \.wishlist-product-page-btn\[data-product-id=/);
+  // "Your own" icon: only image data URLs switch the page to the uploaded images.
+  assert.ok(snippet.includes(String.raw`customConfig.wishlistIcon === 'custom' && /^data:image\/(png|webp|svg\+xml);base64,/.test(empty)`));
+  assert.match(snippet, /html\.wl-custom-icon-on \.is-active \.wl-custom-filled \{ display: block !important; \}/);
   assert.match(snippet, /placePdpButton\(btn, addBtn, productForm, pdpDesign\(\)\.position\)/);
   // Left/right fall back below when the theme has no room.
   assert.match(snippet, /getBoundingClientRect\(\)\.width < 200/);
