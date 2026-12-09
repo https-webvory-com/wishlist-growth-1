@@ -968,6 +968,35 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:0effee717220d64171c986dadba9e073f9c33c23 -->
+### Push 0effee7: recorded 2026-12-09T12:21:52.298Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/0effee717220d64171c986dadba9e073f9c33c23).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/ff9b2e0702b4ba9cce9ceb38dc518c545c56ebfb...0effee717220d64171c986dadba9e073f9c33c23).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [0effee7](https://github.com/https-webvory-com/wishlist-growth-1/commit/0effee717220d64171c986dadba9e073f9c33c23) Release: product photo button corners and the merchant's own wishlist icon
+- [4d49cf6](https://github.com/https-webvory-com/wishlist-growth-1/commit/4d49cf63c0bf78e06ed910a9c7b9b423dda8abc9) docs: record product page design release \[skip ci\]
+- [195a3c3](https://github.com/https-webvory-com/wishlist-growth-1/commit/195a3c3ad4cca106dec294b5f22257e4da8c0cc5) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/utils/pdp-design.js](<app/utils/pdp-design.js>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+- Added: [prisma/migrations/20261209140000\_custom\_wishlist\_icon/migration.sql](<prisma/migrations/20261209140000_custom_wishlist_icon/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/pdp-button-design.test.mjs](<tests/pdp-button-design.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:ff9b2e0702b4ba9cce9ceb38dc518c545c56ebfb -->
 ### Push ff9b2e0: recorded 2026-12-09T11:54:53.195Z
 
