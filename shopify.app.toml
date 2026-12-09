@@ -56,3 +56,9 @@ redirect_urls = [ "https://wishlistgrowth.webvory.com/api/auth" ]
 url = "/api"
 subpath = "wishlist"
 prefix = "apps"
+
+# Required by Shopify from 2026-12-08 for apps with a theme app extension or app proxy:
+# servers the storefront code loads from or sends requests to (matches the live version
+# allowed-sources-2026-12-07).
+[network_access]
+allowed_sources = [ "https://wishlistgrowth.webvory.com" ]
