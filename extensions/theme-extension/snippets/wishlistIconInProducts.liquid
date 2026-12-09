@@ -57,6 +57,105 @@
     fill: var(--wishlist-pdp-btn-icon) !important;
   }
 
+  /* Product page button design (Appearance -> Product page): type, style, position, count. */
+  .wishlist-product-page-btn.wl-style-outline,
+  .wishlist-product-page-btn.wl-style-plain {
+    background: transparent !important;
+    color: var(--wishlist-pdp-btn-bg) !important;
+  }
+  .wishlist-product-page-btn.wl-style-plain {
+    border-color: transparent !important;
+    width: auto !important;
+    padding: 8px 0 !important;
+    justify-content: flex-start !important;
+  }
+  .wishlist-product-page-btn.wl-style-outline svg,
+  .wishlist-product-page-btn.wl-style-plain svg {
+    stroke: var(--wishlist-pdp-btn-bg) !important;
+  }
+  .wishlist-product-page-btn.wl-style-outline.is-active svg,
+  .wishlist-product-page-btn.wl-style-plain.is-active svg {
+    fill: var(--wishlist-pdp-btn-bg) !important;
+  }
+  .wishlist-product-page-btn.wl-type-text svg {
+    display: none !important;
+  }
+  .wishlist-product-page-btn.wl-type-icon {
+    width: auto !important;
+    min-width: 48px;
+    padding: 12px 14px !important;
+  }
+  .wishlist-product-page-btn.wl-type-icon svg {
+    margin-right: 0 !important;
+  }
+  .wishlist-product-page-btn.wl-type-icon .wishlist-text {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .wishlist-product-page-btn.wl-pos-above {
+    margin-top: 0 !important;
+    margin-bottom: 12px !important;
+  }
+  /* "On product image": a round icon in the top right corner of the main product photo. */
+  .wishlist-product-page-btn.wl-pos-image {
+    position: absolute !important;
+    top: 14px !important;
+    right: 14px !important;
+    z-index: 5 !important;
+    width: 44px !important;
+    min-width: 0 !important;
+    height: 44px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    background: #ffffff !important;
+    color: var(--wishlist-pdp-btn-bg) !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.08) !important;
+    justify-content: center !important;
+    transition: transform 0.15s ease !important;
+  }
+  .wishlist-product-page-btn.wl-pos-image:hover { transform: scale(1.06); }
+  .wishlist-product-page-btn.wl-pos-image svg {
+    display: block !important;
+    margin: 0 !important;
+    stroke: var(--wishlist-pdp-btn-bg) !important;
+  }
+  .wishlist-product-page-btn.wl-pos-image.is-active svg { fill: var(--wishlist-pdp-btn-bg) !important; }
+  .wishlist-product-page-btn.wl-pos-image .wishlist-text {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .wishlist-product-page-btn.wl-pos-image .wishlist-save-count { display: none !important; }
+  .wishlist-image-host { position: relative !important; }
+  .wishlist-save-count {
+    margin-left: 6px;
+    opacity: 0.85;
+  }
+  .wishlist-pdp-row {
+    display: flex !important;
+    gap: 8px;
+    align-items: stretch;
+    width: 100%;
+  }
+  .wishlist-pdp-row > :not(.wishlist-product-page-btn) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .wishlist-pdp-row > .wishlist-product-page-btn {
+    margin-top: 0 !important;
+    width: auto !important;
+    flex: 0 0 auto;
+  }
+
   .wishlist-count-badge {
     background: var(--wishlist-header-count-bg) !important;
     color: var(--wishlist-header-count-text) !important;
@@ -222,6 +321,11 @@
       let customConfig = {
         pdpBtnLabel: "ADD TO WISHLIST",
         pdpBtnAddedLabel: "ADDED TO WISHLIST",
+        wishlistIcon: "heart",
+        pdpBtnType: "icon_text",
+        pdpBtnStyle: "solid",
+        pdpBtnPosition: "below",
+        pdpShowSaveCount: false,
         showToast: true,
         toastSavedText: "Item Saved",
         toastRemovedText: "Item Removed",
@@ -257,6 +361,79 @@
         }
         return customVal;
       }
+
+      // Wishlist icon chosen in Appearance (same paths as app/utils/pdp-design.js).
+      const WISHLIST_ICON_PATHS = {
+        heart: "M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z",
+        star: "M12 3.5L14.6 8.8L20.5 9.7L16.2 13.8L17.2 19.6L12 16.9L6.8 19.6L7.8 13.8L3.5 9.7L9.4 8.8Z",
+        bookmark: "M7 3.5H17A1 1 0 0 1 18 4.5V20.5L12 16.5L6 20.5V4.5A1 1 0 0 1 7 3.5Z"
+      };
+      const iconPath = () => WISHLIST_ICON_PATHS[customConfig.wishlistIcon] || WISHLIST_ICON_PATHS.heart;
+      const pick = (value, allowed, fallback) => allowed.includes(value) ? value : fallback;
+      const pdpDesign = () => ({
+        type: pick(customConfig.pdpBtnType, ['icon_text', 'text', 'icon'], 'icon_text'),
+        style: pick(customConfig.pdpBtnStyle, ['solid', 'outline', 'plain'], 'solid'),
+        position: pick(customConfig.pdpBtnPosition, ['below', 'above', 'left', 'right', 'image'], 'below')
+      });
+
+      // Put the product page button next to the theme's add to cart button. Left/right wrap
+      // both in a row; if the row is too narrow (no room in the theme), it goes below instead.
+      let injectedPdpPosition = null;
+      // The main photo area of the product section that holds this cart button (common
+      // theme containers). Null when the theme has none we know: the button goes below.
+      const PRODUCT_MEDIA_SELECTOR = '.product__media-wrapper, media-gallery, .product-media-container, .product__media-list, .product-single__media, .product__main-photos, .product-gallery, .product__photos, [data-product-media-container], .product-images, .product__images';
+      const findProductMedia = (addBtn) => {
+        const section = addBtn.closest('.shopify-section, section, .product, product-info');
+        return section ? section.querySelector(PRODUCT_MEDIA_SELECTOR) : null;
+      };
+      const placePdpButton = (btn, addBtn, productForm, position) => {
+        injectedPdpPosition = position;
+        if (position === 'image') {
+          const media = findProductMedia(addBtn);
+          if (media) { media.classList.add('wishlist-image-host'); btn.classList.add('wl-pos-image'); media.appendChild(btn); return; }
+          productForm.appendChild(btn);
+          return;
+        }
+        if (position === 'above') { productForm.insertBefore(btn, addBtn); return; }
+        if (position === 'left' || position === 'right') {
+          const row = document.createElement('div');
+          row.className = 'wishlist-pdp-row';
+          productForm.insertBefore(row, addBtn);
+          row.appendChild(addBtn);
+          if (position === 'left') row.insertBefore(btn, addBtn); else row.appendChild(btn);
+          requestAnimationFrame(() => {
+            if (row.isConnected && row.getBoundingClientRect().width > 0 && row.getBoundingClientRect().width < 200) {
+              row.parentNode.insertBefore(addBtn, row);
+              row.parentNode.insertBefore(btn, row.nextSibling);
+              row.remove();
+            }
+          });
+          return;
+        }
+        productForm.appendChild(btn);
+      };
+      const removePdpButtons = () => {
+        document.querySelectorAll('.wishlist-pdp-row').forEach(row => {
+          const addBtn = Array.from(row.children).find(child => !child.classList.contains('wishlist-product-page-btn'));
+          if (addBtn && row.parentNode) row.parentNode.insertBefore(addBtn, row);
+          row.remove();
+        });
+        document.querySelectorAll('.wishlist-product-page-btn').forEach(btn => btn.remove());
+        document.querySelectorAll('.wishlist-image-host').forEach(host => host.classList.remove('wishlist-image-host'));
+      };
+
+      // "(23)": how many shoppers saved this product. The server answers null unless the
+      // merchant turned the count on and the product reached their minimum.
+      const saveCounts = {};
+      const fetchSaveCount = async (productId) => {
+        saveCounts[productId] = 'loading';
+        try {
+          const res = await fetch(`${APP_URL}/save-count?productId=${encodeURIComponent(productId)}`);
+          const data = res.ok ? await res.json() : {};
+          saveCounts[productId] = Number.isInteger(data.count) ? data.count : null;
+        } catch (e) { saveCounts[productId] = null; }
+        updateUI();
+      };
 
       const fetchCustomization = async () => {
         try {
@@ -302,6 +479,12 @@
                 el.style.cssText = `position: absolute; z-index: 100; ${positionStyles}`;
             });
             
+            // A different position needs the button placed again; type/style/icon update in place.
+            if (injectedPdpPosition && injectedPdpPosition !== pdpDesign().position) {
+              removePdpButtons();
+              injectElements();
+              setTimeout(injectElements, 150); // in case an injection pass was still running
+            }
             updateUI(); // Refresh UI with new labels/colors
           }
         } catch (err) { console.error("Customization Fetch Failed:", err); }
@@ -385,6 +568,8 @@
 
       const updateUI = () => {
         const wishlist = getWishlist();
+        const path = iconPath();
+        document.querySelectorAll('.wishlist-icon-path').forEach(el => { if (el.getAttribute('d') !== path) el.setAttribute('d', path); });
         const wishlistHandles = JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles')) || [];
 
         document.querySelectorAll('.wishlist-btn-container, .wishlist-product-page-btn, .header__icon--wishlist').forEach((el) => {
@@ -429,6 +614,23 @@
               const pdpBtnAdded = getTranslation('pdp_btn_added', customConfig.pdpBtnAddedLabel);
               const pdpBtn = getTranslation('pdp_btn', customConfig.pdpBtnLabel);
               text.textContent = isActive ? pdpBtnAdded : pdpBtn;
+            }
+            if (isPdpBtn) {
+              const design = pdpDesign();
+              ['icon_text', 'text', 'icon'].forEach(type => el.classList.toggle(`wl-type-${type}`, design.type === type));
+              ['solid', 'outline', 'plain'].forEach(style => el.classList.toggle(`wl-style-${style}`, design.style === style));
+              el.classList.toggle('wl-pos-above', design.position === 'above');
+              el.classList.toggle('wl-pos-image', design.position === 'image' && Boolean(el.closest('.wishlist-image-host')));
+              el.setAttribute('aria-pressed', String(isActive));
+              if (text) el.setAttribute('aria-label', text.textContent);
+              const countEl = el.querySelector('.wishlist-save-count');
+              const productId = window.pageDataMap[handle]?.product_id?.toString();
+              if (countEl) {
+                if (customConfig.pdpShowSaveCount && productId && saveCounts[productId] === undefined) fetchSaveCount(productId);
+                const count = customConfig.pdpShowSaveCount && productId ? saveCounts[productId] : null;
+                countEl.textContent = Number.isInteger(count) ? `(${count})` : '';
+                countEl.style.display = Number.isInteger(count) ? '' : 'none';
+              }
             }
           }
           const badge = el.querySelector('.wishlist-count-badge');
@@ -493,7 +695,7 @@
          wishlistLink.className = 'header__icon header__icon--wishlist';
          wishlistLink.setAttribute('aria-label', 'View wishlist');
          wishlistLink.style.cssText = 'position: relative; display: flex; align-items: center; justify-content: center; color: #000000; cursor: pointer; text-decoration: none; overflow: visible !important;';
-         wishlistLink.innerHTML = `<svg style="width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; overflow: visible;" viewBox="0 0 24 24" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z"></path></svg><span class="wishlist-count-badge" style="position: absolute; top: var(--wishlist-header-count-y, 3px); right: var(--wishlist-header-count-x, 0px); background: var(--wishlist-header-count-bg, #ff4d4d); color: var(--wishlist-header-count-text, white); border-radius: 50%; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; display: none; align-items: center; justify-content: center; font-weight: bold; line-height: 1; border: 2px solid var(--color-background, #fff); box-sizing: border-box;">0</span>`;
+         wishlistLink.innerHTML = `<svg style="width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; overflow: visible;" viewBox="0 0 24 24" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path class="wishlist-icon-path" d="${iconPath()}"></path></svg><span class="wishlist-count-badge" style="position: absolute; top: var(--wishlist-header-count-y, 3px); right: var(--wishlist-header-count-x, 0px); background: var(--wishlist-header-count-bg, #ff4d4d); color: var(--wishlist-header-count-text, white); border-radius: 50%; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; display: none; align-items: center; justify-content: center; font-weight: bold; line-height: 1; border: 2px solid var(--color-background, #fff); box-sizing: border-box;">0</span>`;
          wishlistLink.addEventListener('click', async (e) => {
             e.preventDefault();
             try {
@@ -590,7 +792,7 @@
             if (pos === 'bottom-right') positionStyles = `bottom: ${bottomOffset}px; right: ${rightOffset}px;`;
             if (pos === 'bottom-left') positionStyles = `bottom: ${bottomOffset}px; left: ${leftOffset}px;`;
             div.style.cssText = `position: absolute; z-index: 100; ${positionStyles}`;
-            div.innerHTML = `<button type="button" class="wishlist-toggle-btn" aria-label="Add to wishlist" aria-pressed="false" style="background: transparent; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: none;"><svg class="wishlist-icon-svg" style="overflow: visible;" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#121212" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z"></path></svg></button>`;
+            div.innerHTML = `<button type="button" class="wishlist-toggle-btn" aria-label="Add to wishlist" aria-pressed="false" style="background: transparent; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: none;"><svg class="wishlist-icon-svg" style="overflow: visible;" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#121212" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="wishlist-icon-path" d="${iconPath()}"></path></svg></button>`;
             appendTarget.appendChild(div);
           }
         });
@@ -646,6 +848,8 @@
                 }
             }
 
+            if (handle && document.querySelector(`.wishlist-image-host .wishlist-product-page-btn[data-product-id="${CSS.escape(handle)}"]`)) return;
+
             if (handle) {
                 const btn = document.createElement('button');
                 btn.type = 'button';
@@ -662,9 +866,9 @@
                 const pdpBtnAdded = getTranslation('pdp_btn_added', customConfig.pdpBtnAddedLabel);
                 const pdpBtn = getTranslation('pdp_btn', customConfig.pdpBtnLabel);
                 
-                btn.innerHTML = `<svg class="wishlist-icon-svg" style="overflow: visible;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6706 5.4736C17.6806 3.8336 14.7206 4.1236 12.8906 5.9536L12.0006 6.8436L11.1106 5.9536C9.29063 4.1336 6.32064 3.8336 4.33064 5.4736C2.05064 7.3536 1.93063 10.7436 3.97063 12.7836L11.6406 20.4536C11.8406 20.6536 12.1506 20.6536 12.3506 20.4536L20.0206 12.7836C22.0706 10.7436 21.9506 7.3636 19.6706 5.4736Z"></path></svg><span class="wishlist-text">${isActive ? pdpBtnAdded : pdpBtn}</span>`;
-                
-                productForm.appendChild(btn);
+                btn.innerHTML = `<svg class="wishlist-icon-svg" aria-hidden="true" style="overflow: visible;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="wishlist-icon-path" d="${iconPath()}"></path></svg><span class="wishlist-text">${isActive ? pdpBtnAdded : pdpBtn}</span><span class="wishlist-save-count" style="display: none;"></span>`;
+
+                placePdpButton(btn, addBtn, productForm, pdpDesign().position);
             }
         });
         updateUI();

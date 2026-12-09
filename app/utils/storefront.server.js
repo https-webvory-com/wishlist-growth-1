@@ -3,7 +3,7 @@ import { roadmapForShop } from "./rollout.server.js";
 
 const originalProxyPaths = new Set([
   "/api/wishlist", "/api/customization", "/api/plan-status",
-  "/api/handle/wishlist/page",
+  "/api/handle/wishlist/page", "/api/save-count",
 ]);
 
 // Shopify signs both the shop and logged-in customer. Never trust body IDs.

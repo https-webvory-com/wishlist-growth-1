@@ -27,3 +27,22 @@ test("newsletter consent uses native Shopify form and saved prompt follows serve
   const saved = source.indexOf("new CustomEvent('wishlist:saved')");
   assert.ok(saved > source.indexOf('if (!response.ok || data.error) throw'));
 });
+
+test("the lists, gifts & compare button is a merchant switch, off by default", async () => {
+  const writes = [];
+  const api = await load("app/routes/app.experience.jsx", {
+    "react-router": { Form() {}, Link() {}, useActionData() {}, useLoaderData() {}, useNavigation() {}, useSubmit() {} },
+    "react/jsx-runtime": { jsx() {}, jsxs() {}, Fragment() {} },
+    "../styles/analytics.css?url": { default: "analytics.css" },
+    [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => ({ session: { shop: "fixture.myshopify.com" } }) } },
+    [path.join(root, "app/db.server.js")]: { default: { customization: { upsert: async query => writes.push(query) } } },
+  }, {}, { transform: (source, filename) => filename.endsWith(".jsx") ? ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext } }).outputText : source });
+  for (const enabled of [true, false]) {
+    await api.action({ request: new Request("https://example.test/app/experience", { method: "POST", body: new URLSearchParams(enabled ? { listToolsEnabled: "on" } : {}) }) });
+    assert.equal(writes.at(-1).update.listToolsEnabled, enabled);
+  }
+  const schema = await readFile(path.join(root, "prisma/schema.prisma"), "utf8");
+  assert.match(schema, /listToolsEnabled\s+Boolean\s+@default\(false\)/);
+  const storefront = await readFile(path.join(root, "extensions/theme-extension/assets/experience.js"), "utf8");
+  assert.match(storefront, /config\.listToolsEnabled === true && document\.querySelector\("#wishlist-grid-container"\)/);
+});

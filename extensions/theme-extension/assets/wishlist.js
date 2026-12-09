@@ -639,16 +639,52 @@
     dialog.id = "wishlist-share-dialog";
     dialog.className = "wishlist__share-dialog";
     dialog.setAttribute("aria-labelledby", "wishlist-share-heading");
-    dialog.innerHTML = '<h2 id="wishlist-share-heading">Share your wishlist</h2><p>Anyone with this link can view and save these products.</p><label for="wishlist-share-link">Wishlist link</label><input id="wishlist-share-link" type="url" readonly><p role="status" aria-live="polite"></p><div class="wishlist__share-actions"><button type="button" data-copy>Copy link</button><button type="button" data-native>Share using your device</button><button type="button" data-close>Close</button></div>';
+    const shareIcon = (paths, extra = "") => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${paths}</svg>`;
+    const channel = (key, label, icon) => `<a class="wishlist__share-channel" data-channel="${key}" target="_blank" rel="noopener noreferrer"><span class="wishlist__share-dot wishlist__share-dot--${key}">${icon}</span>${label}</a>`;
+    dialog.innerHTML =
+      '<div class="wishlist__share-head">' +
+        '<span class="wishlist__share-badge">' + shareIcon('<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>') + '</span>' +
+        '<div class="wishlist__share-head-text"><h2 id="wishlist-share-heading">Share your wishlist</h2><p class="wishlist__share-sub">Anyone with this link can view and save these products.</p></div>' +
+        '<button type="button" class="wishlist__share-x" data-close aria-label="Close">' + shareIcon('<path d="M18 6 6 18M6 6l12 12"/>') + '</button>' +
+      '</div>' +
+      '<label class="wishlist__share-label" for="wishlist-share-link">Wishlist link</label>' +
+      '<div class="wishlist__share-field"><input id="wishlist-share-link" type="url" readonly>' +
+        '<button type="button" class="wishlist__share-copy" data-copy><span class="wl-share-idle">Copy link</span><span class="wl-share-done">' + shareIcon('<path d="M20 6 9 17l-5-5"/>', 'style="width:16px;height:16px;vertical-align:-3px"') + ' Copied</span></button></div>' +
+      '<p class="wishlist__share-status" role="status" aria-live="polite"></p>' +
+      '<div class="wishlist__share-divider">Or share on</div>' +
+      '<div class="wishlist__share-channels">' +
+        channel("whatsapp", "WhatsApp", shareIcon('<path d="M3 21l1.65-4.95A8.5 8.5 0 1 1 7.95 19.4z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z" fill="currentColor" stroke="none"/>')) +
+        channel("facebook", "Facebook", '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.5H16l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.8 1.3-3.8 3.9v2.3H8v3h2.5V21z"/></svg>') +
+        channel("x", "X", '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.2-8.3L1.9 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.4 4.7H5.6z"/></svg>') +
+        channel("email", "Email", shareIcon('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')) +
+        '<button type="button" class="wishlist__share-channel" data-native><span class="wishlist__share-dot wishlist__share-dot--more">' + shareIcon('<circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/>') + '</span>More</button>' +
+      '</div>';
     const input = dialog.querySelector("input");
     input.value = shareUrl.href;
     const status = dialog.querySelector('[role="status"]');
+    const shareText = "Check out my wishlist!";
+    const link = encodeURIComponent(shareUrl.href);
+    const channelUrls = {
+      whatsapp: `https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl.href}`)}`,
+      facebook: `https://www.facebook.com/sharer/sharer.php?u=${link}`,
+      x: `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${link}`,
+      email: `mailto:?subject=${encodeURIComponent(customConfig.wishlistPageTitle || "My Wishlist")}&body=${encodeURIComponent(`${shareText}\n\n${shareUrl.href}`)}`,
+    };
+    dialog.querySelectorAll("[data-channel]").forEach((anchor) => {
+      anchor.href = channelUrls[anchor.dataset.channel];
+      if (anchor.dataset.channel === "email") anchor.removeAttribute("target");
+    });
     input.addEventListener("click", () => input.select());
-    dialog.querySelector("[data-copy]").addEventListener("click", async () => {
+    const copyButton = dialog.querySelector("[data-copy]");
+    let copiedTimer;
+    copyButton.addEventListener("click", async () => {
       try {
         if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
         await navigator.clipboard.writeText(shareUrl.href);
         status.textContent = "Wishlist link copied.";
+        copyButton.classList.add("is-copied");
+        clearTimeout(copiedTimer);
+        copiedTimer = setTimeout(() => copyButton.classList.remove("is-copied"), 2000);
       } catch {
         input.focus(); input.select();
         status.textContent = "Copy the selected link to share your wishlist.";
@@ -657,14 +693,20 @@
     const native = dialog.querySelector("[data-native]");
     native.hidden = typeof navigator.share !== "function";
     native.addEventListener("click", async () => {
-      try { await navigator.share({ title: customConfig.wishlistPageTitle || "My Wishlist", text: "Check out my wishlist!", url: shareUrl.href }); }
+      try { await navigator.share({ title: customConfig.wishlistPageTitle || "My Wishlist", text: shareText, url: shareUrl.href }); }
       catch (error) { if (error.name !== "AbortError") status.textContent = "Device sharing is unavailable. Use Copy link or copy the link above."; }
+    });
+    // A click on the dimmed area outside the card closes it.
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const box = dialog.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
     });
     dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
     dialog.addEventListener("close", () => { dialog.remove(); if (opener?.isConnected) opener.focus(); }, { once: true });
     document.body.append(dialog);
     dialog.showModal();
-    input.focus(); input.select();
+    copyButton.focus();
   };
 
   console.log("🔥 Wishlist JS Loaded - Version 3.0 (with price details)");
