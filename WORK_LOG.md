@@ -9282,6 +9282,67 @@ Tests: `tests/guest-capture.test.mjs` (new test), `tests/admin-markup.test.mjs`.
 Checks run: `npx prisma validate` passed, `npm run lint` passed, `npm run typecheck`
 passed, `npm test` 786 of 786 passed, `npm run build` passed.
 
+## 2026-12-09: Merchant's own wishlist icon upload (local, designer branch)
+
+Request: the owner asked that a merchant can upload their own icon image instead of the
+built-in heart, star or bookmark.
+
+Decision: two small images stored in the database as data URLs (no new Shopify scope such
+as `write_files`, so no store has to re-approve the app): one for "not saved" (required)
+and one for "saved" (optional; without it the same image is used).
+
+After:
+- Database: `Customization.customIconEmpty` and `customIconFilled` (text, default "");
+  migration `prisma/migrations/20261209140000_custom_wishlist_icon` (works on SQLite and
+  Postgres). At release, main's Postgres schema needs the same two fields.
+- Shared (`app/utils/pdp-design.js`): `WISHLIST_ICONS` has "Your own" (`custom`);
+  `cleanCustomIcon()` keeps only PNG, WebP or SVG data URLs up to 30 KB; SVGs must be real
+  SVG and are refused if they contain scripts, event handlers, `javascript:`,
+  `foreignObject`, iframes/embeds/objects or entity declarations. `normalizePdpDesign`
+  saves only clean images and falls back to the heart when "Your own" has no image.
+- Admin (`app.customization.jsx`): Wishlist icon shows a fourth card "Your own"; choosing
+  it opens an upload panel with two boxes (preview on a checkerboard, Upload/Replace,
+  Remove, type and size messages). Every preview icon (product cards, product page button,
+  photo button, picture cards) shows the uploaded image through a React context.
+- Storefront (`wishlistIconInProducts.liquid`): when "Your own" is set, two images are
+  placed next to each built-in icon (product cards, product page button, header) and the
+  page gets the class `wl-custom-icon-on`; the "saved" image shows when the heart/button
+  is active. Images are set with `setAttribute('src')` from the saved data URL only.
+- Customer-account extension, external services: no change.
+
+Local error seen by the owner while testing: "Unknown argument `customIconEmpty`" on
+Publish. Cause: the running local dev server holds the Prisma engine file, so
+`prisma generate` could not finish (EPERM) and the server still used the old client. The
+local SQLite database was updated with `prisma db push --skip-generate`. Fix on the
+owner's machine: stop `shopify app dev`, run `npx prisma generate`, start it again.
+
+Checks run: `npx prisma validate` passed, lint passed, typecheck passed, `npm test` 792 of
+792 passed (new test for allowed and refused images, and the fallback), build passed,
+snippet script syntax check passed. Not deployed.
+
+## 2026-12-09: "On product image" - choose the photo corner; type and style hidden there (local, designer branch)
+
+Request: after the release the owner asked for a position choice for the on-image button,
+and said Button type and Button style mean nothing on the photo (only the icon is used).
+
+After:
+- Shared values (`app/utils/pdp-design.js`): `pdpBtnPosition` also accepts `image_tl`,
+  `image_br`, `image_bl` (`image` stays top right, so saved settings keep working); new
+  `PDP_IMAGE_CORNERS` and `isImagePosition()`. No database change (the field is a string).
+- Admin (`app.customization.jsx`): with "On product image", a "Corner on the photo"
+  picture-card choice (top right, top left, bottom right, bottom left) replaces Position,
+  and Button type / Button style are hidden (their saved values are kept in hidden fields);
+  only Wishlist icon remains. Switching placement back and forth remembers the last cart
+  position and the last corner. The preview and the summary card ("On image · Top left")
+  follow the corner.
+- Storefront (`wishlistIconInProducts.liquid`): classes `wl-image_tl`, `wl-image_br`,
+  `wl-image_bl` move the round button to that corner of the product photo.
+- Backend, database, customer-account extension: no change.
+
+Checks run: eslint, typecheck, `npm test` 791 of 791 passed (`pdp-button-design` test now
+checks the corner values and that unknown ones fall back to below), build passed, snippet
+script syntax check passed. Not deployed: needs a release and a new Shopify app version.
+
 ## 2026-12-09: "On product image" button placement; Appearance organised by store area; dashboard-style colour cards (local, designer branch)
 
 Request: the owner showed a competitor screen with "Near cart button / On product image"
