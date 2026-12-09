@@ -968,6 +968,45 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:9825c6717409658a1889bbdfed507ab01ccd68f0 -->
+### Push 9825c67: recorded 2026-12-09T11:49:43.952Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/9825c6717409658a1889bbdfed507ab01ccd68f0).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/c7c01feaebb2812500c73c366cdfd5221992a372...9825c6717409658a1889bbdfed507ab01ccd68f0).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [9825c67](https://github.com/https-webvory-com/wishlist-growth-1/commit/9825c6717409658a1889bbdfed507ab01ccd68f0) Merge branch 'designer' of https://github.com/https-webvory-com/wishlist-growth-1 into designer
+- [a86ed07](https://github.com/https-webvory-com/wishlist-growth-1/commit/a86ed077113b29b9bf9c47911d70c9149ab5a5df) Product page button design (placement, position, type, style, icon, saved-by count), lists toggle, share dialog and Storefront admin redesign
+- [85a7e21](https://github.com/https-webvory-com/wishlist-growth-1/commit/85a7e210498d4e54eb6dd11683f2eddba67ee363) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [app/routes/api.save-count.jsx](<app/routes/api.save-count.jsx>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/routes/app.experience.jsx](<app/routes/app.experience.jsx>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Added: [app/utils/pdp-design.js](<app/utils/pdp-design.js>).
+- Changed: [app/utils/storefront.server.js](<app/utils/storefront.server.js>).
+- Changed: [extensions/theme-extension/assets/experience.js](<extensions/theme-extension/assets/experience.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.css](<extensions/theme-extension/assets/wishlist.css>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+- Added: [prisma/migrations/20261209120000\_list\_tools\_toggle/migration.sql](<prisma/migrations/20261209120000_list_tools_toggle/migration.sql>).
+- Added: [prisma/migrations/20261209130000\_pdp\_button\_design/migration.sql](<prisma/migrations/20261209130000_pdp_button_design/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/guest-capture.test.mjs](<tests/guest-capture.test.mjs>).
+- Added: [tests/pdp-button-design.test.mjs](<tests/pdp-button-design.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:c7c01feaebb2812500c73c366cdfd5221992a372 -->
 ### Push c7c01fe: recorded 2026-12-08T12:43:53.252Z
 
