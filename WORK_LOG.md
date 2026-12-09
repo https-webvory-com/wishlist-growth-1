@@ -9540,3 +9540,20 @@ of 791 passed, `npm run build` passed. Not yet viewed in the browser.
 Second follow-up: with "Only icon", the Position pictures now draw the wishlist button as
 a small square (as it really looks). Choosing Above or Below with Only icon shows a tip
 that a lone icon looks best beside the cart button, with a one-click move to the right.
+
+
+## 2026-12-09: Product page button design, lists toggle, share dialog and Storefront admin redesign released (observed)
+
+Release commit `ff9b2e0` on `main` (from designer `a86ed07`; `shopify.app.toml` and
+`shopify.web.toml` not included; main's Postgres `schema.prisma` got only the 7 new
+`Customization` fields), pushed 17:24 IST. Migrations `20261209120000_list_tools_toggle`
+and `20261209130000_pdp_button_design`. Checks in the release copy: `npm ci`, `prisma
+validate`, `prisma generate`, lint, typecheck, `npm test` 791/791, build passed. The live
+server served a new build at 17:29 IST (`/assets/manifest-346f09c4.js`); its Appearance
+bundle has "On product image" and "Unsaved changes", its Features bundle has "After a
+guest saves"; `/api/save-count` answers (400 without a proxy signature). Shopify app
+version `pdp-design-ff9b2e0` deployed with `--allow-updates` from the main copy (keeps
+`network_access`) and is active; thedressoutlet.co.uk and thedressoutlet.com load
+`.../pdp-design-ff9b2e0/assets/wishlist.css` (200, contains the new share dialog).
+Not yet checked by hand on a live store: the product page button options and the saved-by
+count.
