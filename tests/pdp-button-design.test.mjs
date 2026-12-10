@@ -88,7 +88,7 @@ test("saved-by count: off unless turned on, and hidden below the merchant's mini
 test("Appearance saves only known design values", async () => {
   const writes = [];
   const api = await load("app/routes/app.customization.jsx", {
-    "react-router": { Form() {}, useActionData() {}, useLoaderData() {}, useNavigation() {} },
+    "react-router": { Form() {}, useActionData() {}, useLoaderData() {}, useNavigation() {}, useBlocker() {} },
     "react/jsx-runtime": { jsx() {}, jsxs() {}, Fragment() {} },
     "@shopify/app-bridge-react": { useAppBridge() {} },
     "../styles/analytics.css?url": { default: "analytics.css" },

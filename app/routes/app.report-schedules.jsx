@@ -1,4 +1,5 @@
 import { Form, Link, useActionData, useLoaderData } from "react-router";
+import { asBannerMessage } from "../utils/action-message.server";
 import { useState } from "react";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
@@ -27,7 +28,7 @@ export async function action({ request }) {
     const settings = await db.settings.findUnique({ where: { shop: session.shop } });
     if (!settings?.shopifyFlowEnabled) return { error: "Enable Shopify Flow in Settings or Recovery before enabling report dispatch." };
   }
-  await withWishlistLock(session.shop, async tx => {
+  const outcome = await asBannerMessage(() => withWishlistLock(session.shop, async tx => {
     if (intent === "create") {
       if (await tx.reportSchedule.count({ where: { shop: session.shop } }) >= 12) throw new Response("Maximum 12 report schedules.", { status: 400 });
       await tx.reportSchedule.create({ data: { shop: session.shop, ...config } });
@@ -37,8 +38,8 @@ export async function action({ request }) {
       if (!result.count) throw new Response("Schedule not found", { status: 404 });
     }
     await tx.auditEntry.create({ data: { shop: session.shop, actor: access?.staffId || "shop-admin", action: `report_schedule_${intent}`, target: "report-schedules", details: { enabled: Boolean(enabling) } } });
-  });
-  return { success: true };
+  }));
+  return outcome?.error ? outcome : { success: true };
 }
 export default function ReportSchedules() {
   const { schedules, flowEnabled, nextDefault } = useLoaderData(); const result = useActionData();
@@ -108,7 +109,7 @@ export default function ReportSchedules() {
 
         <Notes summary="How to set it up in Shopify Flow">
           <p>In Shopify Flow, trigger on <strong>Wishlist report ready</strong> and send an internal email containing <code>reportUrl</code>. Staff with app access can open the link to export CSV or Excel. {flowEnabled ? "Shopify Flow is enabled." : "Enable Shopify Flow in Settings or Recovery first."}</p>
-          <p>Publish a Flow workflow with the Wishlist report ready trigger and Send internal email to fixed staff recipients. Include the reportUrl variable in the message. Links open the report page for the scheduled period. Staff then choose Export CSV or Export Excel. Shopify authentication and app permissions are required; customer exports are not attached to the event.</p>
+          <p>Publish a Flow workflow with the Wishlist report ready trigger and Send internal email to fixed staff recipients. Include the reportUrl variable in the message. Links open the report page for the scheduled period. Staff then choose Download CSV or Download Excel. Shopify authentication and app permissions are required; customer exports are not attached to the event.</p>
           <p>The link fixes the activity window end time. Financial and inventory snapshots reflect the latest recorded state when opened.</p>
         </Notes>
       </div>

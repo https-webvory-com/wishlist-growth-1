@@ -166,10 +166,10 @@ test("baseline analytics hides roadmap reconciliation totals", async () => {
 test("new admin screens reuse the existing design classes and named controls", async () => {
   const reports = await renderRoute("app.reports", { ...summarizeReports([], [], 30), days: 30 });
   assert.match(reports, /class="analytics-dashboard rp-page"/); assert.match(reports, /aria-label="Reporting period"/); assert.match(reports, /name="days" value="30" class="period-seg-btn is-active"/); assert.match(reports, /aria-label="Report section filter"/); assert.match(reports, /Conversion funnel/);
-  const experience = await renderRoute("app.experience", { floatingLauncher: true });
+  const experience = await renderRoute("app.experience", { floatingLauncher: true, canBranding: true });
   assert.match(experience, /class="analytics-dashboard rp-page"/); assert.match(experience, /id="wishlist-custom-css"/); assert.match(experience, /name="floatingLauncher"/);
   assert.match(experience, /role="switch" id="xp-floatingLauncher" name="floatingLauncher" checked=""/); assert.match(experience, /1 of 6 on/); assert.match(experience, /name="listToolsEnabled"\/>/); // off by default
-  assert.doesNotMatch(experience, /first\./); assert.match(await renderRoute("app.experience", {}), /Turn on “Floating wishlist button” first\./); assert.match(experience, /href="\/app\/branding"/);
+  assert.doesNotMatch(experience, /first\./); assert.match(await renderRoute("app.experience", {}), /Turn on “Floating wishlist button” first\./); assert.match(experience, /href="\/app\/branding"/); assert.doesNotMatch(await renderRoute("app.experience", {}), /href="\/app\/branding"/); // only roles that can open it
   assert.match(experience, /class="xp-launcher"/); assert.doesNotMatch(experience, /class="xp-panel"/); // preview follows the switches
   const recovery = await renderRoute("app.recovery", { enabled: false, connected: false, jobs: [] });
   assert.match(recovery, /class="analytics-dashboard rp-page"/); assert.match(recovery, /name="enabled"/); assert.match(recovery, /1 hour, 24 hours, 3 days, and 7 days/);
@@ -187,7 +187,7 @@ test("team, retention and schedule forms retain the settings layout and labelled
   const security = await renderRoute("app.security", { policy: {} });
   assert.match(security, /for="retention-guestDays"/); assert.match(security, /ADD and PURCHASE records remain/);
   const schedules = await renderRoute("app.report-schedules", { schedules: [], flowEnabled: false, nextDefault: "2026-10-28T12:00" });
-  assert.match(schedules, /for="schedule-first"/); assert.match(schedules, /No report schedules yet/); assert.match(schedules, /Shopify authentication and app permissions are required/); assert.match(schedules, /choose Export CSV or Export Excel/);
+  assert.match(schedules, /for="schedule-first"/); assert.match(schedules, /No report schedules yet/); assert.match(schedules, /Shopify authentication and app permissions are required/); assert.match(schedules, /choose Download CSV or Download Excel/);
 });
 
 test("audit, workspace and segments render honest empty states using dashboard tables", async () => {

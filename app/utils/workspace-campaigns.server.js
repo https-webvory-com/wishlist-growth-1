@@ -2,12 +2,17 @@ import { randomBytes } from "node:crypto";
 import { canRole } from "./roles.js";
 import { validateCampaign } from "./campaigns.server.js";
 import { withWishlistLock } from "./wishlist-store.server.js";
+import { shopPlanTier } from "./planLimit.server.js";
+import { tierAllows } from "./plan-tiers.js";
 const writableRoles = ["owner", "admin", "marketing"];
 export async function campaignStores(client, context, now = new Date()) {
   if (!canRole(context.access?.role || "legacy", "marketing.manage")) return [];
   const memberships = context.access?.staffId ? await client.teamMember.findMany({ where: { staffId: context.access.staffId, role: { in: writableRoles }, verifiedUntil: { gt: now } }, select: { shop: true }, take: 50 }) : [];
   const shops = [...new Set([context.session.shop, ...memberships.map(row => row.shop)])];
-  return (await client.session.findMany({ where: { shop: { in: shops }, isOnline: false }, distinct: ["shop"], select: { shop: true } })).map(row => row.shop).sort();
+  const installed = (await client.session.findMany({ where: { shop: { in: shops }, isOnline: false }, distinct: ["shop"], select: { shop: true } })).map(row => row.shop).sort();
+  // Campaigns are a Pro page, so only stores on Pro can get campaign links from here.
+  const tiers = await Promise.all(installed.map(shop => shopPlanTier(shop, client)));
+  return installed.filter((_shop, index) => tierAllows(tiers[index], "pro"));
 }
 export async function createWorkspaceCampaigns(client, context, form, lock = withWishlistLock, clock = () => new Date()) {
   if (!canRole(context.access?.role || "legacy", "marketing.manage")) throw new Response("Marketing access required", { status: 403 });

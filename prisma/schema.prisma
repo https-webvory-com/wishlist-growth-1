@@ -539,7 +539,7 @@ model Customization {
   id                          Int      @id @default(autoincrement())
   shop                        String   @unique
   cardIconColor               String   @default("#ff4d4d")
-  headerIconColor             String   @default("#ffffff")
+  headerIconColor             String   @default("#000000")
   headerCountBgColor          String   @default("#ff4d4d")
   headerCountTextColor        String   @default("#ffffff")
   pdpBtnLabel                 String   @default("ADD TO WISHLIST")
