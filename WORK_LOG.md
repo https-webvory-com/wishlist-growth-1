@@ -9936,3 +9936,20 @@ theme's own "Shop Now" button, not the app.
 **Checks:** `npm test` 800 / 800 pass (new tests in `tests/customers.test.mjs` and
 `tests/admin-markup.test.mjs`; one customer fixture changed so its purchase is a different
 product); eslint clean on changed files. Not checked in a browser.
+
+## 2026-12-10: Cross-check fixes and tester-report fixes released (observed)
+
+- Main commit `bb2d5ad` (from designer `6cbfe74` + `b18afbe`; main's Postgres schema got the
+  `headerIconColor` default `#000000` by hand; tomls not copied). Release checks in a clean
+  worktree: `prisma validate` (Postgres), eslint, typecheck, 800/800 tests, build.
+- Server: the admin manifest changed from `manifest-b11c01c4.js` to `manifest-d53f1b68.js`.
+  Live bundles contain the new text ("More than product views" on the Dashboard, the
+  unpublished-changes warning on Appearance, the Team remove confirmation). The migration
+  `20261210120000_header_icon_default` runs with the deploy (`prisma migrate deploy`).
+- Shopify: `shopify app deploy` released version `crosscheck-fixes-bb2d5ad` (theme, Flow
+  action with `WishlistCheckResult`, other extensions).
+- Store: thedressoutlet.co.uk home page and `/pages/wishlist` load `crosscheck-fixes-bb2d5ad`
+  and the new card-heart code (`findSavedVariantIds`).
+- Not yet checked by hand: clicking through the fixes in a browser; the Flow action's new
+  return value inside a real workflow. The tester's sheet has Dev Remarks; BUG-02 and BUG-06
+  are ready for retest.
