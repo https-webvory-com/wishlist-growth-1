@@ -969,6 +969,36 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:aad69a2ec507e230817f23cebe829f470b5a7b9c -->
+### Push aad69a2: recorded 2026-12-10T11:03:14.538Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/aad69a2ec507e230817f23cebe829f470b5a7b9c).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/3bacb3f9885e0827cf622bb87804cc8753770650...aad69a2ec507e230817f23cebe829f470b5a7b9c).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [aad69a2](https://github.com/https-webvory-com/wishlist-growth-1/commit/aad69a2ec507e230817f23cebe829f470b5a7b9c) Merge branch 'designer' of https://github.com/https-webvory-com/wishlist-growth-1 into designer
+- [9678eb7](https://github.com/https-webvory-com/wishlist-growth-1/commit/9678eb772f0f9c020fef34e1c96bdcce8ed15204) On-photo wishlist button works on any theme; merchant "Photo area" selector
+- [86a6a0a](https://github.com/https-webvory-com/wishlist-growth-1/commit/86a6a0ad0c19c67762313f269445801a69855ca6) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/utils/pdp-design.js](<app/utils/pdp-design.js>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+- Added: [prisma/migrations/20261212120000\_pdp\_media\_selector/migration.sql](<prisma/migrations/20261212120000_pdp_media_selector/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/pdp-button-design.test.mjs](<tests/pdp-button-design.test.mjs>).
+- Changed: [tests/pdp-exclude.test.mjs](<tests/pdp-exclude.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:3bacb3f9885e0827cf622bb87804cc8753770650 -->
 ### Push 3bacb3f: recorded 2026-12-10T07:43:04.509Z
 
