@@ -10033,3 +10033,19 @@ same field at release.
 **Checks:** `npm test` 803 / 803 pass (new `tests/pdp-exclude.test.mjs`); eslint, typecheck
 and `npx prisma validate` clean; the snippet's script parses with Liquid stubbed. Local SQLite
 updated with `prisma db push`. Not checked in a browser or on the live cart drawer yet.
+
+## 2026-12-11: Cart-drawer exclusion and "Don't show the button inside" released (observed)
+
+- Main commit `ef2194a` (designer `5edb26a`; main's Postgres schema got `pdpExcludeSelector`
+  by hand). Release checks in a clean worktree: Postgres `prisma validate`, eslint, typecheck,
+  803/803 tests, build.
+- Server: admin manifest `manifest-d53f1b68.js` → `manifest-e5b1d1b6.js`; the Appearance bundle
+  contains "show the button inside"; `/apps/wishlist/customization` on www.thedressoutlet.com
+  returns `"pdpExcludeSelector":""`, so the migration ran.
+- Shopify: `shopify app deploy` released `cart-exclude-ef2194a`; thedressoutlet.co.uk loads it
+  with the new `inNoButtonArea` code.
+- Finding: the live theme of www.thedressoutlet.com does not load the Wishlist Auto-Inject
+  snippet on the home, collection or product pages (only the wishlist page block); those pages
+  load Swym. The cart-drawer "ADD TO WISHLIST" seen there therefore did not come from this
+  app's live snippet unless it was a preview/other theme with the embed on. Not yet checked:
+  a cart drawer with add-on products on a theme that has the embed on.
