@@ -419,6 +419,37 @@
         }
         productForm.appendChild(btn);
       };
+      // The product page button is only for the product being viewed. Add buttons inside a
+      // cart drawer, cart pop-up or the cart form belong to add-on products, so they never get
+      // one. Merchants can name more areas in Appearance ("Don't show the button inside").
+      const CART_AREAS = 'cart-drawer, cart-notification, #CartDrawer, #cart-drawer, .cart-drawer, .side-cart, #side-cart, .mini-cart, .cart-notification, .ajax-cart, #AjaxCart, form[action$="/cart"], form[action*="/cart?"]';
+      const CART_BOX_NAME = /(cart[-_]?(drawer|popup|pop-up|notification|sidebar|modal|panel)|side[-_]?cart|mini[-_]?cart|ajax[-_]?cart|basket)/i;
+      const inNoButtonArea = (el) => {
+        if (!el || !el.closest) return false;
+        if (el.closest(CART_AREAS)) return true;
+        let box = el.closest('.drawer, dialog, [role="dialog"], aside');
+        while (box) {
+          if (CART_BOX_NAME.test(`${box.id || ''} ${typeof box.className === 'string' ? box.className : ''}`)) return true;
+          box = box.parentElement && box.parentElement.closest('.drawer, dialog, [role="dialog"], aside');
+        }
+        const custom = String((customConfig && customConfig.pdpExcludeSelector) || '').trim();
+        if (custom) {
+          try { if (el.closest(custom)) return true; } catch (e) { /* not a valid selector: ignored */ }
+        }
+        return false;
+      };
+      const removeExcludedPdpButtons = () => {
+        document.querySelectorAll('.wishlist-product-page-btn').forEach(btn => {
+          if (!inNoButtonArea(btn)) return;
+          const row = btn.closest('.wishlist-pdp-row');
+          if (row) {
+            const addBtn = Array.from(row.children).find(child => child !== btn);
+            if (addBtn && row.parentNode) row.parentNode.insertBefore(addBtn, row);
+            row.remove();
+          } else btn.remove();
+        });
+      };
+
       const removePdpButtons = () => {
         document.querySelectorAll('.wishlist-pdp-row').forEach(row => {
           const addBtn = Array.from(row.children).find(child => !child.classList.contains('wishlist-product-page-btn'));
@@ -492,6 +523,7 @@
               injectElements();
               setTimeout(injectElements, 150); // in case an injection pass was still running
             }
+            removeExcludedPdpButtons(); // the merchant's own areas may have changed
             updateUI(); // Refresh UI with new labels/colors
           }
         } catch (err) { console.error("Customization Fetch Failed:", err); }
@@ -839,6 +871,7 @@
             const productForm = addBtn.parentNode;
             if (!productForm) return;
             if (productForm.querySelector('.wishlist-product-page-btn')) return;
+            if (inNoButtonArea(addBtn)) return;
 
             let handle = window.location.pathname.split('/products/')[1]?.split('?')[0];
 

@@ -423,7 +423,7 @@ missing session: after 48 hours the store's saved app records are gone.
 | `app/billingPlanText/planLimits.js` | Numeric usage allowances and lifetime/monthly types |
 | `app/utils/billing.server.js` | Reads the explicit test-billing switch |
 | `app/utils/planLimit.server.js` | Resolves plan/overrides (own stores in `FULL_ACCESS_STORES` plus env `FULL_ACCESS_STORES`), plan tier (`shopPlanTier`), counts actions, and enforces integration eligibility (`"pro"` for ads and scheduled reports) |
-| `app/utils/pdp-design.js` | Product page button design options (position, type, style, icon, saved-by count minimum), their safe defaults and the icon paths; shared by Appearance and `/api/save-count` |
+| `app/utils/pdp-design.js` | Product page button design options (position, type, style, icon, saved-by count minimum, "Don't show the button inside" selector), their safe defaults and the icon paths; shared by Appearance and `/api/save-count` |
 | `app/utils/plan-tiers.js` | Plan -> Free/Starter/Pro tier and admin page -> required tier; shared by the server gate and the menu |
 | `app/utils/storefront.server.js` | Verifies Shopify app proxy context and derives trusted shop/customer identity |
 | `app/utils/wishlist-rules.js` | Input/identifier rules, bulk-import checks, stock-transition rules |
@@ -9980,3 +9980,33 @@ product); eslint clean on changed files. Not checked in a browser.
 - Not yet checked by hand: clicking through the fixes in a browser; the Flow action's new
   return value inside a real workflow. The tester's sheet has Dev Remarks; BUG-02 and BUG-06
   are ready for retest.
+
+## 2026-12-11: No product-page wishlist button in cart drawers; merchant "Don't show the button inside" selector (local, designer branch)
+
+**Problem:** on thedressoutlet.com the cart drawer shows add-on products (e.g. a dress bag)
+with their own Add to cart button, and a full "ADD TO WISHLIST" button appeared under it. The
+snippet adds the product-page button next to add buttons inside pop-ups and drawers (meant
+for quick views), and a cart drawer looked like one.
+
+**Storefront (needs `shopify app deploy`):** `snippets/wishlistIconInProducts.liquid`
+`inNoButtonArea` skips add buttons inside cart drawers, cart pop-ups and the cart form
+(`CART_AREAS`: `cart-drawer`, `#CartDrawer`, `.side-cart`, `.mini-cart`, `.cart-notification`,
+`form[action$="/cart"]` and similar, plus any drawer/dialog/aside whose id or class names a
+cart drawer, mini cart, side cart or basket) and inside the merchant's own selector.
+`removeExcludedPdpButtons` takes away buttons already placed when the settings arrive.
+Quick-view pop-ups still get the button; collection-card hearts (including on the cart page)
+are unchanged.
+
+**Admin frontend:** Appearance → Product page has "Don't show the button inside" (CSS
+selector, several separated by commas, up to 300 characters) with a warning when the
+browser cannot read it as a selector.
+
+**Backend / database:** `Customization.pdpExcludeSelector` (`String @default("")`), migration
+`20261211120000_pdp_exclude_selector`; saved through `normalizePdpDesign` / `cleanSelector`
+in `app/utils/pdp-design.js` (removes control characters and `<{};`, trims, 300 characters);
+returned by `/api/customization` with the rest of the row. Main's Postgres schema needs the
+same field at release.
+
+**Checks:** `npm test` 803 / 803 pass (new `tests/pdp-exclude.test.mjs`); eslint, typecheck
+and `npx prisma validate` clean; the snippet's script parses with Liquid stubbed. Local SQLite
+updated with `prisma db push`. Not checked in a browser or on the live cart drawer yet.

@@ -12,7 +12,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { GET_MAIN_THEME } from "../graphQl/query";
 import analyticsStyles from "../styles/analytics.css?url";
-import { ICON_PATHS, PDP_CART_POSITIONS, PDP_IMAGE_CORNERS, isImagePosition, PDP_BUTTON_STYLES, PDP_BUTTON_TYPES, SAVE_COUNT_MINIMUMS, WISHLIST_ICONS, CUSTOM_ICON_MAX_BYTES, cleanCustomIcon, normalizePdpDesign } from "../utils/pdp-design";
+import { PDP_EXCLUDE_MAX, ICON_PATHS, PDP_CART_POSITIONS, PDP_IMAGE_CORNERS, isImagePosition, PDP_BUTTON_STYLES, PDP_BUTTON_TYPES, SAVE_COUNT_MINIMUMS, WISHLIST_ICONS, CUSTOM_ICON_MAX_BYTES, cleanCustomIcon, normalizePdpDesign } from "../utils/pdp-design";
 
 export const links = () => [{ rel: "stylesheet", href: analyticsStyles }];
 
@@ -940,6 +940,29 @@ export default function Customization() {
                           </div>
                           <p className="premium-field-desc">Below this number nothing shows, so a new product never says (1).</p>
                         </div>
+                      )}
+                    </div>
+
+                    <s-divider />
+
+                    <div className="premium-field-wrapper">
+                      <label className="premium-label" htmlFor="pdpExcludeSelector">Don&apos;t show the button inside</label>
+                      <input
+                        type="text"
+                        id="pdpExcludeSelector"
+                        name="pdpExcludeSelector"
+                        className="premium-text-input"
+                        placeholder="#upsell-products, .product-addons"
+                        maxLength={PDP_EXCLUDE_MAX}
+                        value={formState.pdpExcludeSelector || ""}
+                        onChange={(e) => handleFieldChange("pdpExcludeSelector", e.target.value)}
+                        aria-describedby="pdpExcludeSelector-help"
+                      />
+                      <p className="premium-field-desc" id="pdpExcludeSelector-help">
+                        Cart drawers, cart pop-ups and the cart page are skipped automatically. If your theme shows extra products somewhere else (for example an upsell block), add its CSS selector here; separate several with commas.
+                      </p>
+                      {!selectorIsValid(formState.pdpExcludeSelector) && (
+                        <p className="premium-field-desc" role="alert" style={{ color: "#b42318" }}>This is not a valid CSS selector, so the store will ignore it.</p>
                       )}
                     </div>
                   </div>
@@ -2216,6 +2239,13 @@ const ColorField = ({ label, name, value, onChange }) => (
     </div>
   </div>
 );
+
+// Checked in the browser only; the server renders it as valid.
+function selectorIsValid(value) {
+  const selector = String(value || "").trim();
+  if (!selector || typeof document === "undefined") return true;
+  try { document.createDocumentFragment().querySelector(selector); return true; } catch { return false; }
+}
 
 const TextField = ({ label, name, value, onChange, type = "text" }) => (
   <div className="premium-field-wrapper">

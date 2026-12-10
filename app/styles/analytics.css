@@ -2386,6 +2386,7 @@ a.glance-chip.is-warning:hover { background: #fef3c7; }
 
 .activity-scroll .activity-timeline {
   margin-top: 6px;
+  padding-inline:4px;
 }
 
 .activity-footnote {

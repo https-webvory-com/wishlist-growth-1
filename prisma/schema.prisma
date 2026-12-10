@@ -610,6 +610,7 @@ model Customization {
   // one for "not saved" and an optional one for "saved". Empty = not uploaded (2026-12-09).
   customIconEmpty             String   @default("")
   customIconFilled            String   @default("")
+  pdpExcludeSelector          String   @default("")
 }
 
 model SavedList {

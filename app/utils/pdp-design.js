@@ -82,6 +82,14 @@ export const ICON_PATHS = {
 const pick = (value, options, fallback) => options.some(option => option.value === value) ? value : fallback;
 
 // Only known values are saved; anything else falls back to the original look.
+// "Don't show the button inside": a CSS selector the merchant types (for example their
+// theme's upsell block). Only selector characters are kept; the storefront ignores one
+// that is not valid. Cart drawers and the cart form are always skipped without it.
+export const PDP_EXCLUDE_MAX = 300;
+export function cleanSelector(value) {
+  return String(value ?? "").replace(/[\p{Cc}<{};]/gu, "").trim().slice(0, PDP_EXCLUDE_MAX);
+}
+
 export function normalizePdpDesign(data = {}) {
   const minimum = Number(data.pdpSaveCountMin);
   const customIconEmpty = cleanCustomIcon(data.customIconEmpty);
@@ -97,5 +105,6 @@ export function normalizePdpDesign(data = {}) {
     pdpBtnPosition: pick(data.pdpBtnPosition, PDP_BUTTON_POSITIONS, "below"),
     pdpShowSaveCount: data.pdpShowSaveCount === true || data.pdpShowSaveCount === "on" || data.pdpShowSaveCount === "true",
     pdpSaveCountMin: SAVE_COUNT_MINIMUMS.includes(minimum) ? minimum : 5,
+    pdpExcludeSelector: cleanSelector(data.pdpExcludeSelector),
   };
 }
