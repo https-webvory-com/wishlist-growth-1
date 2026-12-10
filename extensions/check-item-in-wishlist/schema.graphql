@@ -1,0 +1,5 @@
+"Result of checking the customer's wishlist"
+type WishlistCheckResult {
+  "True when the item (or, with no item given, anything) is saved in the customer's wishlist"
+  isInWishlist: Boolean!
+}

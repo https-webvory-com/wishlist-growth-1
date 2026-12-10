@@ -77,7 +77,14 @@ export const loader = async ({ request }) => {
     if (dbPlan) {
       limitStatus = await checkPlanLimit(shop);
     }
-    return { currentPlan: dbPlan?.planName || "Free", hasPlan: !!dbPlan, shop, limitStatus };
+    return {
+      currentPlan: dbPlan?.planName || "Free",
+      hasPlan: !!dbPlan,
+      shop,
+      limitStatus,
+      roadmapFeaturesEnabled: roadmapForShop(shop),
+      locked: TIER_LABELS[new URL(request.url).searchParams.get("locked")] || null,
+    };
   }
 };
 
@@ -166,6 +173,11 @@ export default function Pricing() {
   };
 
   const handleSelectFree = () => {
+    // Moving from a paid plan cancels it, so ask first (same confirmation as Cancel Plan).
+    if (hasPlan && !["Free", "Custom Free"].includes(currentPlan)) {
+      cancelModalRef.current?.showOverlay();
+      return;
+    }
     setLoadingPlan("Free");
     upgradeFetcher.submit({ intent: "select_free" }, { method: "POST" });
   };
@@ -210,6 +222,7 @@ export default function Pricing() {
           <p className="dashboard-subtitle">See your plan and how much of it you have used. Change plan any time; billing goes through your Shopify invoice.</p>
         </div></div>
         {upgradeFetcher.data?.error && <s-banner tone="critical">{upgradeFetcher.data.error}</s-banner>}
+        {cancelFetcher.data?.error && <s-banner tone="critical">{cancelFetcher.data.error}</s-banner>}
         {locked && <s-banner tone="info" heading={`That page is part of the ${locked} plan`}>Upgrade to {locked} or higher below to open it. Your current pages and data stay as they are.</s-banner>}
 
         <section className={`table-card rp-card pr-current ${tone}`}>

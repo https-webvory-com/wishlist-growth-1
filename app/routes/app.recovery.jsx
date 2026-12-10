@@ -1,4 +1,5 @@
 import { Form, Link, useActionData, useLoaderData, useNavigation, useRevalidator } from "react-router";
+import { asBannerMessage } from "../utils/action-message.server";
 import { useState } from "react";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import db from "../db.server";
@@ -46,7 +47,9 @@ export async function action({ request }) {
   if (form.get("intent") === "alerts") return { result: await runProductAlerts(session.shop) };
   if (form.get("intent") === "run") return { result: await runRecovery(session.shop) };
   if (form.get("intent") === "offer") {
-    const policy = validateOfferPolicy(form);
+    const checked = await asBannerMessage(() => ({ policy: validateOfferPolicy(form) }));
+    if (checked.error) return checked;
+    const { policy } = checked;
     if (policy.recoveryOfferEnabled && !hasDiscountScope(session.scope)) return { error: "Grant discount access, then refresh before turning on the discount." };
     await withWishlistLock(session.shop, async tx => {
       await tx.settings.upsert({ where: { shop: session.shop }, create: { shop: session.shop, ...policy }, update: policy });
@@ -249,7 +252,7 @@ export default function Reminders() {
               </div>
             )}
             <ProviderFields provider={selectedProvider} data={data} />
-            <label className="rm-toggle" htmlFor="guest-reminders-enabled"><input id="guest-reminders-enabled" type="checkbox" name="guestRecoveryEnabled" defaultChecked={guestRecoveryEnabled || false} /><strong>Also remind guests who confirm their email</strong><small>Email only, and reminders must be on. Turn on guest capture in Storefront → Experience.</small></label>
+            <label className="rm-toggle" htmlFor="guest-reminders-enabled"><input id="guest-reminders-enabled" type="checkbox" name="guestRecoveryEnabled" defaultChecked={guestRecoveryEnabled || false} /><strong>Also remind guests who confirm their email</strong><small>Email only, and reminders must be on. Turn on “Save guest wishlists” in Storefront → Features.</small></label>
             <div className="rm-form-actions"><button type="submit" className="report-btn report-btn--primary" disabled={busy}>Save</button>{choosing && <button type="button" className="report-btn" onClick={() => { setChoosing(false); setSelectedProvider(provider || "shopify"); }}>Cancel</button>}</div>
           </Form>
         </section>

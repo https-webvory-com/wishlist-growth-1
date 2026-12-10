@@ -4,6 +4,7 @@ import {
   useLoaderData,
   Form,
   useNavigation,
+  useBlocker,
 } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
@@ -41,7 +42,7 @@ export const loader = async ({ request }) => {
     customization: customization || {
       cardIconColor: "#ff4d4d",
       cardIconPosition: "top-right",
-      headerIconColor: "#ffffff",
+      headerIconColor: "#000000",
       headerCountBgColor: "#ff4d4d",
       headerCountTextColor: "#ffffff",
       headerCountOffsetX: 0,
@@ -132,8 +133,8 @@ export const action = async ({ request }) => {
       shareBtnPosition: data.shareBtnPosition,
       shareIconStyle: data.shareIconStyle,
       fixedShareIconColor: data.fixedShareIconColor,
-      shareBtnOffsetX: parseInt(data.shareBtnOffsetX, 10) || 30,
-      shareBtnOffsetY: parseInt(data.shareBtnOffsetY, 10) || 30,
+      shareBtnOffsetX: intOr(data.shareBtnOffsetX, 30),
+      shareBtnOffsetY: intOr(data.shareBtnOffsetY, 30),
       productCardGridGap: parseInt(data.productCardGridGap, 10) || 5,
       productCardGridMobile: parseInt(data.productCardGridMobile, 10) || 2,
       productCardGridTablet: parseInt(data.productCardGridTablet, 10) || 3,
@@ -193,8 +194,8 @@ export const action = async ({ request }) => {
       shareBtnPosition: data.shareBtnPosition || "bottom-right",
       shareIconStyle: data.shareIconStyle || "nodes",
       fixedShareIconColor: data.fixedShareIconColor || "#000000",
-      shareBtnOffsetX: parseInt(data.shareBtnOffsetX, 10) || 30,
-      shareBtnOffsetY: parseInt(data.shareBtnOffsetY, 10) || 30,
+      shareBtnOffsetX: intOr(data.shareBtnOffsetX, 30),
+      shareBtnOffsetY: intOr(data.shareBtnOffsetY, 30),
       productCardGridGap: parseInt(data.productCardGridGap, 10) || 5,
       productCardGridMobile: parseInt(data.productCardGridMobile, 10) || 2,
       productCardGridTablet: parseInt(data.productCardGridTablet, 10) || 3,
@@ -223,6 +224,12 @@ export const action = async ({ request }) => {
 
   return { success: true, customization: updatedCustomization };
 };
+
+// A whole number from the form, or the fallback when the field is empty or not a number (0 stays 0).
+function intOr(value, fallback) {
+  const n = parseInt(value, 10);
+  return Number.isNaN(n) ? fallback : n;
+}
 
 export default function Customization() {
   const { customization, editThemeUrl } = useLoaderData();
@@ -328,7 +335,7 @@ export default function Customization() {
     setFormState({
       cardIconColor: "#ff4d4d",
       cardIconPosition: "top-right",
-      headerIconColor: "#ffffff",
+      headerIconColor: "#000000",
       headerCountBgColor: "#ff4d4d",
       headerCountTextColor: "#ffffff",
       headerCountOffsetX: 0,
@@ -378,8 +385,32 @@ export default function Customization() {
       ...normalizePdpDesign(),
     });
     resetModalRef.current?.hideOverlay();
-    shopify.toast.show("Defaults applied. Click save to persist.");
+    shopify.toast.show("Defaults applied. Click Publish changes to keep them.");
   };
+
+  // "Your own" needs the not-saved image; without it the server would quietly fall back to the heart.
+  const handlePublish = (event) => {
+    if (formState.wishlistIcon === "custom" && !formState.customIconEmpty) {
+      event.preventDefault();
+      setActiveTab("buttons");
+      shopify.toast.show("Upload your icon for \"Not saved\", or pick another icon, before publishing.", { isError: true });
+    }
+  };
+
+  // Warn before leaving the page with changes that are not published yet.
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    isDirty && !isSaving && currentLocation.pathname !== nextLocation.pathname);
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    if (window.confirm("You have changes that are not published. Leave this page and lose them?")) blocker.proceed();
+    else blocker.reset();
+  }, [blocker]);
+  useEffect(() => {
+    if (!isDirty) return undefined;
+    const warn = (event) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
 
   const handleFieldChange = (name, value) => {
     setFormState((prev) => ({ ...prev, [name]: value }));
@@ -583,7 +614,7 @@ export default function Customization() {
         <div className="customization-layout">
           {/* Left Side: Settings Panel */}
           <div className="settings-panel">
-            <Form method="POST" className="settings-form">
+            <Form method="POST" className="settings-form" onSubmit={handlePublish}>
               {/* Cards & Grid Tab */}
               <div
                 style={{ display: activeTab === "cards" ? "block" : "none" }}
@@ -1283,6 +1314,15 @@ export default function Customization() {
                         </div>
                       </div>
                     )}
+                    {/* Hidden while toasts are off, but still sent so the merchant's text and colours are kept. */}
+                    {!showToast && (
+                      <>
+                        <input type="hidden" name="toastSavedText" value={toastSavedText} />
+                        <input type="hidden" name="toastRemovedText" value={toastRemovedText} />
+                        <input type="hidden" name="toastBgColor" value={toastBgColor} />
+                        <input type="hidden" name="toastTextColor" value={toastTextColor} />
+                      </>
+                    )}
                   </div>
                   <div
                     className="premium-card form-group-card"
@@ -1332,6 +1372,13 @@ export default function Customization() {
                           />
                         </div>
                       </div>
+                    )}
+                    {/* Retail hides the wholesale options; still send them so switching back keeps them. */}
+                    {formState.storeType !== "wholesale" && (
+                      <>
+                        <input type="hidden" name="allowCustomer" value={formState.allowCustomer || ""} />
+                        <input type="hidden" name="hidePriceGuest" value={formState.hidePriceGuest === true || formState.hidePriceGuest === "true" ? "true" : "false"} />
+                      </>
                     )}
                   </div>
                 </s-section>
@@ -1805,7 +1852,7 @@ export default function Customization() {
         <s-box padding="base">
           <s-text>
             Revert all colors, label text, and offset metrics back to their
-            original defaults. You must click &#39;Publish Customization&#39; to
+            original defaults. You must click &#39;Publish changes&#39; to
             make these modifications permanent on your storefront.
           </s-text>
         </s-box>

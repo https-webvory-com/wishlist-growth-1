@@ -27,11 +27,17 @@ async function cancelSubscription(request) {
 
   console.log("[Billing] Cancelling subscription:", subscription.id);
 
-  await billing.cancel({
-    subscriptionId: subscription.id,
-    isTest: isTestBilling(),
-    prorate: true,
-  });
+  try {
+    await billing.cancel({
+      subscriptionId: subscription.id,
+      isTest: isTestBilling(),
+      prorate: true,
+    });
+  } catch (error) {
+    // Shopify did not cancel, so the paid plan stays as it is; show a message, not an error page.
+    console.error("[Billing] Cancel failed:", error);
+    return { error: "Shopify could not cancel the subscription. Your plan has not changed. Please try again." };
+  }
 
   // Reset plan in DB to Free after cancellation
   await db.plan.upsert({

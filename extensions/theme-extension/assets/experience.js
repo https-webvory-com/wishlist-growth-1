@@ -19,6 +19,12 @@
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
     return node;
   };
+  // Store links keep the shopper's language/market prefix (e.g. /fr/).
+  const storeRoot = () => {
+    const value = window.Shopify?.routes?.root || "/";
+    const normalized = value.endsWith("/") ? value : value + "/";
+    return /^\/(?:[A-Za-z0-9-]+\/)*$/.test(normalized) ? normalized : "/";
+  };
   const session = () => {
     let value = localStorage.getItem("wishlist_session_id");
     if (!value) { value = "guest_" + crypto.randomUUID(); localStorage.setItem("wishlist_session_id", value); }
@@ -57,6 +63,21 @@
     render();
   }
   async function mutate(body) { await request("/lists", body); await load(); }
+  // Same removal as the wishlist page; elsewhere update the caches the header counter reads.
+  async function removeSaved(item) {
+    if (typeof window.removeFromWishlist === "function" && document.getElementById("wishlist-grid-container")) await window.removeFromWishlist(String(item.variantId));
+    else {
+      const result = await request("/wishlist", { status: "remove", variantId: String(item.variantId) });
+      if (Array.isArray(result.items)) {
+        localStorage.setItem("shopify_wishlist", JSON.stringify(result.items.map(row => String(row.variantId))));
+        localStorage.setItem("shopify_wishlist_handles", JSON.stringify(result.items.map(row => row.variantItem?.product_handle).filter(Boolean)));
+        localStorage.setItem("shopify_wishlist_data", JSON.stringify(result.items));
+      }
+      changed();
+    }
+    selectedCompare.delete(item.id);
+    await load();
+  }
   function shareLinks(list) {
     const box = element("div", null, { class: "wg-experience-actions" });
     const url = brandedShareOrigin ? new URL(`/shared/${list.shareToken}`, brandedShareOrigin) : new URL((window.wishlistMarket?.root() || "/") + "pages/wishlist", location.origin);
@@ -122,6 +143,11 @@
           const destination = element("select", null, { "aria-label": `List for ${data.product_title || "product"}` }); lists.forEach(row => destination.append(element("option", row.name, { value: row.id })));
           card.append(destination, button("Add to list", () => mutate({ action: "add", listId: destination.value, itemId: item.id })));
         }
+        if (!list) {
+          const remove = button("Remove", () => removeSaved(item));
+          remove.setAttribute("aria-label", `Remove ${data.product_title || "product"} from wishlist`);
+          card.append(remove);
+        }
       } else if (list.kind !== "favorites") card.append(element("p", `Requested: ${item.desired}. Purchased through this list: ${item.purchased || 0}.`));
       const giftEntry = list?.kind !== "favorites" ? (shared ? item.registryEntryId : list?.entries?.find(row => row.itemId === item.id)?.id) : null;
       const filled = Boolean(shared && list.kind !== "favorites" && item.purchased >= item.desired);
@@ -139,7 +165,7 @@
       });
       cartButton.disabled = data.available === false || filled;
       if (cartAllowed) card.append(cartButton);
-      else card.append(element("a", loginRequired ? "Log in to add to cart" : "View product", { href: loginRequired ? "/account/login" : url }));
+      else card.append(element("a", loginRequired ? "Log in to add to cart" : "View product", { href: loginRequired ? storeRoot() + "account/login" : url }));
       content.append(card);
     });
     const compare = rows.filter(item => selectedCompare.has(item.id));
@@ -193,7 +219,7 @@
     if (!Array.isArray(recent) || !recent.length) return;
     content.append(element("h3", "Recently viewed"));
     const links = element("div", null, { class: "wg-experience-actions" });
-    recent.filter(row => typeof row.handle === "string").slice(0, 12).forEach(row => links.append(element("a", row.title || row.handle, { href: `/products/${encodeURIComponent(row.handle)}` }))); content.append(links);
+    recent.filter(row => typeof row.handle === "string").slice(0, 12).forEach(row => links.append(element("a", row.title || row.handle, { href: `${storeRoot()}products/${encodeURIComponent(row.handle)}` }))); content.append(links);
   }
   async function open() {
     if (!dialog.open) dialog.showModal();
@@ -240,7 +266,8 @@
     recommendationsEnabled = Boolean(config.recommendationsEnabled);
     guestCaptureEnabled = Boolean(config.guestCaptureEnabled);
     const customer = window.wishlist_experience_customer || {};
-    hidePrices = Boolean(config.hidePriceGuest && !customer.id);
+    // Same rule as wishlist.js: guest price hiding is a wholesale-only option.
+    hidePrices = Boolean(config.storeType === "wholesale" && config.hidePriceGuest && !customer.id);
     if (config.storeType === "wholesale") {
       loginRequired = !customer.id;
       let tags = []; try { tags = JSON.parse(config.allowCustomer || "[]"); } catch { /* Missing allowed tags deny cart access. */ }
@@ -311,7 +338,7 @@
       if (document.querySelector("#wg-guest-capture-form [role=alert], #wg-guest-capture-form [role=status]")) showGuestCapture();
     }
     if (config.floatingLauncher) {
-      const launcher = button("♡ Wishlist", () => config.wishlistDrawer ? open() : location.assign("/pages/wishlist")); launcher.className = "wg-experience-launcher"; document.body.append(launcher);
+      const launcher = button("♡ Wishlist", () => config.wishlistDrawer ? open() : location.assign(storeRoot() + "pages/wishlist")); launcher.className = "wg-experience-launcher"; document.body.append(launcher);
     }
     // Off unless the merchant turns on "Lists, gift registries & compare" (Wishlist features).
     if (config.listToolsEnabled === true && document.querySelector("#wishlist-grid-container")) {
@@ -319,10 +346,10 @@
     }
     if (new URL(location.href).searchParams.has("list_token")) await open();
     else if (recovered) { await open(); changed(); notify("Your guest list was recovered. Reminder delivery still follows your email preferences."); }
-    if (location.pathname.startsWith("/cart")) await cartSaveButtons();
+    if (location.pathname.startsWith(storeRoot() + "cart")) await cartSaveButtons();
     const match = location.pathname.match(/\/products\/([^/]+)/);
     if (match) {
-      const response = await fetch(`/products/${encodeURIComponent(decodeURIComponent(match[1]))}.js`);
+      const response = await fetch(`${storeRoot()}products/${encodeURIComponent(decodeURIComponent(match[1]))}.js`);
       if (response.ok) {
         const product = await response.json();
         let recent = []; try { recent = JSON.parse(localStorage.getItem("wishlist_recently_viewed") || "[]"); } catch { /* Optional cache. */ }

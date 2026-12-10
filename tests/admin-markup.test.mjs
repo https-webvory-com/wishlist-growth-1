@@ -166,10 +166,10 @@ test("baseline analytics hides roadmap reconciliation totals", async () => {
 test("new admin screens reuse the existing design classes and named controls", async () => {
   const reports = await renderRoute("app.reports", { ...summarizeReports([], [], 30), days: 30 });
   assert.match(reports, /class="analytics-dashboard rp-page"/); assert.match(reports, /aria-label="Reporting period"/); assert.match(reports, /name="days" value="30" class="period-seg-btn is-active"/); assert.match(reports, /aria-label="Report section filter"/); assert.match(reports, /Conversion funnel/);
-  const experience = await renderRoute("app.experience", { floatingLauncher: true });
+  const experience = await renderRoute("app.experience", { floatingLauncher: true, canBranding: true });
   assert.match(experience, /class="analytics-dashboard rp-page"/); assert.match(experience, /id="wishlist-custom-css"/); assert.match(experience, /name="floatingLauncher"/);
   assert.match(experience, /role="switch" id="xp-floatingLauncher" name="floatingLauncher" checked=""/); assert.match(experience, /1 of 6 on/); assert.match(experience, /name="listToolsEnabled"\/>/); // off by default
-  assert.doesNotMatch(experience, /first\./); assert.match(await renderRoute("app.experience", {}), /Turn on “Floating wishlist button” first\./); assert.match(experience, /href="\/app\/branding"/);
+  assert.doesNotMatch(experience, /first\./); assert.match(await renderRoute("app.experience", {}), /Turn on “Floating wishlist button” first\./); assert.match(experience, /href="\/app\/branding"/); assert.doesNotMatch(await renderRoute("app.experience", {}), /href="\/app\/branding"/); // only roles that can open it
   assert.match(experience, /class="xp-launcher"/); assert.doesNotMatch(experience, /class="xp-panel"/); // preview follows the switches
   const recovery = await renderRoute("app.recovery", { enabled: false, connected: false, jobs: [] });
   assert.match(recovery, /class="analytics-dashboard rp-page"/); assert.match(recovery, /name="enabled"/); assert.match(recovery, /1 hour, 24 hours, 3 days, and 7 days/);
@@ -187,7 +187,7 @@ test("team, retention and schedule forms retain the settings layout and labelled
   const security = await renderRoute("app.security", { policy: {} });
   assert.match(security, /for="retention-guestDays"/); assert.match(security, /ADD and PURCHASE records remain/);
   const schedules = await renderRoute("app.report-schedules", { schedules: [], flowEnabled: false, nextDefault: "2026-10-28T12:00" });
-  assert.match(schedules, /for="schedule-first"/); assert.match(schedules, /No report schedules yet/); assert.match(schedules, /Shopify authentication and app permissions are required/); assert.match(schedules, /choose Export CSV or Export Excel/);
+  assert.match(schedules, /for="schedule-first"/); assert.match(schedules, /No report schedules yet/); assert.match(schedules, /Shopify authentication and app permissions are required/); assert.match(schedules, /choose Download CSV or Download Excel/);
 });
 
 test("audit, workspace and segments render honest empty states using dashboard tables", async () => {
@@ -367,4 +367,16 @@ test("help and FAQ page shows setup steps and only answers for pages the staff m
   assert.match(html, /aria-expanded="false"/); assert.match(html, /href="\/app\/pricing"/);
   const limited = await renderRoute("app.faq", { pages: ["/app/pricing", "/app/faq"] });
   assert.doesNotMatch(limited, /Shopify POS\?|Open Features|Open Team|Open Appearance/); assert.match(limited, /What plans are there\?/); assert.match(limited, /Can shoppers share their wishlist\?/);
+});
+
+test("shopper journey never shows a share over 100% of the step above", async () => {
+  const html = await renderRoute("app.analytics", {
+    stats: { totalWishlists: 1, guestSessions: 0, conversion: 0, totalViews: 1, totalAdds: 9, totalCarts: 3, totalPurchases: 4 },
+    topProducts: [], recentActivity: [], limitStatus: { used: 9, type: "lifetime", limit: 500 }, revenue: null, roadmapFeaturesEnabled: false,
+    trend: { days: [], truncated: false },
+  });
+  assert.doesNotMatch(html, /900%|133%/);
+  assert.match(html, /More than product views: views count once per product per visit/);
+  assert.match(html, /33% of the step above/); // 3 carts of 9 saves
+  assert.match(html, /More than the step above, so no percentage is shown/); // 4 purchases, 3 carts
 });

@@ -7,6 +7,12 @@
     (window.Shopify && window.Shopify.shop) ||
     "";
   const CUSTOMER_ID = window.wishlist_customer_id || null;
+  // Store links keep the shopper's language/market prefix (e.g. /fr/), like markets.js.
+  const storeRoot = () => {
+    const value = window.Shopify?.routes?.root || window.wishlist_root_url || "/";
+    const normalized = value.endsWith("/") ? value : value + "/";
+    return /^\/(?:[A-Za-z0-9-]+\/)*$/.test(normalized) ? normalized : "/";
+  };
 
   const LAST_CUSTOMER_KEY = "wishlist_last_customer_id";
 
@@ -833,7 +839,7 @@
       return;
     }
 
-    const title = getTranslation("page_title", customConfig.wishlistPageTitle);
+    const title = getTranslation("page_title", customConfig.wishlistPageTitle || "My Wishlist");
     const emptyMsg = getTranslation(
       "empty_message",
       customConfig.emptyWishlistText || "Your wishlist is empty.",
@@ -929,7 +935,7 @@
                       buttonHtml = `
               <button class="wishlist__add-to-cart" 
                   style="background: ${customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
-                  onclick="window.location.href='/account/login'">
+                  onclick="window.location.href='${storeRoot()}account/login'">
                   LogIn to add to cart
               </button>
             `;
@@ -941,7 +947,7 @@
                       buttonHtml = `
               <button class="wishlist__add-to-cart" 
                   style="background: ${customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
-                  onclick="window.location.href='/products/${encodeHandle(data.product_handle)}'">
+                  onclick="window.location.href='${storeRoot()}products/${encodeHandle(data.product_handle)}'">
                   Quick View
               </button>
             `;
@@ -958,7 +964,7 @@
                     const variantTitle = data.title || data.variant_title;
                     const removeLabel = `Remove ${[data.product_title || "item", variantTitle !== "Default Title" && variantTitle].filter(Boolean).join(" — ")} from wishlist`;
                     return `
-                        <div class="wishlist__item" data-variant-id="${item.variantId}" style="cursor: pointer;" onclick="if(!event.target.closest('button') && !event.target.closest('a')) window.location.href='/products/${encodeHandle(data.product_handle)}'">
+                        <div class="wishlist__item" data-variant-id="${item.variantId}" style="cursor: pointer;" onclick="if(!event.target.closest('button') && !event.target.closest('a')) window.location.href='${storeRoot()}products/${encodeHandle(data.product_handle)}'">
                             <button type="button" class="wishlist__remove-btn" aria-label="${escapeHtml(removeLabel)}" onclick="removeFromWishlist('${item.variantId}')" style="color: ${customConfig.wishlistPageRemoveIconColor}">
                                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                             </button>
@@ -967,7 +973,7 @@
                                 <img src="${escapeHtml(imgSrc)}" class="wishlist__image" alt="${escapeHtml(data.product_title)}" width="600" height="900" loading="lazy">
                             </div>
                             <div class="wishlist__content">
-                                <a href="/products/${encodeHandle(data.product_handle)}" class="wishlist__title">${escapeHtml(data.product_title)}</a>
+                                <a href="${storeRoot()}products/${encodeHandle(data.product_handle)}" class="wishlist__title">${escapeHtml(data.product_title)}</a>
                                 <p class="wishlist__variant-title">${escapeHtml(data.title !== "Default Title" ? data.title : "")}</p>
                                 <div class="wishlist__price-wrapper" style="margin-bottom: 10px;">
                                     ${customConfig.storeType === "wholesale" && customConfig.hidePriceGuest && !CUSTOMER_ID ? "" : item.price_html_override ? item.price_html_override : `<div class="wishlist__price"><span class="wishlist__price--current">${formatPrice(price)}</span>${isDiscounted ? `<s class="wishlist__price--compare" style="margin-left: 8px; color: #888; text-decoration: line-through; font-size: 0.9em;">${formatPrice(compareAtPrice)}</s>` : ""}</div>`}
@@ -1060,34 +1066,8 @@
       }
 
       // If no items left, show the empty message
-      if (wishlist.length === 0) {
-        const container = document.getElementById("wishlist-grid-container");
-        if (container) {
-          const title = getTranslation(
-            "page_title",
-            customConfig.wishlistPageTitle || "My Wishlist",
-          );
-          const emptyMsg = getTranslation(
-            "empty_message",
-            customConfig.emptyWishlistText || "Your wishlist is empty.",
-          );
-          const shopNow = getTranslation(
-            "shop_now",
-            customConfig.shopNowBtnText || "Shop Now",
-          );
-          const shopNowUrl = customConfig.shopNowBtnUrl || "/collections/all";
-          const emptyTextColor =
-            customConfig.emptyWishlistTextColor || "#555555";
-          const shopNowBg = customConfig.shopNowBtnBgColor || "#000000";
-          const shopNowText = customConfig.shopNowBtnTextColor || "#ffffff";
-
-          container.innerHTML = `
-            <header class="section-header" style="text-align: ${customConfig.wishlistPageTitleAlignment || "center"}; margin-bottom: 30px;">
-                <h1 class="wishlist__title-page">${escapeHtml(title)}</h1>
-            </header>
-            <div class="wishlist__empty-message" style="color: ${emptyTextColor};">${escapeHtml(emptyMsg)} <br><br> <a href="${escapeHtml(shopNowUrl)}" class="button button--primary" style="background-color: ${shopNowBg}; color: ${shopNowText}; border-color: ${shopNowBg};">${escapeHtml(shopNow)}</a></div>`;
-        }
-      }
+      // Same empty state as the first render (checked Shop Now link, share button).
+      if (wishlist.length === 0) renderWishlist([]);
     } catch (err) {
       console.error("Remove Error:", err);
       if (itemEl) itemEl.style.opacity = "1";

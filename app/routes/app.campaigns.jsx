@@ -1,4 +1,5 @@
 import { Form, Link, useActionData, useLoaderData } from "react-router";
+import { asBannerMessage } from "../utils/action-message.server";
 import { randomBytes } from "node:crypto";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
@@ -32,7 +33,7 @@ export async function action({ request }) {
   const form = await request.formData(), intent = form.get("intent");
   if (!["create", "toggle"].includes(intent)) throw new Response("Unknown action", { status: 400 });
   const config = intent === "create" ? validateCampaign(form) : null;
-  await withWishlistLock(session.shop, async tx => {
+  const outcome = await asBannerMessage(() => withWishlistLock(session.shop, async tx => {
     if (intent === "create") {
       if (await tx.campaign.count({ where: { shop: session.shop } }) >= 100) throw new Response("Maximum 100 campaigns", { status: 400 });
       await tx.campaign.create({ data: { shop: session.shop, ...config, linkToken: randomBytes(24).toString("hex") } });
@@ -41,8 +42,8 @@ export async function action({ request }) {
       if (!(await tx.campaign.updateMany({ where: { shop: session.shop, id }, data: { active: form.get("active") === "true" } })).count) throw new Response("Campaign not found", { status: 404 });
     }
     await tx.auditEntry.create({ data: { shop: session.shop, actor: access?.staffId || "shop-admin", action: `campaign_${intent}`, target: "campaigns", details: { ...(config ? { provider: config.provider } : {}) } } });
-  });
-  return { success: true };
+  }));
+  return outcome?.error ? outcome : { success: true };
 }
 export default function Campaigns() {
   const report = useLoaderData(), result = useActionData();
@@ -61,6 +62,7 @@ export default function Campaigns() {
           <Link className="rp-head-link" to="/app/campaign-profit">Check profit and ROI →</Link>
         </ReportHeader>
         {result?.success && <s-banner tone="success">Campaign saved.</s-banner>}
+        {result?.error && <s-banner tone="critical">{result.error}</s-banner>}
         <PeriodBar days={report.days} pending={pending} onPick={setPending} />
 
         {pending ? <ReportSkeleton /> : <>

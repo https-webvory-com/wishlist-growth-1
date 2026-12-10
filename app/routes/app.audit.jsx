@@ -21,9 +21,11 @@ const ACTIONS = {
   pos_wishlist_read: ["POS opened a wishlist", "🛍"], pos_wishlist_write: ["POS changed a wishlist", "🛍"],
   report_schedule_create: ["Report schedule created", "📅"], report_schedule_toggle: ["Report schedule turned on or off", "📅"], report_schedule_remove: ["Report schedule deleted", "📅"],
   agency_client_saved: ["Client record saved", "🗂"], brand_portal_saved: ["Branded list settings saved", "🎨"],
+  campaign_create: ["Campaign link created", "🔗"], campaign_toggle: ["Campaign paused or resumed", "🔗"],
   workspace_campaign_created: ["Cross-store campaign links created", "🔗"], campaign_costs_reviewed: ["Campaign costs reviewed", "💰"],
   recovery_offer_created: ["Recovery offer created", "🎁"], recovery_offer_policy_saved: ["Recovery offer rules saved", "🎁"], recovery_offer_reserved: ["Recovery offer reserved", "🎁"],
   advertising_connection_saved: ["Ad account connected", "📣"], advertising_oauth_connected: ["Ad account connected", "📣"], ad_draft_created: ["Ad draft created", "📣"],
+  meta_image_uploaded: ["Ad image uploaded", "📣"], meta_ad_published_paused: ["Ad published (paused)", "📣"], meta_campaign_pause: ["Ad campaign paused", "📣"], meta_campaign_refresh: ["Ad campaign refreshed", "📣"],
   export_attempt: ["Export requested", "⬇"], admin_request_attempt: ["Change submitted", "✎"], access_denied: ["Access denied", "⛔"],
 };
 const nameOf = action => ACTIONS[action]?.[0] || String(action || "").replace(/_/g, " ").replace(/^./, letter => letter.toUpperCase());

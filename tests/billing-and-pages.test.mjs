@@ -71,6 +71,10 @@ for (const mode of ["GET", "absent", "success", "cancel failure", "check failure
     if (mode === "GET") {
       assert.equal((await api.loader({ request })).status, 405);
       assert.equal(calls.length, 0);
+    } else if (mode === "cancel failure") {
+      // Shopify refused: the plan stays paid and the page shows a message instead of an error page.
+      assert.match((await api.action({ request })).error, /plan has not changed/);
+      assert.equal(calls.filter(([type]) => type === "plan").length, 0);
     } else if (mode.endsWith("failure")) {
       await assert.rejects(api.action({ request }));
       assert.equal(calls.filter(([type]) => type === "plan").length, 0);

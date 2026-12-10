@@ -38,15 +38,6 @@
 </script>
 <script src="{{ 'wishlist.js' | asset_url }}" defer="defer"></script>
 
-<style>
-  .wishlist-page-wrapper {
-    --wishlist-card-border-color: {{ block.settings.card_border_color | default: '#e8e8e8' }};
-    --wishlist-card-border-style: {{ block.settings.card_border_style | default: 'solid' }};
-    --wishlist-card-border-width: {{ block.settings.card_border_width | default: 1 }}px;
-    --wishlist-card-border-radius: {{ block.settings.card_border_radius | default: 8 }}px;
-  }
-</style>
-
 {% schema %}
 {
   "name": "Wishlist Page",

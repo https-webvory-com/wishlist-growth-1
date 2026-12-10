@@ -1,4 +1,5 @@
 import { Form, useActionData, useLoaderData } from "react-router";
+import { asBannerMessage } from "../utils/action-message.server";
 import { useState } from "react";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
@@ -19,7 +20,7 @@ export async function action({ request }) {
   if (!access?.configured || !canRole(access.role, "team.manage")) throw new Response("Owner or administrator access required.", { status: 403 });
   const form = await request.formData(); const staffId = String(form.get("staffId") || ""); const role = String(form.get("role") || ""); const intent = form.get("intent");
   if (!/^\d{1,32}$/.test(staffId) || !["save", "remove"].includes(intent) || (intent === "save" && !TEAM_ROLES.includes(role))) throw new Response("Invalid staff role.", { status: 400 });
-  await withWishlistLock(session.shop, async tx => {
+  const outcome = await asBannerMessage(() => withWishlistLock(session.shop, async tx => {
     const where = { shop_staffId: { shop: session.shop, staffId } };
     const previous = await tx.teamMember.findUnique({ where });
     if (access.role !== "owner" && (role === "owner" || role === "admin" || ["owner", "admin"].includes(previous?.role))) throw new Response("Only an owner can manage owners and administrators.", { status: 403 });
@@ -28,8 +29,8 @@ export async function action({ request }) {
     if (intent === "remove") await tx.teamMember.deleteMany({ where: { shop: session.shop, staffId } });
     else await tx.teamMember.upsert({ where, create: { shop: session.shop, staffId, role }, update: { role } });
     await tx.auditEntry.create({ data: { shop: session.shop, actor: access.staffId, action: intent === "remove" ? "team_member_removed" : "team_role_saved", target: staffId, details: { role: intent === "remove" ? previous?.role || "none" : role } } });
-  });
-  return { success: true };
+  }), [400, 403, 404, 409]);
+  return outcome?.error ? outcome : { success: true };
 }
 // What each app role can do (enforced by app/utils/roles.js and access.server.js).
 const ROLE_INFO = {
@@ -60,6 +61,7 @@ export default function Team() {
           <p className="dashboard-subtitle">Choose what each Shopify staff member can do in this app.</p>
         </div></div>
         {result?.success && <s-banner tone="success">Team access saved.</s-banner>}
+        {result?.error && <s-banner tone="critical">{result.error}</s-banner>}
 
         {!configured ? (
           <section className={`table-card rp-card bp-status is-warn`}>
@@ -102,7 +104,7 @@ export default function Team() {
                       <span className="ws-avatar" aria-hidden="true">{String(member.staffId).slice(-2)}</span>
                       <div><strong>Staff {member.staffId}{member.staffId === access.staffId && <span className="st-chip is-ok">You</span>}</strong><small>{ROLE_INFO[member.role]?.[1]}</small></div>
                       <span className={`tm-chip tm-role--${member.role}`}>{ROLE_INFO[member.role]?.[0] || member.role}</span>
-                      <Form method="post"><input type="hidden" name="intent" value="remove" /><input type="hidden" name="staffId" value={member.staffId} /><button type="submit" className="report-btn tm-remove" aria-label={`Remove access for staff ${member.staffId}`}>Remove</button></Form>
+                      <Form method="post" onSubmit={event => { if (!window.confirm(`Remove app access for staff ${member.staffId}?`)) event.preventDefault(); }}><input type="hidden" name="intent" value="remove" /><input type="hidden" name="staffId" value={member.staffId} /><button type="submit" className="report-btn tm-remove" aria-label={`Remove access for staff ${member.staffId}`}>Remove</button></Form>
                     </li>
                   ))}
                 </ul>

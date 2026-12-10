@@ -235,12 +235,10 @@
 </style>
 
 <script>
-    const getMyshopifyDomain = '{{ shop.permanent_domain }}' || 'unknown-shop';
-    const customerId = '{{ customer.id }}' || null;
-  const customerTags = {{ customer.tags | json | default: '[]' }};
     window.wishlist_locale_iso = "{{ request.locale.iso_code }}";
     window.wishlist_is_primary_locale = {{ request.locale.primary }};
-    window.wishlist_translations = {
+    // Merge: the wishlist page block may already have added keys (e.g. remove_error).
+    window.wishlist_translations = Object.assign(window.wishlist_translations || {}, {
       pdp_btn: "{{ 'wishlist.pdp_btn' | t | escape }}",
       pdp_btn_added: "{{ 'wishlist.pdp_btn_added' | t | escape }}",
       page_title: "{{ 'wishlist.page_title' | t | escape }}",
@@ -249,16 +247,8 @@
       empty_message: "{{ 'wishlist.empty_message' | t | escape }}",
       shop_now: "{{ 'wishlist.shop_now' | t | escape }}",
       sold_out: "{{ 'wishlist.sold_out' | t | escape }}"
-    };
+    });
 
-
-    // Get the CDN base URL for this store (strips theme/asset paths)
-    const getCdnBase = (function() {
-        const assetUrl = "{{ 'wishlist.js' | asset_url }}";
-        const shopIdMatch = assetUrl.match(/\/files\/1\/([^\/]+\/[^\/]+\/[^\/]+)/);
-        return shopIdMatch ? `https://cdn.shopify.com/s/files/1/${shopIdMatch[1]}` : 'https://cdn.shopify.com/s';
-    })();
-    
     // --- Global Liquid Data Map ---
     window.pageDataMap = window.pageDataMap || {
       {% if product %}
@@ -281,6 +271,9 @@
     (function () {
       if (window.wishlistInitialized) return;
       window.wishlistInitialized = true;
+
+      // Kept inside this function so it cannot clash with a theme's own global names.
+      const customerId = '{{ customer.id }}' || null;
 
       const WISHLIST_KEY = 'shopify_wishlist';
       const SESSION_KEY = 'wishlist_session_id';
@@ -920,6 +913,27 @@
         setTimeout(() => { isUpdating = false; }, 100);
       }
 
+      // Saved variant ids of one product. A card heart is filled when any variant of the
+      // product is saved (see updateUI), so clicking it removes those, not the first variant.
+      const findSavedVariantIds = async (handle, productData) => {
+        const saved = getWishlist();
+        let ids = (productData?.variants || []).map(v => v.id.toString());
+        if (!ids.length) {
+          try {
+            const response = await fetch(`/products/${handle}.js`);
+            if (response.ok) ids = ((await response.json()).variants || []).map(v => v.id.toString());
+          } catch (err) { /* fall back to the cached wishlist items below */ }
+        }
+        if (!ids.length) {
+          try {
+            ids = (JSON.parse(localStorage.getItem('shopify_wishlist_data')) || [])
+              .filter(item => item && item.variantId && item.variantItem?.product_handle === handle)
+              .map(item => item.variantId.toString());
+          } catch (err) { ids = []; }
+        }
+        return [...new Set(ids)].filter(id => saved.includes(id));
+      };
+
       document.addEventListener('click', async (e) => {
         const btn = e.target.closest('.wishlist-toggle-btn, .wishlist-product-page-btn');
         if (!btn) return;
@@ -998,10 +1012,19 @@
 
         const variantId = variantData.id.toString();
         let wishlist = getWishlist();
-        const isRemoving = wishlist.includes(variantId);
-        
+        let removeIds = wishlist.includes(variantId) ? [variantId] : [];
+        if (!removeIds.length && !btn.classList.contains('wishlist-product-page-btn')) {
+            let savedHandles = [];
+            try { savedHandles = JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles')) || []; } catch (err) {}
+            if (savedHandles.includes(handle)) {
+                removeIds = await findSavedVariantIds(handle, productData);
+                wishlist = getWishlist();
+            }
+        }
+        const isRemoving = removeIds.length > 0;
+
         // Optimistic UI Update
-        wishlist = isRemoving ? wishlist.filter(id => id !== variantId) : [...wishlist, variantId];
+        wishlist = isRemoving ? wishlist.filter(id => !removeIds.includes(id)) : [...wishlist, variantId];
         localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlist));
 
         let wishlistHandles = JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles')) || [];
@@ -1016,23 +1039,28 @@
             showWishlistToast(variantData.product_image, customConfig.toastSavedText || "Item Saved", false);
         }
 
-        // Sync to Database
+        // Sync to Database (one request per saved variant when removing)
+        const removedIds = [];
         try {
-          const response = await fetch(`${APP_URL}/wishlist`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              customerId: customerId,
-              sessionId: getSessionId(),
-              productId: variantData.product_id.toString(),
-              variantId: variantId,
-              variantItem: variantData,
-              status: isRemoving ? 'remove' : 'added'
-            })
-          });
+          let data = null;
+          for (const targetId of (isRemoving ? removeIds : [variantId])) {
+            const response = await fetch(`${APP_URL}/wishlist`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                customerId: customerId,
+                sessionId: getSessionId(),
+                productId: variantData.product_id.toString(),
+                variantId: targetId,
+                variantItem: variantData,
+                status: isRemoving ? 'remove' : 'added'
+              })
+            });
 
-          const data = await response.json();
-          if (!response.ok || data.error) throw new Error(data.error || "Unable to save wishlist");
+            data = await response.json();
+            if (!response.ok || data.error) throw new Error(data.error || "Unable to save wishlist");
+            if (isRemoving) removedIds.push(targetId);
+          }
           if (!isRemoving) document.dispatchEvent(new CustomEvent('wishlist:saved'));
           if (data.items) {
             const dbIds = data.items.map(item => item.variantId.toString());
@@ -1043,7 +1071,7 @@
           }
         } catch (err) {
           // Roll back the optimistic state when authentication, quota, or networking fails.
-          const restored = isRemoving ? [...new Set([...getWishlist(), variantId])] : getWishlist().filter(id => id !== variantId);
+          const restored = isRemoving ? [...new Set([...getWishlist(), ...removeIds.filter(id => !removedIds.includes(id))])] : getWishlist().filter(id => id !== variantId);
           localStorage.setItem(WISHLIST_KEY, JSON.stringify(restored));
           const handles = JSON.parse(localStorage.getItem(WISHLIST_KEY + '_handles') || '[]');
           localStorage.setItem(WISHLIST_KEY + '_handles', JSON.stringify(isRemoving ? [...new Set([...handles, handle])] : handles.filter(value => value !== handle)));

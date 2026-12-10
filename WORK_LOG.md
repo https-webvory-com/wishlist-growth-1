@@ -146,7 +146,7 @@ separate delivery paths; see the deployment section before publishing.
 | Settings responses and private-key editing | `app/utils/browser-settings.server.js`, `app/routes/app.settings.jsx`, `app/routes/app.template_customize.jsx` | Positive browser field allowlist; empty private key preserves, explicit disconnect removes | Backend release; inspect loader/action responses and existing template/alert configuration |
 | Automatic three-day recovery offers (settings card on the Reminders page since 2026-12-07; `/app/offers` removed) | `app/routes/app.recovery.jsx` (`intent=offer`), `app/utils/recovery-offers.server.js`, `app/utils/recovery.server.js` | RecoveryOffer reservations, optional discount scopes, consent, daily cap/customer cooldown, provider templates | Apply recovery_offers migration; publish optional scope/Flow fields; merchant grants access and opts in; test customer/variant restriction and redemption |
 | Creator collections and affiliate earnings: REMOVED 2026-12-04 | Only `app/routes/api.creator-earnings.jsx` remains, returning an empty list for storefront themes that still show the old "My creator earnings" button | Database tables (Creator, AffiliateEarning, AffiliatePayout) and their privacy cleanup in `app/utils/privacy.server.js` are kept; dormant creator links in `api.lists.jsx`, `shared.$token.jsx`, `campaigns.server.js` and `experience.js` stay inert without creator rows | Delete the stub route after the theme extension is redeployed; dropping the tables needs a separate migration |
-| Cross-store registered campaign creation | `app/utils/workspace-campaigns.server.js`, `app/routes/app.organization.jsx` | Per-store staff proof and marketing role, campaign operation uniqueness, shop transaction locks and audits | Apply workspace_campaign_operations migration; fresh authorized access to each store; test expiry, partial outcomes and duplicate retries |
+| Cross-store registered campaign creation | `app/utils/workspace-campaigns.server.js`, `app/routes/app.organization.jsx` | Pro-plan stores only, per-store staff proof and marketing role, campaign operation uniqueness, shop transaction locks and audits | Apply workspace_campaign_operations migration; fresh authorized access to each store; test expiry, partial outcomes and duplicate retries |
 | Saved-demand stock coverage and review suggestions | `app/utils/reports.js`, `app/routes/app.reports.jsx` | Last inventory snapshot and current saved variants; a variant Shopify still sells at 0 stock (snapshot `available`) counts as unknown stock, not sold out; not projected sales or purchase orders | Backend release; unknown/negative/sufficient/untracked stock and CSV/Excel columns |
 | How conversion/top-product statistics are calculated | Loader in `app/routes/app.analytics.jsx` | `Analytics` model and purchase/add event writers | Backend release; create controlled test events |
 | Attributed order amounts and currency totals | `app/utils/revenue.server.js`, `app/routes/webhooks.order_create.jsx`, `app/routes/app.analytics.jsx` | Nullable quantity/currency/revenue fields in `Analytics`; `20261027000000_purchase_revenue` migration | Migrate before backend release; check discounted multi-line orders, retries, currencies, and historical exclusions |
@@ -496,7 +496,8 @@ missing session: after 48 hours the store's saved app records are gone.
 | `app/utils/guest-recovery.server.js`, `app/routes/api.guest-recovery.jsx`, `extensions/wishlist-guest-verification/shopify.extension.toml` | Rate-limited subscribed-contact proof request, one-time guest-list recovery and native verification email trigger |
 | `app/utils/recovery-offers.server.js` | Disabled-by-default offer policy (edited on the Reminders page), reserved stable codes, customer/variant-limited Shopify discounts, quota/cooldown and optional scope request |
 | `app/routes/api.creator-earnings.jsx` | Stub kept after creators were removed (2026-12-04): signed-in shoppers get an empty creator list so the old storefront button does not fail |
-| `app/utils/workspace-campaigns.server.js` | Authorized bounded cross-store campaign link creation, per-store proof revalidation, operation retry reuse and completed audits |
+| `app/utils/workspace-campaigns.server.js` | Authorized bounded cross-store campaign link creation (only stores on Pro), per-store proof revalidation, operation retry reuse and completed audits |
+| `app/utils/action-message.server.js` | `asBannerMessage`: a rule the merchant hit (limit, bad value, last owner) returns `{ error }` for the page banner instead of an error page; used by Team, Scheduled reports, Campaigns and Reminders |
 | `app/utils/campaigns.server.js`, `campaigns.js`, `app/routes/app.campaigns.jsx`, `api.campaign.jsx` | Source-label configuration, registered campaign links, seven-day consent-gated owner proofs and assisted-purchase reports |
 | `extensions/theme-extension/assets/campaign.js` | Browser Shopify analytics+marketing permission checks, bounded-wait proof retrieval and consent withdrawal revocation; never sets consent |
 | `app/utils/access.server.js`, `roles.js`, `app/routes/app.team.jsx` | Verified-current-staff role enforcement and protected owner/admin management; Team page: role cards, member list with role chips, add/change form |
@@ -9664,3 +9665,141 @@ version `custom-icon-0effee7`). thedressoutlet.com loads `custom-icon-0effee7` o
 `/pages/wishlist`, but its home page has no wishlist snippet at all (the Wishlist
 Auto-Inject embed does not load there), so product hearts and the product page button
 were not seen on that store. Not yet checked by hand: uploading an icon on a live store.
+
+## 2026-12-10: Whole-app cross-check and tester guide (investigation, no code changed)
+
+**Why:** the owner asked for a check that the admin, storefront and backend all work, and
+for a guide a tester can follow page by page.
+
+**What was checked and how:**
+- `npm test`: 792 tests, 792 pass, 0 fail (designer branch).
+- Live server: `/auth/login` and `/privacy` answer 200; the backend `/api/customization`,
+  `/api/save-count`, `/api/wishlist`, `/api/plan-status` and `/api/lists` answer 400 without a
+  Shopify signature, which is correct.
+- Through the stores' app proxy: `/apps/wishlist/customization` answers 200 on
+  thedressoutlet.co.uk and www.thedressoutlet.com and includes the new fields
+  (`wishlistIcon`, `pdpBtnPosition`, `pdpShowSaveCount`, `customIconEmpty`); `/pages/wishlist`
+  answers 200 on both.
+- Code reading of every admin route and the theme, customer-account, POS and Flow
+  extensions: every `/apps/wishlist/*` call has a matching `api.*` route, every admin link
+  and form intent is handled, every storefront setting comes from `api.customization`.
+- Not done: clicking through the admin or store in a browser, emails, Flow runs, POS,
+  billing. The tester guide covers those.
+
+**Tester guide:** a Claude Docs page "Wishlist Growth — tester guide" (owner's private
+link) with setup steps, about 90 numbered checks (A = admin, S = storefront, C = customer
+account/POS/emails/Flow, P = plans and privacy) and a bug template.
+
+**Problems found, not fixed yet (confirmed in code unless marked):**
+- Collection card heart: filled when any variant of the product is saved, but a click
+  removes only the first/linked variant, so it saves a second variant instead of removing
+  (`wishlistIconInProducts.liquid` ~645 vs ~999).
+- `headerIconColor` defaults to `#ffffff` (schema and `app.customization.jsx`), so the
+  header heart can be invisible on white headers on new installs.
+- Appearance action: `shareBtnOffsetX/Y` use `|| 30`, so 0 saves as 30; toast texts and
+  colours reset to defaults when toasts are off (inputs not rendered); wholesale-only
+  fields reset when switching to Retail; "Your own" with no upload saves Heart silently.
+- Reported by code reading, not re-checked: "Downgrade to Free" has no confirmation;
+  Stores page can create campaign links without Pro; some limits throw an error page
+  (team last owner, 12 schedules, 100 campaigns); retail "hide prices for guests" differs
+  between the wishlist page and the side panel; translated remove error lost and some
+  links lack the locale prefix; "Check item in wishlist" Flow action declares no return
+  value; Flow templates carry one store's MarketingActivity ids.
+
+**Effects:** none. No code, database, deployment or store setting changed.
+
+## 2026-12-10: Fixes for the problems found in the whole-app cross-check (local, designer branch)
+
+**Why:** the owner asked to fix every problem the cross-check found, big and small.
+
+**Storefront (theme extension, needs `shopify app deploy`):**
+- Collection card heart: a filled heart (some size of the product saved) now removes the
+  saved sizes of that product instead of saving another size. `findSavedVariantIds` in
+  `snippets/wishlistIconInProducts.liquid`; one remove request per saved size; a failed
+  request puts back only the sizes not yet removed.
+- The snippet no longer declares page-wide `const` names (`customerId` moved inside its
+  function; unused `getMyshopifyDomain`, `customerTags`, `getCdnBase` removed), so a theme
+  or app with the same names cannot stop it.
+- `window.wishlist_translations` is merged, so the wishlist page's translated "Couldn't
+  remove" message is kept.
+- `blocks/wishlist_page.liquid`: removed an unused style block that read settings the block
+  does not have.
+- `assets/wishlist.js`: after removing the last item the page shows the same empty state as
+  a first visit (checked Shop now link, share button kept); product, quick-view and login
+  links keep the language/market prefix (`storeRoot()`).
+- `assets/experience.js`: guest price hiding applies only to Wholesale stores, the same as
+  the wishlist page; side panel "All saved products" has a Remove button; links keep the
+  language prefix.
+- Not changed: the snippet's own header `/pages/wishlist` link still has no language prefix,
+  and product-page detection inside `#MainContent` was left as is (tightening it hid the
+  button on real Dawn product pages).
+
+**Admin frontend:**
+- Appearance (`app.customization.jsx`): margin 0 is kept (`intOr`); toast texts/colours and
+  wholesale tags/hide-prices are sent as hidden fields while their section is hidden, so
+  they are no longer reset; "Your own" icon without the not-saved image blocks Publish with
+  a message; leaving with unpublished changes asks first (`useBlocker` + browser
+  `beforeunload`); reset texts name "Publish changes"; header heart default is black.
+- Plans & billing (`app.pricing.jsx`): "Downgrade to Free" from a paid plan opens the same
+  confirmation as Cancel Plan; the locked-page banner and roadmap bullets stay when the
+  Shopify billing check fails; a failed cancel shows a banner (`app.cancel.jsx` returns
+  `{ error }` and the plan stays paid).
+- Team, Scheduled reports, Campaigns, Reminders discount: limits and rule errors show as a
+  red banner (`asBannerMessage`); Team "Remove" asks for confirmation.
+- Features: the "Branded shared lists" link shows only to roles that can open Branding.
+- Copy: Reminders points to Storefront → Features "Save guest wishlists"; Scheduled reports
+  says Download CSV / Download Excel. Audit history filter lists campaign and ad actions.
+
+**Backend:**
+- Stores page cross-store campaign links only for stores on Pro (`campaignStores`).
+- Flow "Check Item In Wishlist" (`api.flow.check-wishlist.jsx`) reads the customer from
+  Flow's customer field (`customer_id`, GID or number) and returns
+  `return_value.isInWishlist`; the extension declares `schema.graphql` /
+  `return_type_ref = "WishlistCheckResult"` (needs `shopify app deploy`).
+- Removed the empty `extensions/wishlist-price-drop/template.flow`.
+
+**Database:** `Customization.headerIconColor` default `#ffffff` → `#000000`; migration
+`20261210120000_header_icon_default` (Postgres `ALTER COLUMN ... SET DEFAULT`). Existing
+rows keep their colour. Local SQLite updated with `prisma db push`. Main's Postgres schema
+needs the same one-line default change at release.
+
+**Checks run:** `npm test` 798 / 798 pass (new `tests/storefront-fixes.test.mjs`; updated
+team, cancel, markup and workspace-campaign tests for the new banner/Pro behaviour);
+`npx eslint app tests` clean; `npm run typecheck` clean; `npx prisma validate` valid.
+Not run: clicking through the admin or a store in a browser; Flow with the new return value.
+
+**Still open:** Flow templates carry one store's MarketingActivity ids (merchant picks their
+own email after installing); the `wishlist.variant_ids` customer metafield has no definition
+created by the app (unsure whether needed).
+
+## 2026-12-10: Tester report (08 Dec) checked; two admin counting bugs fixed (local, designer branch)
+
+**Source:** the tester's "Wishlist Testing Report" (13 bugs, BUG-01..BUG-13). Each was checked
+against the code; the owner asked to fix BUG-06 and BUG-02 now.
+
+**BUG-06, Dashboard "Shopper journey" showed 900%.** Each step showed its share of the step
+above. "Viewed a product" counts a product once per visit and only where view tracking is
+on, while saves and cart clicks count every time, so 9 saves ÷ 1 view read as 900%. Now a
+step larger than the one above shows a short reason instead of a percentage ("More than
+product views: views count once per product per visit", or "More than the step above, so
+no percentage is shown"). `app/routes/app.analytics.jsx` (`funnelStepText`). Admin only.
+
+**BUG-02, Customers: an item bought from the wishlist stayed under "Saved items".** Nothing
+connected an order to the saved item. Now a saved item with a wishlist purchase of the same
+variant at or after the time it was saved counts under Bought only: the customer's Saved
+column, the "Items saved" total, the groups that use it, and the drawer's Saved tab.
+`app/utils/customers.server.js` (`boughtAfterSaving`). Admin only: the shopper's own
+wishlist on the store keeps the item; the purchase still needs the wishlist attribution
+(Add to cart from the wishlist page or side panel).
+
+**Other report items (not changed yet):** BUG-04 Search/Clear height and margin
+(`analytics.css` `.rp-clear`, `.rp-table-tools .report-btn`), BUG-07 timeline dot ring
+clipped by `.activity-scroll`, BUG-12 grid/border settings sit under the Collections tab but
+only change the wishlist page, BUG-13 heart under Dawn "Standard" card title overlay are
+real. BUG-05, BUG-08, BUG-09 are counted as events or clicks by design (labels could be
+clearer); BUG-03, BUG-10 and BUG-01 need the tester's exact numbers or steps; BUG-11 is the
+theme's own "Shop Now" button, not the app.
+
+**Checks:** `npm test` 800 / 800 pass (new tests in `tests/customers.test.mjs` and
+`tests/admin-markup.test.mjs`; one customer fixture changed so its purchase is a different
+product); eslint clean on changed files. Not checked in a browser.

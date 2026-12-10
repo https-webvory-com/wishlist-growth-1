@@ -3,14 +3,17 @@ import { useState } from "react";
 import PropTypes from "prop-types";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
+import { canRole } from "../utils/roles.js";
 import styles from "../styles/analytics.css?url";
 export const links = () => [{ rel: "stylesheet", href: styles }];
 
 // Wishlist features (/app/experience): the optional shopper tools the theme embed adds
 // (extensions/theme-extension/assets/experience.js). Colours and labels are Appearance.
 export async function loader({ request }) {
-  const { session } = await authenticate.admin(request);
-  return await db.customization.findUnique({ where: { shop: session.shop } }) || {};
+  const { session, access } = await authenticate.admin(request);
+  const settings = await db.customization.findUnique({ where: { shop: session.shop } }) || {};
+  // Branded lists is an owner/administrator page; other roles do not get a link that would be refused.
+  return { ...settings, canBranding: canRole(access?.role || "legacy", "security.manage") };
 }
 export async function action({ request }) {
   const { session } = await authenticate.admin(request);
@@ -127,10 +130,12 @@ export default function Experience() {
               <div><button type="submit" className="report-btn report-btn--primary" disabled={busy}>Save CSS</button></div>
             </details>
 
-            <section className="table-card rp-card xp-more">
-              <div><strong>Branded shared lists</strong><small>Show shared wishlists with your logo and colour on your own domain.</small></div>
-              <Link className="report-btn" to="/app/branding">Set up →</Link>
-            </section>
+            {settings.canBranding && (
+              <section className="table-card rp-card xp-more">
+                <div><strong>Branded shared lists</strong><small>Show shared wishlists with your logo and colour on your own domain.</small></div>
+                <Link className="report-btn" to="/app/branding">Set up →</Link>
+              </section>
+            )}
           </Form>
 
           <section className="table-card rp-card xp-preview" aria-label="Preview">

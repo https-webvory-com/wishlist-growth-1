@@ -27,5 +27,8 @@ for (const scenario of [
   }, {}, { transform: (source, filename) => filename.endsWith(".jsx") ? ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext } }).outputText : source });
   const run = () => api.action({ request: new Request("https://example.test/app/team", { method: "POST", body: new URLSearchParams({ staffId: "456", intent: scenario.intent || "save", role: scenario.next }) }) });
   if (scenario.status === 200) { assert.equal((await run()).success, true); assert.equal(writes.length, 2); }
-  else { await assert.rejects(run(), error => error.status === scenario.status); assert.equal(writes.length, 0); }
+  // A role without team access is refused outright; a rule inside the form (last owner,
+  // owner-only roles) comes back as a banner message on the page.
+  else if (scenario.actor === "marketing") { await assert.rejects(run(), error => error.status === scenario.status); assert.equal(writes.length, 0); }
+  else { assert.ok((await run()).error); assert.equal(writes.length, 0); }
 });
