@@ -969,6 +969,60 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:bb2d5ad94847d9d957526805469df27ee322fd2b -->
+### Push bb2d5ad: recorded 2026-12-10T05:56:19.083Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/bb2d5ad94847d9d957526805469df27ee322fd2b).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/0effee717220d64171c986dadba9e073f9c33c23...bb2d5ad94847d9d957526805469df27ee322fd2b).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [bb2d5ad](https://github.com/https-webvory-com/wishlist-growth-1/commit/bb2d5ad94847d9d957526805469df27ee322fd2b) Release: cross-check fixes, Dashboard journey share and bought items in Customers
+- [64fea8f](https://github.com/https-webvory-com/wishlist-growth-1/commit/64fea8f71b7382b745868e2d50e0b9c04848dfa2) docs: record custom icon release \[skip ci\]
+- [6208f0c](https://github.com/https-webvory-com/wishlist-growth-1/commit/6208f0cea9a26147e9d88057e75214459130476d) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/api.flow.check-wishlist.jsx](<app/routes/api.flow.check-wishlist.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/routes/app.audit.jsx](<app/routes/app.audit.jsx>).
+- Changed: [app/routes/app.campaigns.jsx](<app/routes/app.campaigns.jsx>).
+- Changed: [app/routes/app.cancel.jsx](<app/routes/app.cancel.jsx>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/routes/app.experience.jsx](<app/routes/app.experience.jsx>).
+- Changed: [app/routes/app.pricing.jsx](<app/routes/app.pricing.jsx>).
+- Changed: [app/routes/app.recovery.jsx](<app/routes/app.recovery.jsx>).
+- Changed: [app/routes/app.report-schedules.jsx](<app/routes/app.report-schedules.jsx>).
+- Changed: [app/routes/app.team.jsx](<app/routes/app.team.jsx>).
+- Added: [app/utils/action-message.server.js](<app/utils/action-message.server.js>).
+- Changed: [app/utils/customers.server.js](<app/utils/customers.server.js>).
+- Changed: [app/utils/workspace-campaigns.server.js](<app/utils/workspace-campaigns.server.js>).
+- Added: [extensions/check-item-in-wishlist/schema.graphql](<extensions/check-item-in-wishlist/schema.graphql>).
+- Changed: [extensions/check-item-in-wishlist/shopify.extension.toml](<extensions/check-item-in-wishlist/shopify.extension.toml>).
+- Changed: [extensions/theme-extension/assets/experience.js](<extensions/theme-extension/assets/experience.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_page.liquid](<extensions/theme-extension/blocks/wishlist_page.liquid>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+- Deleted: extensions/wishlist-price-drop/template.flow (file no longer exists).
+- Added: [prisma/migrations/20261210120000\_header\_icon\_default/migration.sql](<prisma/migrations/20261210120000_header_icon_default/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/billing-and-pages.test.mjs](<tests/billing-and-pages.test.mjs>).
+- Changed: [tests/customers.test.mjs](<tests/customers.test.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+- Changed: [tests/pdp-button-design.test.mjs](<tests/pdp-button-design.test.mjs>).
+- Added: [tests/storefront-fixes.test.mjs](<tests/storefront-fixes.test.mjs>).
+- Changed: [tests/team-management.test.mjs](<tests/team-management.test.mjs>).
+- Changed: [tests/workspace-campaigns.test.mjs](<tests/workspace-campaigns.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:0effee717220d64171c986dadba9e073f9c33c23 -->
 ### Push 0effee7: recorded 2026-12-09T12:21:52.298Z
 
