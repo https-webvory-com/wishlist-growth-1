@@ -11,7 +11,7 @@ const dbPath = path.join(root, "app/db.server.js");
 const jsx = { transform: (source, filename) => filename.endsWith(".jsx") ? ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext } }).outputText : source };
 
 test("design settings keep the original look by default and refuse unknown values", () => {
-  const none = { customIconEmpty: "", customIconFilled: "" };
+  const none = { customIconEmpty: "", customIconFilled: "", pdpExcludeSelector: "" };
   assert.deepEqual(normalizePdpDesign(), { wishlistIcon: "heart", ...none, pdpBtnType: "icon_text", pdpBtnStyle: "solid", pdpBtnPosition: "below", pdpShowSaveCount: false, pdpSaveCountMin: 5 });
   assert.deepEqual(normalizePdpDesign({ wishlistIcon: "star", pdpBtnType: "icon", pdpBtnStyle: "outline", pdpBtnPosition: "right", pdpShowSaveCount: "on", pdpSaveCountMin: "10" }), { wishlistIcon: "star", ...none, pdpBtnType: "icon", pdpBtnStyle: "outline", pdpBtnPosition: "right", pdpShowSaveCount: true, pdpSaveCountMin: 10 });
   assert.equal(normalizePdpDesign({ pdpBtnPosition: "image_bl" }).pdpBtnPosition, "image_bl");
