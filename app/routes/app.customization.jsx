@@ -809,8 +809,28 @@ export default function Customization() {
                           renderArt={(value) => <CornerArt corner={value} color={formState.pdpBtnBgColor || "#000000"} />}
                         />
                         <p className="choice-tip">
-                          On the photo the button is always a round icon, so only the Wishlist icon below applies. If your theme has no product photo area, the button goes below the cart button instead.
+                          On the photo the button is always a round icon, so only the Wishlist icon below applies. The product photo is found automatically on most themes; if none is found, the button goes below the cart button instead.
                         </p>
+                        <div className="premium-field-wrapper">
+                          <label className="premium-label" htmlFor="pdpMediaSelector">Photo area (optional)</label>
+                          <input
+                            type="text"
+                            id="pdpMediaSelector"
+                            name="pdpMediaSelector"
+                            className="premium-text-input"
+                            placeholder=".product-gallery"
+                            maxLength={PDP_EXCLUDE_MAX}
+                            value={formState.pdpMediaSelector || ""}
+                            onChange={(e) => handleFieldChange("pdpMediaSelector", e.target.value)}
+                            aria-describedby="pdpMediaSelector-help"
+                          />
+                          <p className="premium-field-desc" id="pdpMediaSelector-help">
+                            Leave empty. Only if the button does not appear on your product photo, enter the CSS selector of your theme&apos;s photo area here.
+                          </p>
+                          {!selectorIsValid(formState.pdpMediaSelector) && (
+                            <p className="premium-field-desc" role="alert" style={{ color: "#b42318" }}>This is not a valid CSS selector, so the store will ignore it.</p>
+                          )}
+                        </div>
                       </>
                     ) : (
                       <ChoiceCards
@@ -864,6 +884,8 @@ export default function Customization() {
                         <input type="hidden" name="pdpBtnStyle" value={formState.pdpBtnStyle || "solid"} />
                       </>
                     )}
+                    {/* Hidden while "Near cart button" is chosen, but still sent so it is kept. */}
+                    {!onImage && <input type="hidden" name="pdpMediaSelector" value={formState.pdpMediaSelector || ""} />}
                     <ChoiceCards
                       label="Wishlist icon"
                       hint="Used on the product page button, product card hearts and the header."

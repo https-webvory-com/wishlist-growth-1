@@ -106,5 +106,7 @@ export function normalizePdpDesign(data = {}) {
     pdpShowSaveCount: data.pdpShowSaveCount === true || data.pdpShowSaveCount === "on" || data.pdpShowSaveCount === "true",
     pdpSaveCountMin: SAVE_COUNT_MINIMUMS.includes(minimum) ? minimum : 5,
     pdpExcludeSelector: cleanSelector(data.pdpExcludeSelector),
+    // "Photo area (optional)": the theme's product photo box, for themes where it is not found automatically.
+    pdpMediaSelector: cleanSelector(data.pdpMediaSelector),
   };
 }
