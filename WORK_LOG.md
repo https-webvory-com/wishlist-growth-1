@@ -423,7 +423,7 @@ missing session: after 48 hours the store's saved app records are gone.
 | `app/billingPlanText/planLimits.js` | Numeric usage allowances and lifetime/monthly types |
 | `app/utils/billing.server.js` | Reads the explicit test-billing switch |
 | `app/utils/planLimit.server.js` | Resolves plan/overrides (own stores in `FULL_ACCESS_STORES` plus env `FULL_ACCESS_STORES`), plan tier (`shopPlanTier`), counts actions, and enforces integration eligibility (`"pro"` for ads and scheduled reports) |
-| `app/utils/pdp-design.js` | Product page button design options (position, type, style, icon, saved-by count minimum, "Don't show the button inside" selector), their safe defaults and the icon paths; shared by Appearance and `/api/save-count` |
+| `app/utils/pdp-design.js` | Product page button design options (position, type, style, icon, saved-by count minimum, "Don't show the button inside" selector, "Photo area" selector for the on-photo button), their safe defaults and the icon paths; shared by Appearance and `/api/save-count` |
 | `app/utils/plan-tiers.js` | Plan -> Free/Starter/Pro tier and admin page -> required tier; shared by the server gate and the menu |
 | `app/utils/storefront.server.js` | Verifies Shopify app proxy context and derives trusted shop/customer identity |
 | `app/utils/wishlist-rules.js` | Input/identifier rules, bulk-import checks, stock-transition rules |
@@ -9996,3 +9996,48 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   load Swym. The cart-drawer "ADD TO WISHLIST" seen there therefore did not come from this
   app's live snippet unless it was a preview/other theme with the embed on. Not yet checked:
   a cart drawer with add-on products on a theme that has the embed on.
+
+## 2026-12-11: "On product image" works on any theme, plus a merchant "Photo area" selector (local, designer branch)
+
+- Problem: on Wholesale Dress Outlet the merchant published Product page → "On product image"
+  (live setting confirmed as `pdpBtnPosition: "image"`), but the button still sat below Add to
+  cart. The snippet looked for the photo area only inside the nearest box around Add to cart.
+  On this theme (and Dawn-style themes) that box is `<product-info>`, which holds only the text
+  column; the photos (`.product__media-wrapper` / `media-gallery`) sit beside it inside `.product`.
+  No photo area was found, so the button used its "no photos" fallback below the cart button.
+- Before: "On product image" silently fell back below the cart button on these themes.
+  After (works on every store, retail or wholesale, any theme):
+  1. The snippet looks outwards from Add to cart (product-info → .product → section) for a
+     visible, named photo area (list extended with more common theme names), skipping cart
+     drawers; it stops at the theme section.
+  2. If the theme uses names we don't know, it takes the biggest visible photo (at least
+     150×150) in that product section and puts the button on the widest box around it that
+     does not also hold the cart button (the photo column).
+  3. Only a product section with no photo at all falls back below the cart button.
+  0. Before all of this, a merchant-entered "Photo area (optional)" selector is used first
+     (in the product section, then the page). Invalid selectors are ignored.
+- New admin setting: Appearance → Product page → On product image → "Photo area (optional)"
+  (`pdpMediaSelector`, same cleaning and length limit as "Don't show the button inside",
+  with the same invalid-selector warning). Hidden but kept while "Near cart button" is chosen.
+  It is for themes where the photo is a background image/video or sits inside the cart
+  column, so support can fix a store without a code change.
+- Database: `Customization.pdpMediaSelector TEXT NOT NULL DEFAULT ''`, migration
+  `prisma/migrations/20261212120000_pdp_media_selector`. Main's Postgres schema needs the same
+  line added by hand on release.
+- Files: `app/utils/pdp-design.js` (`normalizePdpDesign` returns `pdpMediaSelector`),
+  `app/routes/app.customization.jsx`, `prisma/schema.prisma`, the migration above.
+- Storefront: `extensions/theme-extension/snippets/wishlistIconInProducts.liquid`
+  (`findProductMedia`, `usableBox`).
+- Test: `tests/pdp-exclude.test.mjs` runs the real `findProductMedia` against small element
+  trees: one shaped like the WDO product page, one theme with unknown class names (biggest
+  photo's column), a no-photo/hidden-gallery fallback case, and the merchant selector
+  (wins over named areas, falls through when it matches nothing, ignored when invalid).
+  `tests/pdp-button-design.test.mjs` default design includes `pdpMediaSelector`.
+- Checks run: `npx prisma validate` valid; eslint clean; typecheck clean; `npm test` 806 pass,
+  0 fail; `npm run build` ok. Local `prisma generate` was blocked by a running dev server
+  holding the engine file (EPERM), not by the schema.
+- Other stores' product pages (UK, TDO, KO, IA) could not be fetched for checking: they answer
+  automated requests with a "Verifying your connection" bot check.
+- Not yet done: release (needs `shopify app deploy`) and a check on the live WDO product page
+  while logged in (the theme shows a login button instead of Add to cart to guests, so the
+  wishlist button is only placed for logged-in customers).

@@ -386,12 +386,44 @@
       // Put the product page button next to the theme's add to cart button. Left/right wrap
       // both in a row; if the row is too narrow (no room in the theme), it goes below instead.
       let injectedPdpPosition = null;
-      // The main photo area of the product section that holds this cart button (common
-      // theme containers). Null when the theme has none we know: the button goes below.
-      const PRODUCT_MEDIA_SELECTOR = '.product__media-wrapper, media-gallery, .product-media-container, .product__media-list, .product-single__media, .product__main-photos, .product-gallery, .product__photos, [data-product-media-container], .product-images, .product__images';
+      // The main photo area of the product section that holds this cart button. Works on any
+      // theme: first the photo areas common themes use, then the biggest photo in the section.
+      // Null only when the section has no photo: the button goes below the cart button.
+      const PRODUCT_MEDIA_SELECTOR = '.product__media-wrapper, media-gallery, .product-media-container, .product__media-list, .product-single__media, .product-single__photos, .product__main-photos, .product-gallery, .product__gallery, .product__photos, .product__slides, [data-product-media-container], [data-product-gallery], .product-images, .product__images';
+      const usableBox = (el) => el.getClientRects().length > 0 && !inNoButtonArea(el);
       const findProductMedia = (addBtn) => {
-        const section = addBtn.closest('.shopify-section, section, .product, product-info');
-        return section ? section.querySelector(PRODUCT_MEDIA_SELECTOR) : null;
+        const section = addBtn.closest('.shopify-section') || addBtn.closest('section, main');
+        // 0. The merchant's own "Photo area" selector: in this section first, then the page.
+        const own = String((customConfig && customConfig.pdpMediaSelector) || '').trim();
+        if (own) {
+          try {
+            const pick = (root) => root && Array.from(root.querySelectorAll(own)).find(usableBox);
+            const media = pick(section) || pick(document);
+            if (media) return media;
+          } catch (e) { /* not a valid selector: ignored */ }
+        }
+        // 1. Named photo areas. Look outwards: in Dawn-style themes the nearest box
+        //    (<product-info>) is only the text column; the photos sit beside it.
+        let box = addBtn.closest('product-info, .product, .shopify-section, section');
+        while (box) {
+          const media = Array.from(box.querySelectorAll(PRODUCT_MEDIA_SELECTOR)).find(usableBox);
+          if (media) return media;
+          if (box === section) break;
+          box = box.parentElement && box.parentElement.closest('product-info, .product, .shopify-section, section');
+        }
+        // 2. Any theme: the biggest visible photo in this product section, and the widest box
+        //    around it that does not also hold the cart button (the photo column).
+        if (!section) return null;
+        let best = null, bestArea = 0;
+        section.querySelectorAll('img').forEach(img => {
+          if (!usableBox(img)) return;
+          const r = img.getBoundingClientRect();
+          if (r.width >= 150 && r.height >= 150 && r.width * r.height > bestArea) { best = img; bestArea = r.width * r.height; }
+        });
+        if (!best) return null;
+        let column = best;
+        while (column.parentElement && column.parentElement !== section && !column.parentElement.contains(addBtn)) column = column.parentElement;
+        return column === best ? null : column;
       };
       const placePdpButton = (btn, addBtn, productForm, position) => {
         injectedPdpPosition = position;

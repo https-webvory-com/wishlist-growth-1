@@ -611,6 +611,7 @@ model Customization {
   customIconEmpty             String   @default("")
   customIconFilled            String   @default("")
   pdpExcludeSelector          String   @default("")
+  pdpMediaSelector            String   @default("")
 }
 
 model SavedList {
