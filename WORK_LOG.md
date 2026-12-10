@@ -10148,3 +10148,26 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
 - Not yet done: release (needs `shopify app deploy`) and a check on the live WDO product page
   while logged in (the theme shows a login button instead of Add to cart to guests, so the
   wishlist button is only placed for logged-in customers).
+
+## 2026-12-10: "Photo area" release — extension live, server deploy blocked by AWS access (observed)
+
+- Designer commit `9678eb7` (merged as `aad69a2`); main release commit `1ea7661` (Postgres
+  schema line `pdpMediaSelector String @default("")` added by hand). Release worktree checks:
+  `npm ci`, `prisma validate`, `prisma generate`, eslint, typecheck, `npm test` 806 pass,
+  `npm run build` ok; later `npm run lint` (the CI lint command) also clean.
+- Extensions: `shopify app deploy` released version `photo-area-1ea7661`. Observed live: the
+  Wholesale Dress Outlet product page loads the new snippet (`photo-area-1ea7661`, contains
+  `pdpMediaSelector`). So the on-photo button fix is live on every store using the app.
+- Server: GitHub Actions "Deploy Wishlist #95" (commit `1ea7661`) FAILED at "Configure AWS
+  Credentials": "The security token included in the request is invalid." Lint, typecheck and
+  tests in that run passed. The owner reports the AWS-side user removed this repo's access.
+  Observed: `https://wishlistgrowth.webvory.com` still serves the previous build
+  (`manifest-e5b1d1b6.js`); `/apps/wishlist/customization` has no `pdpMediaSelector` yet.
+- Effect until fixed: the admin "Photo area (optional)" field and the
+  `20261212120000_pdp_media_selector` migration are not live. The storefront treats the
+  missing value as empty, so nothing breaks. Every later push to main will fail the same way.
+- To finish: someone with AWS access creates a new IAM access key for the deploy user, updates
+  the repo secrets `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (Settings → Secrets and
+  variables → Actions), then re-runs the failed jobs of "Deploy Wishlist #95". Then check the
+  manifest changes and `pdpMediaSelector` appears in the customization response.
+- Release worktree removed (node_modules was not a link; main project `.bin` = 111).
