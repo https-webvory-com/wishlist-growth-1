@@ -969,6 +969,35 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:1ea76619d11ec36bfa8290e6e5c983bd5b769067 -->
+### Push 1ea7661: recorded 2026-12-10T11:05:59.782Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/1ea76619d11ec36bfa8290e6e5c983bd5b769067).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/259830cfe7f7de4a83703bd972028af23f75a498...1ea76619d11ec36bfa8290e6e5c983bd5b769067).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [1ea7661](https://github.com/https-webvory-com/wishlist-growth-1/commit/1ea76619d11ec36bfa8290e6e5c983bd5b769067) Release: on-photo wishlist button on any theme; "Photo area" selector
+- [ea1ea0f](https://github.com/https-webvory-com/wishlist-growth-1/commit/ea1ea0fafe433525ffb2c6cfd4566718fe959f82) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/utils/pdp-design.js](<app/utils/pdp-design.js>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+- Added: [prisma/migrations/20261212120000\_pdp\_media\_selector/migration.sql](<prisma/migrations/20261212120000_pdp_media_selector/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/pdp-button-design.test.mjs](<tests/pdp-button-design.test.mjs>).
+- Changed: [tests/pdp-exclude.test.mjs](<tests/pdp-exclude.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:259830cfe7f7de4a83703bd972028af23f75a498 -->
 ### Push 259830c: recorded 2026-12-10T07:43:10.417Z
 
