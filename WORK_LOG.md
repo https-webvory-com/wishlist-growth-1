@@ -969,6 +969,29 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:259830cfe7f7de4a83703bd972028af23f75a498 -->
+### Push 259830c: recorded 2026-12-10T07:43:10.417Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/259830cfe7f7de4a83703bd972028af23f75a498).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/ef2194a6e2cebd8d29a2ca615d86bbbe69e1f263...259830cfe7f7de4a83703bd972028af23f75a498).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [259830c](https://github.com/https-webvory-com/wishlist-growth-1/commit/259830cfe7f7de4a83703bd972028af23f75a498) Merge branch 'main' of https://github.com/https-webvory-com/wishlist-growth-1 into release-cart-exclude
+- [00b9e47](https://github.com/https-webvory-com/wishlist-growth-1/commit/00b9e479b0da9be372418820e9b947536cacf258) docs: record cart-drawer exclusion release \[skip ci\]
+- [a5fe13e](https://github.com/https-webvory-com/wishlist-growth-1/commit/a5fe13ee89f7e4a26f92979a5bd2a67706f8146e) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:ef2194a6e2cebd8d29a2ca615d86bbbe69e1f263 -->
 ### Push ef2194a: recorded 2026-12-10T07:35:10.662Z
 
