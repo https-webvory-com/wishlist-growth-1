@@ -969,6 +969,33 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:9295d0c0e61d7c1f4cc9831216bc8cc0e7af8462 -->
+### Push 9295d0c: recorded 2026-12-10T05:51:02.186Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/9295d0c0e61d7c1f4cc9831216bc8cc0e7af8462).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/6cbfe74c797f6b82c2d8cff3f23a777e8595f5b0...9295d0c0e61d7c1f4cc9831216bc8cc0e7af8462).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [9295d0c](https://github.com/https-webvory-com/wishlist-growth-1/commit/9295d0c0e61d7c1f4cc9831216bc8cc0e7af8462) Merge branch 'designer' of https://github.com/https-webvory-com/wishlist-growth-1 into designer
+- [b18afbe](https://github.com/https-webvory-com/wishlist-growth-1/commit/b18afbe65df2d124624240a07dadc2b4550f1583) Dashboard journey shows no share over 100%; bought wishlist items leave Saved in Customers
+- [1922bb5](https://github.com/https-webvory-com/wishlist-growth-1/commit/1922bb5cebc38b2f42d2a17c788d2ada84bbab3c) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/utils/customers.server.js](<app/utils/customers.server.js>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/customers.test.mjs](<tests/customers.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:6cbfe74c797f6b82c2d8cff3f23a777e8595f5b0 -->
 ### Push 6cbfe74: recorded 2026-12-10T05:31:43.395Z
 
