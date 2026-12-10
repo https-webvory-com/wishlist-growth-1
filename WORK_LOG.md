@@ -970,6 +970,30 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:02a916c0feb5f29cb2e362123c146ba29b04b878 -->
+### Push 02a916c: recorded 2026-12-10T13:48:57.566Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/02a916c0feb5f29cb2e362123c146ba29b04b878).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/16c6464f1667f43334c3ec8b6585448b73b64d5b...02a916c0feb5f29cb2e362123c146ba29b04b878).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [02a916c](https://github.com/https-webvory-com/wishlist-growth-1/commit/02a916c0feb5f29cb2e362123c146ba29b04b878) Serialize shared EC2 deployments and pin release images
+- [feb525c](https://github.com/https-webvory-com/wishlist-growth-1/commit/feb525c2b64c05bae39d59f8c041d047c20ae63a) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [.github/workflows/docker-image.yml](<.github/workflows/docker-image.yml>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Added: [tests/deployment-lock.test.mjs](<tests/deployment-lock.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:16c6464f1667f43334c3ec8b6585448b73b64d5b -->
 ### Push 16c6464: recorded 2026-12-10T13:00:56.198Z
 
