@@ -969,6 +969,36 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:ef2194a6e2cebd8d29a2ca615d86bbbe69e1f263 -->
+### Push ef2194a: recorded 2026-12-10T07:35:10.662Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/ef2194a6e2cebd8d29a2ca615d86bbbe69e1f263).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/d87a329338b75e27e213bb36d6d71ec4ec1c76d8...ef2194a6e2cebd8d29a2ca615d86bbbe69e1f263).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [ef2194a](https://github.com/https-webvory-com/wishlist-growth-1/commit/ef2194a6e2cebd8d29a2ca615d86bbbe69e1f263) Release: no product-page wishlist button in cart drawers; merchant exclude selector
+- [4e9f709](https://github.com/https-webvory-com/wishlist-growth-1/commit/4e9f70905d63be2e33cd0fa528dead0185946fe7) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Changed: [app/utils/pdp-design.js](<app/utils/pdp-design.js>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+- Added: [prisma/migrations/20261211120000\_pdp\_exclude\_selector/migration.sql](<prisma/migrations/20261211120000_pdp_exclude_selector/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/pdp-button-design.test.mjs](<tests/pdp-button-design.test.mjs>).
+- Added: [tests/pdp-exclude.test.mjs](<tests/pdp-exclude.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:d87a329338b75e27e213bb36d6d71ec4ec1c76d8 -->
 ### Push d87a329: recorded 2026-12-10T06:04:58.566Z
 
