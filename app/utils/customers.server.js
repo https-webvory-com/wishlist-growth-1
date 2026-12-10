@@ -55,6 +55,18 @@ async function contactsFor(admin, ids) {
   return contacts;
 }
 
+// Saved items that were bought after they were saved (same wishlist and variant). The admin
+// shows these under Bought, not Saved; the shopper's own wishlist on the store keeps them.
+export function boughtAfterSaving(items, purchases) {
+  const lastBought = new Map();
+  for (const row of purchases) {
+    if (!row?.wishlistId || !row?.variantId) continue;
+    const key = `${row.wishlistId}:${row.variantId}`, time = new Date(row.createdAt).getTime();
+    if (!(lastBought.get(key) >= time)) lastBought.set(key, time);
+  }
+  return new Set(items.filter(item => lastBought.get(`${item.wishlistId}:${item.variantId}`) >= new Date(item.createdAt).getTime()).map(item => `${item.wishlistId}:${item.variantId}`));
+}
+
 export async function loadCustomers(db, admin, shop, params, { groupsEnabled = true, now = new Date() } = {}) {
   const query = readParams(params);
   const [owners, events, bought] = await Promise.all([
@@ -62,8 +74,15 @@ export async function loadCustomers(db, admin, shop, params, { groupsEnabled = t
     db.analytics.findMany({ where: { shop, wishlist: { customerId: { not: null } }, createdAt: { gte: new Date(now.getTime() - 90 * DAY), lte: now } }, orderBy: { createdAt: "desc" }, take: EVENT_LIMIT + 1, select: { wishlistId: true, eventType: true, createdAt: true, netRevenue: true } }),
     db.analytics.groupBy({ by: ["wishlistId"], where: { shop, eventType: "PURCHASE", wishlist: { customerId: { not: null } } }, _count: { _all: true } }),
   ]);
+  // Saved items already bought leave the Saved count (see boughtAfterSaving).
+  const purchaseRows = await db.analytics.findMany({ where: { shop, eventType: "PURCHASE", wishlist: { customerId: { not: null } } }, orderBy: { createdAt: "desc" }, take: EVENT_LIMIT, select: { wishlistId: true, variantId: true, createdAt: true } });
+  const buyerIds = [...new Set(purchaseRows.map(row => row.wishlistId).filter(Boolean))];
+  const boughtItems = buyerIds.length ? boughtAfterSaving(await db.wishlistItem.findMany({ where: { wishlistId: { in: buyerIds }, variantId: { in: [...new Set(purchaseRows.map(row => row.variantId).filter(Boolean))] } }, select: { wishlistId: true, variantId: true, createdAt: true } }), purchaseRows) : new Set();
+  const boughtSaved = new Map();
+  for (const key of boughtItems) { const id = key.slice(0, key.indexOf(":")); boughtSaved.set(id, (boughtSaved.get(id) || 0) + 1); }
   const truncated = owners.length > OWNER_LIMIT || events.length > EVENT_LIMIT;
-  const ownerRows = owners.slice(0, OWNER_LIMIT), eventRows = events.slice(0, EVENT_LIMIT);
+  const ownerRows = owners.slice(0, OWNER_LIMIT).map(row => boughtSaved.has(row.id) ? { ...row, _count: { ...row._count, items: Math.max(0, row._count.items - boughtSaved.get(row.id)) } } : row);
+  const eventRows = events.slice(0, EVENT_LIMIT);
   const lastActive = new Map(), boughtBy = new Map(bought.map(row => [row.wishlistId, row._count._all]));
   for (const event of eventRows) if (!lastActive.has(event.wishlistId)) lastActive.set(event.wishlistId, new Date(event.createdAt).toISOString());
   const updated = new Map(ownerRows.map(row => [row.id, row.updatedAt]));
@@ -121,6 +140,8 @@ async function customerDetail(db, admin, shop, customerId, contact, summary) {
     db.analytics.findMany({ where: { shop, wishlistId: wishlist.id, eventType: "PURCHASE" }, orderBy: { createdAt: "desc" }, take: 100, select: { variantId: true, createdAt: true, netRevenue: true, currency: true } }),
   ]);
   const snapshot = new Map(items.map(item => [item.variantId, item.variantItem || {}]));
+  // An item bought after it was saved shows under Bought only.
+  const stillSaved = items.filter(item => !purchases.some(row => row.variantId === item.variantId && new Date(row.createdAt).getTime() >= new Date(item.createdAt).getTime()));
   const product = (variantId, item = snapshot.get(variantId) || {}) => ({
     title: typeof item.product_title === "string" ? item.product_title : typeof item.title === "string" ? item.title : null,
     variant: item.variant_title && item.variant_title !== "Default Title" ? String(item.variant_title) : null,
@@ -136,7 +157,7 @@ async function customerDetail(db, admin, shop, customerId, contact, summary) {
   } catch { /* snapshot prices stay */ }
   return {
     customerId, name: contact?.name || null, email: contact?.email || null, summary: summary || null, currency: live.currency || null,
-    items: items.map(item => ({ variantId: item.variantId, savedAt: new Date(item.createdAt).toISOString(), ...product(item.variantId), ...(Number.isFinite(live[item.variantId]) ? { price: live[item.variantId] } : {}) })),
+    items: stillSaved.map(item => ({ variantId: item.variantId, savedAt: new Date(item.createdAt).toISOString(), ...product(item.variantId), ...(Number.isFinite(live[item.variantId]) ? { price: live[item.variantId] } : {}) })),
     purchases: purchases.map(row => ({ variantId: row.variantId, at: new Date(row.createdAt).toISOString(), amount: row.netRevenue == null ? null : String(row.netRevenue), currency: row.currency || null, ...product(row.variantId) })),
   };
 }

@@ -180,6 +180,17 @@ function TrendChart({ trend, focus = null }) {
   );
 }
 
+// A step can count more than the one above it, because the steps are counted differently:
+// product views once per product per visit (and only where tracking is on), saves and
+// cart clicks every time. A share over 100% would be meaningless, so say why instead.
+function funnelStepText(index, value, previous, share) {
+  if (share == null) return "— of the step above";
+  if (value <= previous) return `${share}% of the step above`;
+  return index === 1
+    ? "More than product views: views count once per product per visit"
+    : "More than the step above, so no percentage is shown";
+}
+
 function Funnel({ stats }) {
   const steps = [
     ["Viewed a product", stats.totalViews, "#94a3b8"],
@@ -199,7 +210,7 @@ function Funnel({ stats }) {
               <span className="funnel-value">{formatCount(value)}</span>
             </div>
             <div className="funnel-track" aria-hidden="true"><div className="funnel-bar" style={{ width: `${Math.max(2, (value / max) * 100)}%`, background: color }} /></div>
-            {index > 0 && <span className="funnel-step">{fromPrevious == null ? "—" : `${fromPrevious}%`} of the step above</span>}
+            {index > 0 && <span className="funnel-step">{funnelStepText(index, value, steps[index - 1][1], fromPrevious)}</span>}
           </li>
         );
       })}

@@ -368,3 +368,15 @@ test("help and FAQ page shows setup steps and only answers for pages the staff m
   const limited = await renderRoute("app.faq", { pages: ["/app/pricing", "/app/faq"] });
   assert.doesNotMatch(limited, /Shopify POS\?|Open Features|Open Team|Open Appearance/); assert.match(limited, /What plans are there\?/); assert.match(limited, /Can shoppers share their wishlist\?/);
 });
+
+test("shopper journey never shows a share over 100% of the step above", async () => {
+  const html = await renderRoute("app.analytics", {
+    stats: { totalWishlists: 1, guestSessions: 0, conversion: 0, totalViews: 1, totalAdds: 9, totalCarts: 3, totalPurchases: 4 },
+    topProducts: [], recentActivity: [], limitStatus: { used: 9, type: "lifetime", limit: 500 }, revenue: null, roadmapFeaturesEnabled: false,
+    trend: { days: [], truncated: false },
+  });
+  assert.doesNotMatch(html, /900%|133%/);
+  assert.match(html, /More than product views: views count once per product per visit/);
+  assert.match(html, /33% of the step above/); // 3 carts of 9 saves
+  assert.match(html, /More than the step above, so no percentage is shown/); // 4 purchases, 3 carts
+});

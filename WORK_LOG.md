@@ -9853,3 +9853,35 @@ Not run: clicking through the admin or a store in a browser; Flow with the new r
 **Still open:** Flow templates carry one store's MarketingActivity ids (merchant picks their
 own email after installing); the `wishlist.variant_ids` customer metafield has no definition
 created by the app (unsure whether needed).
+
+## 2026-12-10: Tester report (08 Dec) checked; two admin counting bugs fixed (local, designer branch)
+
+**Source:** the tester's "Wishlist Testing Report" (13 bugs, BUG-01..BUG-13). Each was checked
+against the code; the owner asked to fix BUG-06 and BUG-02 now.
+
+**BUG-06, Dashboard "Shopper journey" showed 900%.** Each step showed its share of the step
+above. "Viewed a product" counts a product once per visit and only where view tracking is
+on, while saves and cart clicks count every time, so 9 saves ÷ 1 view read as 900%. Now a
+step larger than the one above shows a short reason instead of a percentage ("More than
+product views: views count once per product per visit", or "More than the step above, so
+no percentage is shown"). `app/routes/app.analytics.jsx` (`funnelStepText`). Admin only.
+
+**BUG-02, Customers: an item bought from the wishlist stayed under "Saved items".** Nothing
+connected an order to the saved item. Now a saved item with a wishlist purchase of the same
+variant at or after the time it was saved counts under Bought only: the customer's Saved
+column, the "Items saved" total, the groups that use it, and the drawer's Saved tab.
+`app/utils/customers.server.js` (`boughtAfterSaving`). Admin only: the shopper's own
+wishlist on the store keeps the item; the purchase still needs the wishlist attribution
+(Add to cart from the wishlist page or side panel).
+
+**Other report items (not changed yet):** BUG-04 Search/Clear height and margin
+(`analytics.css` `.rp-clear`, `.rp-table-tools .report-btn`), BUG-07 timeline dot ring
+clipped by `.activity-scroll`, BUG-12 grid/border settings sit under the Collections tab but
+only change the wishlist page, BUG-13 heart under Dawn "Standard" card title overlay are
+real. BUG-05, BUG-08, BUG-09 are counted as events or clicks by design (labels could be
+clearer); BUG-03, BUG-10 and BUG-01 need the tester's exact numbers or steps; BUG-11 is the
+theme's own "Shop Now" button, not the app.
+
+**Checks:** `npm test` 800 / 800 pass (new tests in `tests/customers.test.mjs` and
+`tests/admin-markup.test.mjs`; one customer fixture changed so its purchase is a different
+product); eslint clean on changed files. Not checked in a browser.

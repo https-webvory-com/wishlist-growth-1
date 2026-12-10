@@ -27,7 +27,7 @@ function fixture({ failContacts = false, searchIds = [] } = {}) {
     },
     analytics: {
       findMany: async query => query.where.eventType === "PURCHASE"
-        ? [{ variantId: "9", createdAt: ago(10), netRevenue: "40.00", currency: "USD" }]
+        ? [{ variantId: "7", createdAt: ago(10), netRevenue: "40.00", currency: "USD" }] // a different product than the saved gown
         : events,
       groupBy: async () => [{ wishlistId: "w1", _count: { _all: 1 } }],
     },
@@ -110,4 +110,24 @@ test("customers page renders groups, rows and the details panel", async () => {
   assert.match(html, /Test 101/); assert.match(html, /role="dialog"/); assert.match(html, /Synthetic gown/); assert.match(html, /shopify:\/\/admin\/customers\/101/);
   const empty = await renderAdmin("app.customers", { ...result, rows: [], total: 0, detail: null, totals: { customers: 0, saved: 0, buyers: 0, readyToBuy: 0 } });
   assert.match(empty, /No wishlist customers yet/); assert.doesNotMatch(empty, /role="dialog"/);
+});
+
+test("an item bought after it was saved moves from Saved to Bought in the list and drawer", async () => {
+  assert.deepEqual([...api.boughtAfterSaving(
+    [{ wishlistId: "w1", variantId: "9", createdAt: ago(20) }, { wishlistId: "w1", variantId: "8", createdAt: ago(2) }],
+    [{ wishlistId: "w1", variantId: "9", createdAt: ago(10) }, { wishlistId: "w1", variantId: "8", createdAt: ago(5) }],
+  )], ["w1:9"]); // size 8 was bought before it was saved again, so it is still saved
+  const { db, admin } = fixture();
+  const original = db.analytics.findMany;
+  db.analytics.findMany = async query => query.where.eventType === "PURCHASE"
+    ? [{ wishlistId: "w1", variantId: "9", createdAt: ago(10), netRevenue: "40.00", currency: "USD" }]
+    : original(query);
+  db.wishlistItem.findMany = async query => query.where.wishlistId?.in
+    ? [{ wishlistId: "w1", variantId: "9", createdAt: ago(20) }]
+    : [{ variantId: "9", createdAt: ago(20), variantItem: { product_title: "Synthetic gown" } }];
+  const result = JSON.parse(JSON.stringify(await api.loadCustomers(db, admin, "fixture.myshopify.com", new URLSearchParams({ customer: "101" }), { now })));
+  assert.equal(result.rows.find(row => row.customerId === "101").saved, 4); // 5 saved, 1 bought
+  assert.equal(result.totals.saved, 7);
+  assert.deepEqual(result.detail.items, []); // the bought gown is not under Saved
+  assert.equal(result.detail.purchases.length, 1);
 });
