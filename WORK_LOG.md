@@ -211,7 +211,7 @@ separate delivery paths; see the deployment section before publishing.
 | Connect to a different database | Runtime `DATABASE_URL` and `app/db.server.js` | Deployment environment, not a hardcoded password in source | Environment/deployment change; verify intended database before migrating |
 | App permissions, proxy mapping, webhook subscriptions | `shopify.app.toml` | Separate staging TOML, backend handlers, server configuration | `shopify app deploy`; reauthorize when Shopify asks |
 | Which API version the server uses | `app/shopify.server.js`, `.graphqlrc.js`, `scripts/check-admin-schema.mjs` | TOML webhook version, queries/mutations, customer-account extension's own version | Backend/config/extension releases as applicable; verify against each API |
-| Build/runtime, deployment, or startup failures | `Dockerfile`, `package.json`, `.github/workflows/docker-image.yml` | Dependency lockfile, Prisma migration output, EC2 startup logs | CI + Docker build + HTTP startup + installed-store verification |
+| Build/runtime, deployment, or startup failures | `Dockerfile`, `package.json`, `.github/workflows/docker-image.yml` | Dependency lockfile, Prisma migration output, EC2 startup logs; shared server lock and run-specific image tags; `tests/deployment-lock.test.mjs` | CI + Docker build + HTTP startup + installed-store verification |
 | Server log volume | `app/shopify.server.js`, runtime request logger, repeated handlers | Docker logging settings in deployment workflow / server configuration | Measure first; changing JS logging alone does not set disk rotation limits |
 
 ### One route can contain both frontend and backend
@@ -388,7 +388,8 @@ missing session: after 48 hours the store's saved app records are gone.
 | `package-lock.json` | Exact resolved package versions; commit it when dependencies change |
 | `Dockerfile` | Builds the production container, prunes development packages, and starts setup/server |
 | `.dockerignore` | Keeps local/generated files and credentials out of the Docker build context |
-| `.github/workflows/docker-image.yml` | Validates a push to `main`, builds/publishes the container, deploys EC2, checks HTTP startup |
+| `.github/workflows/docker-image.yml` | Validates a push to `main`, publishes a run-specific image plus the compatibility `latest` alias, takes the shared EC2 deployment lock, deploys and checks HTTP startup |
+| `tests/deployment-lock.test.mjs` | Linux lock contention, timeout without mutation, release after failure, and run-specific image selection checks |
 | `.github/workflows/update-work-log.yml` | Records branch pushes in the automatic history section and commits the update to that same branch |
 | `scripts/update-work-log.mjs` | Generates the factual push entry; does not invent feature explanations or test results |
 | `shopify.app.toml` | Main Shopify app URL, permissions, app proxy, and webhook subscriptions |
@@ -10116,3 +10117,30 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   variables → Actions), then re-runs the failed jobs of "Deploy Wishlist #95". Then check the
   manifest changes and `pdpMediaSelector` appears in the customization response.
 - Release worktree removed (node_modules was not a link; main project `.bin` = 111).
+
+## 2026-12-10 — Coordinate Wishlist and filter deployments on shared EC2
+
+- Problem: both apps use the same Docker daemon. One deployment could prune shared
+  image data while the other pulled an image; Wishlist failed extracting a layer
+  during overlapping deployments, then succeeded when retried alone.
+- Changed `.github/workflows/docker-image.yml`: acquire the same exclusive lock as
+  the filter app at `/home/ubuntu/.webvory-production-deploy.lock` before ECR login
+  or Docker operations. Hold it through pull, replacement, health check and cleanup.
+  Builds remain independent. A 30-minute lock wait fails before app changes; SSH
+  allows 45 minutes including the wait. Existing repository concurrency remains.
+- Every build now publishes a commit/run/attempt tag. EC2 pulls and runs that exact
+  tag; `latest` remains a compatibility alias rather than the deployment source.
+  After a healthy rollout, cleanup removes unused Wishlist tags only and preserves
+  images referenced by running or stopped containers, avoiding local tag buildup.
+- Added `tests/deployment-lock.test.mjs`. Three targeted tests passed in isolated
+  Linux, including two competing shells, timeout without mutation, and lock release
+  after failure. YAML and shell syntax are checked for both repository workflows.
+  Full validation and deployment will run through normal CI after publication;
+  this entry does not claim installed-store behavior has been reverified.
+- Configuration: both scripts use the existing `ubuntu` user and require `flock`.
+  The lock file is created automatically; never delete it to unlock a deployment.
+  Both repositories must adopt this protocol. Do not rerun old workflow revisions
+  that lack it; manual Docker maintenance must acquire the same lock.
+- Effects: deployment tooling only. Admin frontend, storefront, customer-account
+  extension, backend feature behavior, database schema and external-provider
+  settings are unchanged. Wishlist retains its existing stop/start rollout.

@@ -13,6 +13,7 @@ env:
   AWS_REGION: us-west-1
   ECR_REGISTRY: 450367038243.dkr.ecr.us-west-1.amazonaws.com
   IMAGE_NAME: wishlist
+  IMAGE_TAG: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
 
 jobs:
 
@@ -70,14 +71,16 @@ jobs:
       run: |
         docker tag \
           $IMAGE_NAME:latest \
-          $ECR_REGISTRY/$IMAGE_NAME:latest
+          $ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG
+        docker tag $IMAGE_NAME:latest $ECR_REGISTRY/$IMAGE_NAME:latest
 
 
     # Push image
     - name: Push Image to ECR
       run: |
         docker push \
-          $ECR_REGISTRY/$IMAGE_NAME:latest
+          $ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG
+        docker push $ECR_REGISTRY/$IMAGE_NAME:latest
 
 
 
@@ -93,13 +96,29 @@ jobs:
 
         key: ${{ secrets.EC2_SSH_KEY }}
 
+        command_timeout: 45m
+
         script: |
 
           set -xeuo pipefail
 
+          # Both repositories share one Docker daemon. Never remove this lock file:
+          # unlinking it would let a second deployment lock a different inode.
+          command -v flock >/dev/null || { echo "flock is required; deployment stopped."; exit 1; }
+          exec 9>/home/ubuntu/.webvory-production-deploy.lock
+          echo "Waiting for shared EC2 deployment lock"
+          if ! flock -w 1800 9; then
+            echo "Timed out waiting for shared EC2 deployment lock; no deployment changes made."
+            exit 1
+          fi
+          echo "Acquired shared EC2 deployment lock"
+          # FD 9 stays open through pulls, rollout, health checks, recovery and cleanup.
+          # The kernel releases the lock when the deployment shell exits.
+
           AWS_REGION="us-west-1"
           ECR_REGISTRY="450367038243.dkr.ecr.us-west-1.amazonaws.com"
           IMAGE_NAME="wishlist"
+          IMAGE_TAG="${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}"
 
 
           # Login ECR on EC2
@@ -114,9 +133,9 @@ jobs:
           cd /home/ubuntu/wishlist/wishlist-growth-1
 
 
-          # Pull latest image
+          # Pull this run's image, even if a newer build has updated latest.
           docker pull \
-            $ECR_REGISTRY/$IMAGE_NAME:latest
+            $ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG
 
 
           # Remove old container
@@ -141,7 +160,7 @@ jobs:
             -p 3000:3000 \
             --env-file .env \
             -e APP_ROADMAP_ALL_SHOPS=true \
-            $ECR_REGISTRY/$IMAGE_NAME:latest
+            $ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG
 
           # A started container may still fail migrations or crash before serving HTTP.
           healthy=false
@@ -158,5 +177,13 @@ jobs:
           fi
 
 
-          # Remove unused images
+          # Unique release tags do not become dangling when latest moves. Remove
+          # only this app's unused tags, preserving every container's image.
+          docker image ls --format '{{.Repository}}:{{.Tag}}' "$ECR_REGISTRY/$IMAGE_NAME" | while read -r image_ref; do
+            if [ -z "$(docker ps -aq --filter ancestor="$image_ref")" ]; then
+              docker image rm "$image_ref" || echo "Unused Wishlist image cleanup failed."
+            fi
+          done
+
+          # Remove dangling images while still holding the shared server lock.
           docker image prune -f
