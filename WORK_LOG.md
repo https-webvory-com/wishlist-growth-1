@@ -969,6 +969,57 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:6cbfe74c797f6b82c2d8cff3f23a777e8595f5b0 -->
+### Push 6cbfe74: recorded 2026-12-10T05:31:43.395Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/6cbfe74c797f6b82c2d8cff3f23a777e8595f5b0).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/e29ba4425d995d334178e8d6030fc84ce0ea934a...6cbfe74c797f6b82c2d8cff3f23a777e8595f5b0).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [6cbfe74](https://github.com/https-webvory-com/wishlist-growth-1/commit/6cbfe74c797f6b82c2d8cff3f23a777e8595f5b0) Fix problems found in the whole-app cross-check
+- [2f6d89d](https://github.com/https-webvory-com/wishlist-growth-1/commit/2f6d89dd923aaefe0422c273e776000773eff025) docs: record custom icon release \[skip ci\]
+- [fd3769a](https://github.com/https-webvory-com/wishlist-growth-1/commit/fd3769a88d915cb9802677aed46240d473c392d4) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/api.flow.check-wishlist.jsx](<app/routes/api.flow.check-wishlist.jsx>).
+- Changed: [app/routes/app.audit.jsx](<app/routes/app.audit.jsx>).
+- Changed: [app/routes/app.campaigns.jsx](<app/routes/app.campaigns.jsx>).
+- Changed: [app/routes/app.cancel.jsx](<app/routes/app.cancel.jsx>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/routes/app.experience.jsx](<app/routes/app.experience.jsx>).
+- Changed: [app/routes/app.pricing.jsx](<app/routes/app.pricing.jsx>).
+- Changed: [app/routes/app.recovery.jsx](<app/routes/app.recovery.jsx>).
+- Changed: [app/routes/app.report-schedules.jsx](<app/routes/app.report-schedules.jsx>).
+- Changed: [app/routes/app.team.jsx](<app/routes/app.team.jsx>).
+- Added: [app/utils/action-message.server.js](<app/utils/action-message.server.js>).
+- Changed: [app/utils/workspace-campaigns.server.js](<app/utils/workspace-campaigns.server.js>).
+- Added: [extensions/check-item-in-wishlist/schema.graphql](<extensions/check-item-in-wishlist/schema.graphql>).
+- Changed: [extensions/check-item-in-wishlist/shopify.extension.toml](<extensions/check-item-in-wishlist/shopify.extension.toml>).
+- Changed: [extensions/theme-extension/assets/experience.js](<extensions/theme-extension/assets/experience.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [extensions/theme-extension/blocks/wishlist\_page.liquid](<extensions/theme-extension/blocks/wishlist_page.liquid>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+- Deleted: extensions/wishlist-price-drop/template.flow (file no longer exists).
+- Added: [prisma/migrations/20261210120000\_header\_icon\_default/migration.sql](<prisma/migrations/20261210120000_header_icon_default/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+- Changed: [tests/billing-and-pages.test.mjs](<tests/billing-and-pages.test.mjs>).
+- Changed: [tests/helpers/render-admin.mjs](<tests/helpers/render-admin.mjs>).
+- Changed: [tests/pdp-button-design.test.mjs](<tests/pdp-button-design.test.mjs>).
+- Added: [tests/storefront-fixes.test.mjs](<tests/storefront-fixes.test.mjs>).
+- Changed: [tests/team-management.test.mjs](<tests/team-management.test.mjs>).
+- Changed: [tests/workspace-campaigns.test.mjs](<tests/workspace-campaigns.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:e29ba4425d995d334178e8d6030fc84ce0ea934a -->
 ### Push e29ba44: recorded 2026-12-09T12:18:36.131Z
 
