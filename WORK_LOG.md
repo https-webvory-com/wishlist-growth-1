@@ -10224,3 +10224,19 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   variables → Actions), then re-runs the failed jobs of "Deploy Wishlist #95". Then check the
   manifest changes and `pdpMediaSelector` appears in the customization response.
 - Release worktree removed (node_modules was not a link; main project `.bin` = 111).
+
+## 2026-12-11: "Photo area" release — server deploy finished (observed)
+
+- After the AWS access was restored, the repo secrets were updated outside this session.
+  "Deploy Wishlist #96" (empty trigger commit `16c6464` on main) then passed AWS login, ECR
+  login, image build and ECR push, but failed at "Deploy EC2" (SSH step, 2 s). That was fixed
+  and re-run outside this session; the exact EC2 cause was not seen here.
+- Lesson: commit `88cc35f` mentioned "[skip ci]" inside its message body, so GitHub ran no
+  workflow for it. Never write that text in a commit message that is meant to deploy.
+- Observed live on 2026-12-11: `https://wishlistgrowth.webvory.com/auth/login` answers 200 with
+  `manifest-583cca6d.js` (was `manifest-e5b1d1b6.js`); the Appearance bundle
+  `app.customization-*.js` contains "Photo area (optional)" and `pdpMediaSelector`; the Wholesale
+  Dress Outlet proxy `/apps/wishlist/customization` now returns `"pdpMediaSelector":""`, so the
+  `20261212120000_pdp_media_selector` migration ran on production.
+- Together with the extension version `photo-area-1ea7661` (live since 2026-12-10), the change
+  is fully live. Not yet checked: the button on the photo of a logged-in WDO product page.
