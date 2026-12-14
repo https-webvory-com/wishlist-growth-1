@@ -829,6 +829,12 @@
     return encodeURIComponent(String(value || "")).replaceAll("'", "%27");
   }
 
+  // Link to the exact variant the shopper saved, so the product page opens on it.
+  function productUrl(handle, variantId) {
+    const base = `${storeRoot()}products/${encodeHandle(handle)}`;
+    return /^\d+$/.test(String(variantId || "")) ? `${base}?variant=${variantId}` : base;
+  }
+
   function renderWishlist(items) {
     items = (items || []).filter(item => /^\d+$/.test(String(item.variantId)));
     const container = document.getElementById("wishlist-grid-container");
@@ -947,7 +953,7 @@
                       buttonHtml = `
               <button class="wishlist__add-to-cart" 
                   style="background: ${customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
-                  onclick="window.location.href='${storeRoot()}products/${encodeHandle(data.product_handle)}'">
+                  onclick="window.location.href='${productUrl(data.product_handle, item.variantId)}'">
                   Quick View
               </button>
             `;
@@ -964,7 +970,7 @@
                     const variantTitle = data.title || data.variant_title;
                     const removeLabel = `Remove ${[data.product_title || "item", variantTitle !== "Default Title" && variantTitle].filter(Boolean).join(" — ")} from wishlist`;
                     return `
-                        <div class="wishlist__item" data-variant-id="${item.variantId}" style="cursor: pointer;" onclick="if(!event.target.closest('button') && !event.target.closest('a')) window.location.href='${storeRoot()}products/${encodeHandle(data.product_handle)}'">
+                        <div class="wishlist__item" data-variant-id="${item.variantId}" style="cursor: pointer;" onclick="if(!event.target.closest('button') && !event.target.closest('a')) window.location.href='${productUrl(data.product_handle, item.variantId)}'">
                             <button type="button" class="wishlist__remove-btn" aria-label="${escapeHtml(removeLabel)}" onclick="removeFromWishlist('${item.variantId}')" style="color: ${customConfig.wishlistPageRemoveIconColor}">
                                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                             </button>
@@ -973,7 +979,7 @@
                                 <img src="${escapeHtml(imgSrc)}" class="wishlist__image" alt="${escapeHtml(data.product_title)}" width="600" height="900" loading="lazy">
                             </div>
                             <div class="wishlist__content">
-                                <a href="${storeRoot()}products/${encodeHandle(data.product_handle)}" class="wishlist__title">${escapeHtml(data.product_title)}</a>
+                                <a href="${productUrl(data.product_handle, item.variantId)}" class="wishlist__title">${escapeHtml(data.product_title)}</a>
                                 <p class="wishlist__variant-title">${escapeHtml(data.title !== "Default Title" ? data.title : "")}</p>
                                 <div class="wishlist__price-wrapper" style="margin-bottom: 10px;">
                                     ${customConfig.storeType === "wholesale" && customConfig.hidePriceGuest && !CUSTOMER_ID ? "" : item.price_html_override ? item.price_html_override : `<div class="wishlist__price"><span class="wishlist__price--current">${formatPrice(price)}</span>${isDiscounted ? `<s class="wishlist__price--compare" style="margin-left: 8px; color: #888; text-decoration: line-through; font-size: 0.9em;">${formatPrice(compareAtPrice)}</s>` : ""}</div>`}

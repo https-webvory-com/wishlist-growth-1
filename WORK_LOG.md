@@ -171,7 +171,7 @@ separate delivery paths; see the deployment section before publishing.
 | Product-page Add to Wishlist button | Same snippet | Selected-variant detection and `getCurrentlySelectedVariantId` | Extension release; change size/color before saving |
 | Header heart, count badge, and wishlist-page navigation | Same snippet, especially `createWishlistLink`, `injectHeaderIcon`, and `updateUI` | `api.handle.wishlist.page.jsx` provisions the fixed wishlist page | Extension release; click the header icon and refresh after saving/removing |
 | What happens when a product heart is clicked | Same snippet's delegated click handler | `/api/wishlist` backend must accept the request | Extension release for browser behavior; backend release too if server behavior changes |
-| Wishlist page cards, price rendering, Remove, Share, or Add to Cart | `extensions/theme-extension/assets/wishlist.js` | Named removal with retry alerts/in-flight guarding, share dialog/manual-copy fallback, covered floating-share relocation, batched import and retryable loading errors; `wishlist.css` styles the controls | Extension release; test keyboard/mobile, overlay conflicts, import limits, request failure and cart actions |
+| Wishlist page cards, product links (open the saved variant via `productUrl`), price rendering, Remove, Share, or Add to Cart | `extensions/theme-extension/assets/wishlist.js` | Named removal with retry alerts/in-flight guarding, share dialog/manual-copy fallback, covered floating-share relocation, batched import and retryable loading errors; `wishlist.css` styles the controls | Extension release; test keyboard/mobile, overlay conflicts, import limits, request failure and cart actions |
 | Named/gift lists, privacy, channel sharing, comparison, recently viewed, cart save-for-later | `extensions/theme-extension/assets/experience.js`, `experience.css`, `app/routes/api.lists.jsx`, `app/utils/saved-lists.server.js` | SavedList/Entry relations, canonical wishlist merge and removal, experience preferences | Migrate; backend + extension releases; cross-customer/store isolation, link revocation, cart failure handling |
 | Purchase-aware registry quantities | `app/utils/gifts.server.js`, `experience.js`, `api.lists.jsx`, signed order handlers | GiftOrder/GiftPurchase, exact registry-entry/variant marker, privacy order IDs | Migrate/release; paid/refund/stale/conflicting states; concurrent checkouts are not reservations |
 | Optional product recommendations | `app/routes/api.recommendations.jsx`, `app/utils/recommendations.js`, `experience.js` | Opt-in Experience setting; Shopify related/complementary recommendations; aggregate threshold | Migrate/release backend/theme; sold-out exclusion, shop identity, no peer data exposure |
@@ -10184,3 +10184,20 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   `20261212120000_pdp_media_selector` migration ran on production.
 - Together with the extension version `photo-area-1ea7661` (live since 2026-12-10), the change
   is fully live. Not yet checked: the button on the photo of a logged-in WDO product page.
+
+## 2026-12-14: Wishlist page product links open the saved variant (local, designer branch)
+
+- Problem: on the storefront wishlist page, clicking a product (card, title or the wholesale
+  "Quick View" button) opened `/products/<handle>` without a variant, so the product page
+  showed the default variant instead of the size/colour the shopper had saved.
+- Change (storefront only): new helper `productUrl(handle, variantId)` in
+  `extensions/theme-extension/assets/wishlist.js` builds
+  `/products/<handle>?variant=<saved variant id>` (Markets root kept via `storeRoot()`). It is
+  used by the card click, the title link and "Quick View". A non-numeric variant id falls back
+  to the plain product link.
+- Not affected: admin frontend, customer-account extension, backend, database and external
+  services. The comparison drawer in `experience.js` already linked with `?variant=`.
+- Checks run: `node --check` on wishlist.js; `node --experimental-vm-modules --test` on
+  storefront-fixes, storefront-removal, wishlist-failures and review-fixes: 43 pass, 0 fail.
+  Not yet checked in a real browser on an installed store.
+- To go live: extension release (`shopify app deploy`); no migration or configuration.
