@@ -10201,3 +10201,22 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   storefront-fixes, storefront-removal, wishlist-failures and review-fixes: 43 pass, 0 fail.
   Not yet checked in a real browser on an installed store.
 - To go live: extension release (`shopify app deploy`); no migration or configuration.
+
+## 2026-12-14: Variant links on the wishlist page released (observed)
+
+- Designer commit `da1d65b`, cherry-picked to main as `cc69a06` (not a full merge, because
+  main keeps its own Postgres schema, `shopify.app.toml` and workflows). Checks in a clean
+  release worktree: `npm ci`, Postgres `prisma validate` and `prisma generate` (with a dummy
+  `DATABASE_URL`), eslint, typecheck, `npm test` 809 tests (one migration test first failed only
+  because the Prisma client was not yet generated; passed after generate), `npm run build` ok.
+- Shopify: `shopify app deploy --allow-updates` released `variant-link-cc69a06` (active). The
+  Shopify CLI 5.2.4 no longer accepts `--force`; use `--allow-updates`.
+- Observed live: the wishlist pages of www.thedressoutlet.com and www.thedressoutlet.co.uk load
+  `.../variant-link-cc69a06/assets/wishlist.js`, and that file has the three
+  `productUrl(data.product_handle, item.variantId)` links.
+- Server: the push to main starts "Deploy Wishlist"; its result was not seen here (no `gh` on
+  this machine). The change is storefront-only, so the storefront fix does not depend on it.
+  `https://wishlistgrowth.webvory.com/auth/login` answered 200.
+- Not yet checked: clicking a saved item as a shopper and seeing the saved variant selected.
+- Release worktree removed; its `node_modules` was a real folder, not a link. Main project
+  `.bin` = 111 and `prisma` present.
