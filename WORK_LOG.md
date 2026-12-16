@@ -120,7 +120,7 @@ separate delivery paths; see the deployment section before publishing.
 | Sales forecasts (removed 2026-12-04) | Code deleted; leftover `ForecastJob`/`ForecastSeries`/`ForecastOrderSeen` rows are cleared by `scripts/scheduled-jobs.mjs` 7 days after request and on uninstall/erasure (`app/utils/privacy.server.js`) | Prisma models and migrations kept (schema is never released from designer) | Restore from git history before 2026-12-04 if ever needed |
 | Intent insights (removed 2026-12-04) | Code deleted (`app.insights.jsx`, `intent-model.js`) | No database tables of its own | Restore from git history before 2026-12-04 if ever needed |
 | Scheduled report links and automatic jobs | `app/routes/app.report-schedules.jsx`, `app/utils/report-schedules.server.js`, `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | ReportSchedule, internal.jobs route, wishlist-report-ready Flow extension, Docker start command | Migrate/release backend/extensions; publish staff Flow workflow; verify actual delivery |
-| Mobile drawer, launcher, sticky controls, custom CSS | `app/routes/app.experience.jsx`, `extensions/theme-extension/assets/experience.js`, `experience.css` | New Customization fields and theme embed/page blocks | Migrate, release backend and theme extension; desktop/mobile browser checks |
+| Mobile drawer, launcher, sticky controls, custom CSS (side panel opens from the header heart icon and the floating button; the two switches are independent since 2026-12-16) | `app/routes/app.experience.jsx`, `extensions/theme-extension/assets/experience.js`, `experience.css` | New Customization fields and theme embed/page blocks | Migrate, release backend and theme extension; desktop/mobile browser checks |
 | Reminders page (menu name since 2026-12-07; was Recovery): sequence, provider, credentials, queue and the 3-day discount | `app/routes/app.recovery.jsx` (screen, Reminders CSS block in `app/styles/analytics.css`), `app/utils/recovery.server.js`, `email.server.js`, `brevo-config.server.js`, `recovery-schedule.js` | `RecoveryJob`, `EmailPreference`, Settings, `internal.recovery.jsx`, `scripts/run-recovery.mjs` | Migrate/release backend; configure worker and provider; verify consent, suppression, unsubscribe, and actual test inbox delivery |
 | Optional Mailchimp/Omnisend reminders | `app/utils/recovery-providers.server.js`, `app/routes/app.recovery.jsx`, `app/utils/recovery.server.js` | Secret Settings fields, provider membership/consent lookup, selected provider automation and job retry status | Apply recovery_providers migration; configure accounts later, publish automation, verify live subscription suppression and delivery |
 | Optional SMS recovery | `app/utils/sms.server.js`, `app/utils/credential-vault.server.js`, `app/routes/app.recovery.jsx`, `app/utils/recovery.server.js` | Twilio sender, encrypted token, channel-specific Shopify consent, existing queue; SMS replaces email recovery | Apply sms_recovery migration; configure server encryption and sender later; verify sender registration, consent, STOP and delivery on a test account |
@@ -540,8 +540,8 @@ missing session: after 48 hours the store's saved app records are gone.
 | `app/routes/internal.recovery.jsx` | Installed-shop, secret-authenticated cron endpoint; rejects missing/short secrets |
 | `scripts/run-recovery.mjs` | Runs one bounded recovery batch through the HTTPS cron endpoint |
 | `scripts/seed-demo.mjs` (`npm run seed:demo`) | Local-only demo data for designing admin screens: wishlists, items, view/add/cart/purchase/remove events, campaigns, creators, alerts, audit entries, schedules and a data request. Refuses any non-SQLite `DATABASE_URL`; every row id starts with `demo_`; `--reset` removes only those rows; `--size=small/medium/large` |
-| `extensions/theme-extension/assets/experience.js` | DOM-safe named/gift-list dialog, channel links, comparison, recent views, cart save-for-later, and view tracking |
-| `extensions/theme-extension/assets/experience.css` | Theme-variable-based drawer/controls and mobile sticky-button styles |
+| `extensions/theme-extension/assets/experience.js` | Floating "Wishlist" launcher (with saved count) and the side panel: product cards (image, price, stock, add to cart, remove), list tabs, new-list form, list settings, comparison, recent views, suggestions, guest capture, cart save-for-later and view tracking. All shopper/product text is set with textContent; only fixed app SVG icons use innerHTML |
+| `extensions/theme-extension/assets/experience.css` | Side panel, launcher, guest dialog and cart section styles. Brand colour comes from Appearance (`--wg-accent`, falling back to the wishlist page button colours); slide-in/out, card and skeleton animations switch off with reduced motion |
 
 ### Every route and its URL
 
@@ -10220,3 +10220,76 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
 - Not yet checked: clicking a saved item as a shopper and seeing the saved variant selected.
 - Release worktree removed; its `node_modules` was a real folder, not a link. Main project
   `.bin` = 111 and `prisma` present.
+
+## 2026-12-16: Side panel redesign (local, designer branch)
+
+- Problem: with "Floating wishlist button" and "Open as a side panel" on (Wishlist features),
+  the panel opened as plain HTML: a "Close" button, a dropdown, a bare form and the text "No
+  saved products in this list yet." Saved products showed only a title link, no photo or price.
+- Storefront change (`extensions/theme-extension/assets/experience.js`, `experience.css`):
+  - Header with heart mark, "My Wishlist", saved count and a round close button. The panel
+    slides in from the right, the page behind is dimmed/blurred and stops scrolling, and a
+    click on the dimmed area, Escape or "Continue shopping" closes it.
+  - Lists become tabs ("All saved" plus each list, with counts); "New list" opens the create
+    form. A selected list shows its type and Private/Public, with rename, privacy, share links,
+    replace link and delete inside "List settings".
+  - Product cards: photo (Shopify CDN thumbnail of the saved image), title, variant, Markets
+    price with sale price, In stock / Out of stock, "Add to cart" and a remove icon. Compare,
+    "Add to list" and registry quantity sit under "More options".
+  - Loading shows skeleton cards; empty wishlist/list shows a friendly empty state with
+    "Start shopping" or "View all saved"; messages appear as a short toast; sticky footer with
+    "View full wishlist" and "Continue shopping".
+  - Launcher: heart icon, "Wishlist" and a saved-count bubble (from the same
+    `shopify_wishlist` browser cache as the header counter); icon-only on phones.
+  - Colours follow the merchant's Appearance button colours; theme font is inherited.
+- Behaviour kept: every action calls the same endpoints as before (lists, remove, cart add with
+  campaign/registry properties, push, ad consent, guest capture). Wholesale login/price rules
+  are unchanged. Not affected: admin frontend, customer-account extension, backend, database,
+  external services.
+- Checks run: `node --check` on experience.js; `npm test` 806 pass, 0 fail. Headless Chrome
+  screenshots on the local fixture server (`node --experimental-vm-modules
+  tests/preview-roadmap.mjs`) at 1440 px and 390 px: panel, create list, "More options",
+  empty list, prices and photos via the real loader. Not yet checked on an installed store.
+- Note: `tests/preview-roadmap.mjs` needs `--experimental-vm-modules`, like `npm test`.
+- Follow-up (same day, designer feedback): shadows made light and simple. Panel edge, toast,
+  launcher and guest dialog use small soft shadows; cards no longer get a shadow on hover (only
+  a slightly darker border); primary buttons fade a little on hover instead of a glow.
+- Fix (same day): "Add to cart" from the side panel added the item but the header cart icon only
+  changed after a page refresh, because the panel only sent a `cart:refresh` event that Dawn-style
+  themes do not listen to. Now the add request also asks Shopify for the `cart-icon-bubble` and
+  `cart-drawer` sections and puts the new HTML into `#cart-icon-bubble` and `#CartDrawer`
+  (the drawer is not opened over the panel). It then reads `/cart.js` (count fallback for other
+  themes, cart drawer `is-empty` class), sends `cart:refresh`, `cart:updated`, `cart:change`
+  and, when the theme has it, Dawn's `publish(PUB_SUB_EVENTS.cartUpdate)`. Order properties
+  (wishlist, campaign, registry) are unchanged. Checked in headless Chrome with a Dawn-style
+  header on the local fixture: badge changed to the new count, drawer content replaced,
+  `is-empty` removed, events sent; `npm test` 806 pass. Not yet checked on the installed store.
+- Follow-up (same day): the panel's cart button now toggles like the wishlist page. When the
+  panel opens it reads `/cart.js` along with the wishlist; a saved variant already in the cart
+  shows an "In your cart" tag and a "Remove from cart" button (white, turns red on hover). Remove
+  sets every cart line of that variant to 0 through `/cart/change.js` by line key (same
+  section refresh of the header icon/drawer as add); if it fails, the panel re-reads the cart.
+  Sold-out or filled registry items stay locked after a remove (`button()` now keeps
+  `data-locked` buttons disabled). The whole card fades only while the wishlist/list remove
+  icon is working (explicit `is-removing` class), not during add to cart. Checked in headless
+  Chrome with a simulated cart: Add to cart -> "Remove from cart" + tag + badge 1 -> remove ->
+  "Add to cart" + badge 0; `npm test` 806 pass. Not yet checked on the installed store.
+- Follow-up (same day): "Open as a side panel" no longer needs "Floating wishlist button".
+  - Storefront (`experience.js`): with the side panel on, a click on the header heart icon
+    (`.header__icon--wishlist`, or a theme link to `/pages/wishlist` inside the header) opens
+    the panel instead of the wishlist page. It runs in the capture phase so the heart icon's own
+    navigation handler does not fire. Not intercepted: new-tab/modified clicks, shared-list
+    links (`list_token`), and the wishlist page itself. The floating button, if on, also opens
+    the panel. Side panel off: both go to the wishlist page as before.
+  - The panel's "View full wishlist" link first calls `/apps/wishlist/handle/wishlist/page`
+    (same as the header heart) so the page exists, then opens it.
+  - Admin (`app/routes/app.experience.jsx`, `app/styles/analytics.css`): the "Turn on Floating
+    wishlist button first" rule and `NEEDS_LABEL` are removed; new switch text; preview shows
+    the panel whenever the side panel is on and marks the header heart in blue.
+    `tests/admin-markup.test.mjs` now checks panel-only preview.
+  - `experience.js` declares the optional Dawn globals `publish`/`PUB_SUB_EVENTS` for eslint.
+  - Checks: `npm test` 806 pass; eslint clean on the changed files; headless Chrome on the
+    fixture with a header heart link: click opened the panel, URL unchanged, the icon's own
+    handler did not run; footer link went to `/pages/wishlist`. Not yet checked on the store.
+  - Release: backend deploy (admin page) + extension release. No migration.
+- To go live: extension release (`shopify app deploy`) and, for the admin switch change, a backend deploy; no migration.

@@ -169,7 +169,8 @@ test("new admin screens reuse the existing design classes and named controls", a
   const experience = await renderRoute("app.experience", { floatingLauncher: true, canBranding: true });
   assert.match(experience, /class="analytics-dashboard rp-page"/); assert.match(experience, /id="wishlist-custom-css"/); assert.match(experience, /name="floatingLauncher"/);
   assert.match(experience, /role="switch" id="xp-floatingLauncher" name="floatingLauncher" checked=""/); assert.match(experience, /1 of 6 on/); assert.match(experience, /name="listToolsEnabled"\/>/); // off by default
-  assert.doesNotMatch(experience, /first\./); assert.match(await renderRoute("app.experience", {}), /Turn on “Floating wishlist button” first\./); assert.match(experience, /href="\/app\/branding"/); assert.doesNotMatch(await renderRoute("app.experience", {}), /href="\/app\/branding"/); // only roles that can open it
+  assert.doesNotMatch(experience, /first\./); assert.doesNotMatch(await renderRoute("app.experience", {}), /Turn on “Floating wishlist button” first\./); // side panel works without the floating button
+  const panelOnly = await renderRoute("app.experience", { wishlistDrawer: true }); assert.match(panelOnly, /class="xp-panel"/); assert.match(panelOnly, /xp-head-heart is-panel/); assert.doesNotMatch(panelOnly, /class="xp-launcher/); assert.match(experience, /href="\/app\/branding"/); assert.doesNotMatch(await renderRoute("app.experience", {}), /href="\/app\/branding"/); // only roles that can open it
   assert.match(experience, /class="xp-launcher"/); assert.doesNotMatch(experience, /class="xp-panel"/); // preview follows the switches
   const recovery = await renderRoute("app.recovery", { enabled: false, connected: false, jobs: [] });
   assert.match(recovery, /class="analytics-dashboard rp-page"/); assert.match(recovery, /name="enabled"/); assert.match(recovery, /1 hour, 24 hours, 3 days, and 7 days/);

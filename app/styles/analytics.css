@@ -3646,6 +3646,7 @@ a.rp-pill { text-decoration: none; }
 .xp-store-page i { font-style: normal; }
 .xp-store-head { display: flex; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9; font-size: 0.72rem; letter-spacing: 0.12em; color: #0f172a; }
 .xp-store-head i { letter-spacing: 0; color: #db2777; }
+.xp-store-head .xp-head-heart.is-panel { padding: 1px 7px; border-radius: 999px; background: #e0f2fe; color: #0369a1; } /* header heart opens the side panel */
 .xp-product { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
 .xp-store.is-phone .xp-product { grid-template-columns: 1fr; }
 .xp-product-img { height: 150px; border-radius: 8px; background: linear-gradient(135deg, #eef2ff, #fdf2f8); }
