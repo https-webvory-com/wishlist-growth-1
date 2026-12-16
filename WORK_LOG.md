@@ -10351,3 +10351,18 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
 - To finish: the GitHub account owner fixes billing, then re-runs "Deploy Wishlist #99" (or
   pushes an empty commit to main without the skip-ci marker in its message).
 - Not yet checked: the panel, cart toggle and header-icon click as a shopper on the live store.
+
+## 2026-12-16: Side panel release — server deploy finished (observed)
+
+- The repository was made public by the team (outside this session); GitHub then ran jobs
+  again. An empty commit `d465bda` on main (no skip-ci marker) started "Deploy Wishlist #100"
+  (https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/49777808210): every
+  step passed, including Validate, Build/Push Image to ECR and Deploy EC2.
+- Observed live: `https://wishlistgrowth.webvory.com/auth/login` answers with
+  `manifest-45d5292c.js` (was `manifest-583cca6d.js`); its Features bundle
+  `app.experience-CY4-wkp3.js` contains the new side panel text ("The heart icon in your
+  header...") and no "Turn on ... first." note.
+- With extension version `side-panel-7c35ff9` (live since earlier today) the whole change is
+  live. Not yet checked as a shopper/merchant in a browser on the live store and admin.
+- Note: the repository is now public, so this guide, the code and the git history can be read
+  by anyone. Keep secrets and customer data out of it, as before.
