@@ -25,16 +25,15 @@ export async function action({ request }) {
   return { success: true };
 }
 
-// Each switch, what shoppers see, and which switch it needs first.
+// Each switch and what shoppers see.
 const FEATURES = [
   { name: "floatingLauncher", color: "#e11d48", icon: "heart", title: "Floating wishlist button", text: "A “♡ Wishlist” button in the corner of every page, so shoppers always find their saved products." },
-  { name: "wishlistDrawer", color: "#0284c7", icon: "panel", title: "Open as a side panel", text: "The floating button opens the wishlist in a panel on the same page, instead of going to the wishlist page.", needs: "floatingLauncher" },
+  { name: "wishlistDrawer", color: "#0284c7", icon: "panel", title: "Open as a side panel", text: "The heart icon in your header, and the floating button if it is on, open the wishlist in a panel on the same page instead of going to the wishlist page. The panel links to the full wishlist page." },
   { name: "recommendationsEnabled", color: "#d97706", icon: "sparkle", title: "Product suggestions", text: "Shows “saved together” and related products under the shopper’s list in the wishlist panel." },
   { name: "stickyMobile", color: "#0d9488", icon: "phone", title: "Sticky button on phones", text: "Keeps the Add to wishlist button on screen while shoppers scroll a product page on a phone." },
   { name: "guestCaptureEnabled", color: "#7c3aed", icon: "mail", title: "Save guest wishlists", text: "After a guest saves a product, offers email updates and sign-in so the list is not lost." },
   { name: "listToolsEnabled", color: "#059669", icon: "lists", title: "Lists, gift registries & compare", text: "A “Manage lists, gifts & compare” button on the wishlist page: named lists (wedding, birthday, gift ideas), public registry links and product compare. Off keeps the wishlist page simple." },
 ];
-const NEEDS_LABEL = { floatingLauncher: "Floating wishlist button" };
 // Where in the store each tool shows, for the summary cards at the top.
 const AREAS = [
   { key: "every", label: "Every page", icon: "heart", tone: "rose", note: "Floating button, side panel, suggestions", tools: ["floatingLauncher", "wishlistDrawer", "recommendationsEnabled"] },
@@ -94,11 +93,10 @@ export default function Experience() {
               </div>
               <div className="xp-list">
                 {FEATURES.map(item => {
-                  const blocked = item.needs && !on[item.needs];
                   return (
                     <label
                       key={item.name}
-                      className={`xp-feature${on[item.name] ? " is-on" : ""}${blocked ? " is-blocked" : ""}`}
+                      className={`xp-feature${on[item.name] ? " is-on" : ""}`}
                       htmlFor={`xp-${item.name}`}
                       style={{ "--xp-c": item.color }}
                       onMouseEnter={() => setPeek(item.name)}
@@ -107,7 +105,7 @@ export default function Experience() {
                       onBlur={() => setPeek(null)}
                     >
                       <span className="xp-icon" aria-hidden="true"><FeatureIcon name={item.icon} /></span>
-                      <span className="xp-text"><strong>{item.title}{on[item.name] && <span className="xp-live"><i aria-hidden="true" />Live</span>}</strong><small>{item.text}</small>{blocked && <em>Turn on “{NEEDS_LABEL[item.needs]}” first.</em>}</span>
+                      <span className="xp-text"><strong>{item.title}{on[item.name] && <span className="xp-live"><i aria-hidden="true" />Live</span>}</strong><small>{item.text}</small></span>
                       <span className="xp-switch">
                         <input type="checkbox" role="switch" id={`xp-${item.name}`} name={item.name} checked={on[item.name]} disabled={busy} onChange={toggle} />
                         <span aria-hidden="true" />
@@ -160,17 +158,17 @@ function StorePreview({ on, phone, peek }) {
   const show = { ...on };
   if (peek) {
     show[peek] = true;
-    if (peek === "wishlistDrawer" || peek === "recommendationsEnabled") { show.floatingLauncher = true; show.wishlistDrawer = true; }
+    if (peek === "recommendationsEnabled") show.wishlistDrawer = true;
   }
   const mark = (name) => (peek === name ? (on[name] ? " is-peek" : " is-peek is-ghost") : "");
   const panelName = peek === "recommendationsEnabled" ? "recommendationsEnabled" : "wishlistDrawer";
-  const panel = show.floatingLauncher && show.wishlistDrawer;
+  const panel = show.wishlistDrawer;
   const peeked = FEATURES.find(item => item.name === peek);
   return (
     <div className={`xp-store${phone ? " is-phone" : ""}`} aria-hidden="true">
       <div className="xp-store-bar"><span /><span /><span /></div>
       <div className="xp-store-page">
-        <div className="xp-store-head"><b>YOUR STORE</b><i>♡ 2</i></div>
+        <div className="xp-store-head"><b>YOUR STORE</b><i className={show.wishlistDrawer ? `xp-head-heart is-panel${mark("wishlistDrawer")}` : "xp-head-heart"}>♡ 2</i></div>
         <div className="xp-product">
           <div className="xp-product-img" />
           <div className="xp-product-info"><b>Silk slip dress</b><i>$240.00</i><span className="xp-btn">Add to cart</span><span className="xp-btn xp-btn--line">♡ Add to wishlist</span></div>

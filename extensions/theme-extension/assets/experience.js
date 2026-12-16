@@ -1,3 +1,4 @@
+/* global publish, PUB_SUB_EVENTS -- optional Dawn-family theme pub/sub, checked with typeof before use */
 (function () {
   if (window.wishlistExperienceLoaded) return;
   window.wishlistExperienceLoaded = true;
@@ -12,13 +13,49 @@
   if (guestRecoveryToken) history.replaceState(null, "", location.pathname + location.search);
   let brandedShareOrigin = "";
   const selectedCompare = new Set();
-  let dialog, content, feedback;
+  let dialog, content, feedback, extras, countBadge, launcherCount, feedbackTimer;
+  let creatingList = false, loadedOnce = false;
   const element = (tag, text, attrs = {}) => {
     const node = document.createElement(tag);
     if (text != null) node.textContent = text;
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
     return node;
   };
+  // Static, app-owned SVG markup only; shopper or product data never goes through innerHTML.
+  const ICONS = {
+    heart: '<path d="M12 20.3s-7.4-4.5-9.2-9.2C1.5 7.6 3.7 4 7.3 4c2 0 3.6 1.1 4.7 2.7C13.1 5.1 14.7 4 16.7 4c3.6 0 5.8 3.6 4.5 7.1-1.8 4.7-9.2 9.2-9.2 9.2z"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+    bag: '<path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+    chevron: '<path d="m9 6 6 6-6 6"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  };
+  const icon = name => {
+    const node = element("span", null, { class: "wg-icon", "aria-hidden": "true" });
+    node.innerHTML = `<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
+    return node;
+  };
+  const withIcon = (node, name) => { node.prepend(icon(name)); return node; };
+  // Saved snapshots hold Liquid image_url output (protocol-relative CDN URL); ask the CDN for a small thumbnail.
+  function thumbnail(src) {
+    if (typeof src !== "string" || !src.trim()) return "";
+    try {
+      const value = src.trim();
+      const url = new URL(value.startsWith("//") ? "https:" + value : /^https?:/i.test(value) ? value : location.origin + "/cdn/shop/" + value.replace(/^\/+/, ""));
+      if (!/^https?:$/.test(url.protocol)) return "";
+      url.searchParams.set("width", "300");
+      return url.href;
+    } catch { return ""; }
+  }
+  const money = cents => window.wishlistMarket?.format(cents) || "";
+  const validColor = value => typeof value === "string" && value.length < 64 && window.CSS?.supports?.("color", value) ? value : "";
+  function savedCount() {
+    try { const saved = JSON.parse(localStorage.getItem("shopify_wishlist") || "[]"); return Array.isArray(saved) ? saved.length : 0; } catch { return 0; }
+  }
+  function updateCounts(total = savedCount()) {
+    for (const node of [countBadge, launcherCount]) if (node) { node.textContent = total > 99 ? "99+" : String(total); node.hidden = total < 1; }
+  }
   // Store links keep the shopper's language/market prefix (e.g. /fr/).
   const storeRoot = () => {
     const value = window.Shopify?.routes?.root || "/";
@@ -36,13 +73,19 @@
     if (!response.ok || json.error) throw new Error(json.error || "Unable to update wishlist. Please try again.");
     return json;
   }
-  const notify = text => { feedback.textContent = text; };
+  // Short-lived toast inside the panel; errors stay a little longer so they can be read.
+  const notify = text => {
+    if (!feedback) return;
+    clearTimeout(feedbackTimer);
+    feedback.textContent = text;
+    if (text) feedbackTimer = setTimeout(() => { feedback.textContent = ""; }, /unable|failed|error|not|could/i.test(text) ? 7000 : 3200);
+  };
   const button = (text, action) => {
     const node = element("button", text, { type: "button" });
     node.addEventListener("click", async () => {
       node.disabled = true;
       try { await action(); } catch (error) { notify(error.message); }
-      finally { node.disabled = false; }
+      finally { node.disabled = node.dataset.locked === "true"; }
     });
     return node;
   };
@@ -54,12 +97,14 @@
   };
   async function load() {
     const token = new URL(location.href).searchParams.get("list_token");
-    const data = await request(token ? `/lists?token=${encodeURIComponent(token)}` : `/lists?sessionId=${encodeURIComponent(session())}`);
+    const [data] = await Promise.all([request(token ? `/lists?token=${encodeURIComponent(token)}` : `/lists?sessionId=${encodeURIComponent(session())}`), cartAllowed ? loadCart() : null]);
     shared = Boolean(data.shared);
     if (shared) { lists = [{ ...data.shared, id: "shared" }]; selected = "shared"; items = data.shared.entries.map((entry, i) => ({ ...entry.item, id: String(i), registryEntryId: entry.id, desired: entry.desired, purchased: entry.purchased || 0 })); }
     else { lists = data.lists; items = data.items; if (selected && !lists.some(list => list.id === selected)) selected = ""; }
     if (window.wishlistMarket && !hidePrices) items = await window.wishlistMarket.hydrate(items);
     suggestionPromise = null;
+    loadedOnce = true;
+    if (!shared) updateCounts(items.length);
     render();
   }
   async function mutate(body) { await request("/lists", body); await load(); }
@@ -83,6 +128,7 @@
     const url = brandedShareOrigin ? new URL(`/shared/${list.shareToken}`, brandedShareOrigin) : new URL((window.wishlistMarket?.root() || "/") + "pages/wishlist", location.origin);
     if (!brandedShareOrigin) url.searchParams.set("list_token", list.shareToken);
     if (list.creator?.linkToken) url.searchParams.set("wg_campaign", list.creator.linkToken);
+    box.classList.add("wg-share");
     box.append(button("Copy link", async () => { await navigator.clipboard.writeText(url.href); notify("Link copied."); }));
     if (navigator.share) box.append(button("Share", async () => { try { await navigator.share({ title: list.name, url: url.href }); } catch (error) { if (error.name !== "AbortError") throw error; } }));
     for (const [label, href] of [["WhatsApp", `https://wa.me/?text=${encodeURIComponent(list.name + " " + url.href)}`], ["Facebook", `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url.href)}`], ["Email", `mailto:?subject=${encodeURIComponent(list.name)}&body=${encodeURIComponent(url.href)}`], ["SMS", `sms:?body=${encodeURIComponent(url.href)}`]]) box.append(element("a", label, { href, target: "_blank", rel: "noopener noreferrer" }));
@@ -96,62 +142,183 @@
     }
     wrapper.append(table); return wrapper;
   }
-  function render() {
-    content.replaceChildren();
-    const list = lists.find(row => row.id === selected);
-    if (shared && list?.creator) content.append(element("p", `Curated by ${list.creator.name}. This creator may earn a commission from eligible purchases.`, { class: "wg-creator-disclosure" }));
-    if (!shared) {
-      const select = element("select", null, { "aria-label": "Choose wishlist" });
-      select.append(element("option", "All saved products", { value: "" }));
-      lists.forEach(row => select.append(element("option", row.name, { value: row.id })));
-      select.value = selected; select.addEventListener("change", () => { selected = select.value; selectedCompare.clear(); render(); }); content.append(select);
-      const form = element("form", null, { class: "wg-experience-actions" });
-      const name = element("input", null, { placeholder: "New list name", "aria-label": "New list name", maxlength: 80, required: true });
-      const kind = element("select", null, { "aria-label": "List type" });
-      for (const [value, label] of [["favorites", "Favorites"], ["wedding", "Wedding registry"], ["bridal", "Bridal registry"], ["birthday", "Birthday registry"], ["baby", "Baby shower registry"], ["gift", "Gift ideas"]]) kind.append(element("option", label, { value }));
-      const submit = element("button", "Create list", { type: "submit" }); form.append(name, kind, submit);
-      form.addEventListener("submit", async event => { event.preventDefault(); submit.disabled = true; try { await mutate({ action: "create", name: name.value, kind: kind.value }); } catch (error) { notify(error.message); } finally { submit.disabled = false; } }); content.append(form);
+  // Header cart icon and cart drawer: fresh section HTML comes back with the add request
+  // (Dawn-family ids); other themes get the count from /cart.js and the usual cart events.
+  const THEME_CART_SECTIONS = ["cart-icon-bubble", "cart-drawer"];
+  const sectionInner = (html, selector) => {
+    if (typeof html !== "string") return null;
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return (selector ? doc.querySelector(selector) : null) || doc.querySelector(".shopify-section");
+  };
+  // Cart lines per variant, so each card can show "Add to cart" or "Remove from cart".
+  let cartLines = new Map();
+  function rememberCart(cart) {
+    if (!Array.isArray(cart?.items)) return;
+    cartLines = new Map();
+    for (const line of cart.items) { const key = String(line.variant_id); cartLines.set(key, [...(cartLines.get(key) || []), line.key]); }
+  }
+  async function loadCart() {
+    try { const response = await fetch(storeRoot() + "cart.js", { headers: { Accept: "application/json" } }); if (response.ok) rememberCart(await response.json()); } catch { /* Without cart data every card offers "Add to cart". */ }
+  }
+  async function refreshThemeCart(sections = {}) {
+    const bubble = document.getElementById("cart-icon-bubble");
+    const bubbleHtml = sectionInner(sections?.["cart-icon-bubble"]);
+    if (bubble && bubbleHtml) bubble.innerHTML = bubbleHtml.innerHTML;
+    const drawer = document.getElementById("CartDrawer");
+    const drawerHtml = sectionInner(sections?.["cart-drawer"], "#CartDrawer");
+    if (drawer && drawerHtml?.id === "CartDrawer") drawer.innerHTML = drawerHtml.innerHTML;
+    let cart = null;
+    try { const response = await fetch(storeRoot() + "cart.js", { headers: { Accept: "application/json" } }); if (response.ok) cart = await response.json(); } catch { /* Count refresh is best effort; the item is already in the cart. */ }
+    rememberCart(cart);
+    if (cart && Number.isFinite(cart.item_count)) {
+      document.querySelector("cart-drawer")?.classList.toggle("is-empty", cart.item_count === 0);
+      if (!bubbleHtml) document.querySelectorAll(".cart-count-bubble span[aria-hidden=true], .cart-count, [data-cart-count], .header__cart-count, .site-header__cart-count, .cart-link__bubble-num").forEach(node => { node.textContent = String(cart.item_count); });
     }
-    if (list) {
-      content.append(element("h3", list.name));
-      if (!shared) {
-        const rename = element("form", null, { class: "wg-experience-actions" });
-        const name = element("input", null, { value: list.name, "aria-label": "Rename list", maxlength: 80, required: true });
-        const save = element("button", "Rename", { type: "submit" }); rename.append(name, save); rename.addEventListener("submit", async e => { e.preventDefault(); save.disabled = true; try { await mutate({ action: "rename", listId: list.id, name: name.value }); } catch (error) { notify(error.message); } finally { save.disabled = false; } }); content.append(rename);
-        content.append(button(list.visibility === "public" ? "Make private" : "Make public", () => mutate({ action: list.visibility === "public" ? "private" : "publish", listId: list.id })));
-        if (list.visibility === "public") { content.append(shareLinks(list)); content.append(button("Replace share link", () => mutate({ action: "rotate", listId: list.id }))); }
-        content.append(button("Delete list", async () => { if (window.confirm(`Delete “${list.name}”? Saved products will remain in your wishlist.`)) await mutate({ action: "delete", listId: list.id }); }));
-      }
+    for (const name of ["cart:refresh", "cart:updated", "cart:change"]) document.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { cart } }));
+    try { if (typeof publish === "function" && typeof PUB_SUB_EVENTS === "object") publish(PUB_SUB_EVENTS.cartUpdate, { source: "wishlist-growth", cartData: cart }); } catch { /* Theme pub/sub is optional. */ }
+    return cart;
+  }
+  const LIST_KINDS = [["favorites", "Favorites"], ["wedding", "Wedding registry"], ["bridal", "Bridal registry"], ["birthday", "Birthday registry"], ["baby", "Baby shower registry"], ["gift", "Gift ideas"]];
+  const kindLabel = kind => (LIST_KINDS.find(([value]) => value === kind) || [null, "List"])[1];
+  function chip(label, count, active, onClick) {
+    const node = element("button", null, { type: "button", class: "wg-chip", "aria-pressed": active ? "true" : "false" });
+    node.append(element("span", label, { class: "wg-chip__label" }));
+    if (count != null) node.append(element("span", String(count), { class: "wg-chip__count" }));
+    node.addEventListener("click", onClick);
+    return node;
+  }
+  function listTabs() {
+    const nav = element("div", null, { class: "wg-tabs", role: "group", "aria-label": "Choose wishlist" });
+    const pick = id => () => { selected = id; selectedCompare.clear(); render(); content.closest(".wg-drawer__body")?.scrollTo({ top: 0, behavior: "smooth" }); };
+    nav.append(chip("All saved", items.length, selected === "", pick("")));
+    lists.forEach(row => nav.append(chip(row.name, row.entries.length, selected === row.id, pick(row.id))));
+    const add = withIcon(element("button", "New list", { type: "button", class: "wg-chip wg-chip--add", "aria-expanded": creatingList ? "true" : "false" }), "plus");
+    add.addEventListener("click", () => { creatingList = !creatingList; render(); if (creatingList) content.querySelector(".wg-create input")?.focus(); });
+    nav.append(add);
+    return nav;
+  }
+  function createForm() {
+    const form = element("form", null, { class: "wg-create" });
+    const name = element("input", null, { placeholder: "e.g. Summer wedding", "aria-label": "New list name", maxlength: 80, required: true });
+    const kind = element("select", null, { "aria-label": "List type" });
+    for (const [value, label] of LIST_KINDS) kind.append(element("option", label, { value }));
+    const submit = element("button", "Create list", { type: "submit", class: "wg-btn wg-btn--primary" });
+    const cancel = element("button", "Cancel", { type: "button", class: "wg-btn wg-btn--ghost" });
+    cancel.addEventListener("click", () => { creatingList = false; render(); });
+    const row = element("div", null, { class: "wg-create__row" }); row.append(submit, cancel);
+    form.append(element("p", "Create a new list", { class: "wg-create__title" }), name, kind, row);
+    form.addEventListener("submit", async event => {
+      event.preventDefault(); submit.disabled = true;
+      try { await mutate({ action: "create", name: name.value, kind: kind.value }); creatingList = false; render(); notify(`“${name.value.trim()}” created.`); }
+      catch (error) { notify(error.message); } finally { submit.disabled = false; }
+    });
+    return form;
+  }
+  function listSettings(list) {
+    const box = element("details", null, { class: "wg-settings" });
+    box.append(withIcon(element("summary", "List settings"), "settings"));
+    const inner = element("div", null, { class: "wg-settings__inner" });
+    const rename = element("form", null, { class: "wg-inline-form" });
+    const name = element("input", null, { value: list.name, "aria-label": "Rename list", maxlength: 80, required: true });
+    const save = element("button", "Rename", { type: "submit", class: "wg-btn wg-btn--soft" }); rename.append(name, save);
+    rename.addEventListener("submit", async e => { e.preventDefault(); save.disabled = true; try { await mutate({ action: "rename", listId: list.id, name: name.value }); notify("List renamed."); } catch (error) { notify(error.message); } finally { save.disabled = false; } });
+    inner.append(rename);
+    const privacy = button(list.visibility === "public" ? "Make private" : "Make public", () => mutate({ action: list.visibility === "public" ? "private" : "publish", listId: list.id }));
+    privacy.className = "wg-btn wg-btn--soft";
+    inner.append(privacy);
+    if (list.visibility === "public") {
+      inner.append(element("p", "Share this list", { class: "wg-settings__label" }), shareLinks(list));
+      const rotate = button("Replace share link", () => mutate({ action: "rotate", listId: list.id })); rotate.className = "wg-btn wg-btn--ghost"; inner.append(rotate);
     }
-    const rows = shared ? items : list ? items.filter(item => list.entries.some(entry => entry.itemId === item.id)) : items;
-    if (!rows.length) content.append(element("p", "No saved products in this list yet."));
-    rows.forEach(item => {
-      const card = element("article", null, { class: "wg-experience-card" });
-      const data = item.variantItem || {};
-      const url = `${window.wishlistMarket?.root() || "/"}products/${encodeURIComponent(data.product_handle || "")}?variant=${encodeURIComponent(item.variantId)}`;
-      card.append(element("a", data.product_title || "View product", { href: url }), element("p", data.variant_title || ""));
-      if (!shared) {
-        const label = element("label", "Compare ");
-        const check = element("input", null, { type: "checkbox", "aria-label": `Compare ${data.product_title || "product"}` }); check.checked = selectedCompare.has(item.id);
-        check.addEventListener("change", () => { if (check.checked && selectedCompare.size >= 4) { check.checked = false; notify("Compare up to four products."); return; } if (check.checked) selectedCompare.add(item.id); else selectedCompare.delete(item.id); render(); }); label.append(check); card.append(label);
-        if (list) {
-          const entry = list.entries.find(row => row.itemId === item.id);
-          if (list.kind !== "favorites") card.append(element("p", `Purchased through this list: ${entry.purchased || 0} of ${entry.desired} requested.`));
-          const quantity = element("input", null, { type: "number", min: 1, max: 100, value: entry.desired, "aria-label": "Desired quantity" });
-          card.append(quantity, button("Save quantity", () => mutate({ action: "add", listId: list.id, itemId: item.id, desired: Number(quantity.value) })), button("Remove from list", () => mutate({ action: "remove", listId: list.id, itemId: item.id })));
-        } else if (lists.length) {
-          const destination = element("select", null, { "aria-label": `List for ${data.product_title || "product"}` }); lists.forEach(row => destination.append(element("option", row.name, { value: row.id })));
-          card.append(destination, button("Add to list", () => mutate({ action: "add", listId: destination.value, itemId: item.id })));
-        }
-        if (!list) {
-          const remove = button("Remove", () => removeSaved(item));
-          remove.setAttribute("aria-label", `Remove ${data.product_title || "product"} from wishlist`);
-          card.append(remove);
-        }
-      } else if (list.kind !== "favorites") card.append(element("p", `Requested: ${item.desired}. Purchased through this list: ${item.purchased || 0}.`));
-      const giftEntry = list?.kind !== "favorites" ? (shared ? item.registryEntryId : list?.entries?.find(row => row.itemId === item.id)?.id) : null;
-      const filled = Boolean(shared && list.kind !== "favorites" && item.purchased >= item.desired);
-      const cartButton = button(filled ? "Requested quantity reached" : data.available === false ? "Sold out" : "Add to cart", async () => {
+    const remove = button("Delete list", async () => { if (window.confirm(`Delete “${list.name}”? Saved products will remain in your wishlist.`)) { await mutate({ action: "delete", listId: list.id }); notify("List deleted."); } });
+    remove.className = "wg-btn wg-btn--danger"; inner.append(remove);
+    box.append(inner);
+    return box;
+  }
+  function emptyState(list) {
+    const box = element("div", null, { class: "wg-empty" });
+    const art = element("div", null, { class: "wg-empty__art" }); art.append(icon("heart"));
+    box.append(art);
+    if (list && items.length) {
+      box.append(element("h3", "This list is empty"), element("p", "Open “All saved”, then use “More options” on a product to add it here."));
+      const back = element("button", "View all saved", { type: "button", class: "wg-btn wg-btn--primary" });
+      back.addEventListener("click", () => { selected = ""; render(); }); box.append(back);
+    } else {
+      box.append(element("h3", "Your wishlist is empty"), element("p", "Tap the heart on any product to save it here for later."));
+      box.append(element("a", "Start shopping", { href: storeRoot() + "collections/all", class: "wg-btn wg-btn--primary" }));
+    }
+    return box;
+  }
+  function priceBlock(item) {
+    if (hidePrices) return null;
+    const box = element("p", null, { class: "wg-card__price" });
+    const now = item.marketPrice && item.marketPrice !== "Price unavailable" ? item.marketPrice : money(item.variantItem?.price);
+    if (!now) return null;
+    const compareAt = Number(item.compare_at_price), price = Number(item.price ?? item.variantItem?.price);
+    const onSale = Number.isFinite(compareAt) && Number.isFinite(price) && compareAt > price;
+    box.append(element("span", now, { class: onSale ? "wg-card__now is-sale" : "wg-card__now" }));
+    if (onSale) box.append(element("s", money(compareAt), { class: "wg-card__was" }));
+    return box;
+  }
+  function productCard(item, list, index) {
+    const card = element("article", null, { class: "wg-card", style: `--i:${Math.min(index, 8)}` });
+    const data = item.variantItem || {};
+    const url = `${window.wishlistMarket?.root() || "/"}products/${encodeURIComponent(data.product_handle || "")}?variant=${encodeURIComponent(item.variantId)}`;
+    const title = data.product_title || "View product";
+    const media = element("a", null, { href: url, class: "wg-card__media", tabindex: "-1", "aria-hidden": "true" });
+    const src = thumbnail(data.product_image);
+    if (src) { const img = element("img", null, { src, alt: "", loading: "lazy", decoding: "async", width: 300, height: 400 }); img.addEventListener("error", () => { img.remove(); media.append(icon("heart")); }); media.append(img); }
+    else media.append(icon("heart"));
+    if (data.available === false) media.append(element("span", "Sold out", { class: "wg-card__flag" }));
+    const info = element("div", null, { class: "wg-card__info" });
+    info.append(element("a", title, { href: url, class: "wg-card__title" }));
+    if (data.variant_title && data.variant_title !== "Default Title") info.append(element("p", data.variant_title, { class: "wg-card__variant" }));
+    const price = priceBlock(item); if (price) info.append(price);
+    const status = element("div", null, { class: "wg-card__status" });
+    const cartFlag = element("span", "In your cart", { class: "wg-in-cart" }); cartFlag.hidden = true;
+    status.append(element("span", data.available === false ? "Out of stock" : "In stock", { class: data.available === false ? "wg-stock is-out" : "wg-stock" }), cartFlag);
+    info.append(status);
+    const entry = list && !shared ? list.entries.find(row => row.itemId === item.id) : null;
+    if (shared && list.kind !== "favorites") info.append(element("p", `Requested: ${item.desired}. Purchased through this list: ${item.purchased || 0}.`, { class: "wg-card__meta" }));
+    else if (entry && list.kind !== "favorites") info.append(element("p", `Purchased through this list: ${entry.purchased || 0} of ${entry.desired} requested.`, { class: "wg-card__meta" }));
+    card.append(media, info);
+
+    const actions = element("div", null, { class: "wg-card__actions" });
+    const giftEntry = list?.kind !== "favorites" ? (shared ? item.registryEntryId : entry?.id) : null;
+    const filled = Boolean(shared && list.kind !== "favorites" && item.purchased >= item.desired);
+    if (cartAllowed) {
+      const variantKey = String(item.variantId);
+      const paint = busy => {
+        const inCart = cartLines.has(variantKey);
+        cartButton.replaceChildren();
+        cartButton.classList.toggle("is-in-cart", inCart);
+        cartButton.append(busy ? (inCart ? "Removing…" : "Adding…") : inCart ? "Remove from cart" : filled ? "Requested quantity reached" : data.available === false ? "Sold out" : "Add to cart");
+        if (!busy && !inCart && data.available !== false && !filled) withIcon(cartButton, "bag");
+        cartButton.dataset.locked = String(!inCart && (data.available === false || filled));
+        cartButton.disabled = busy || cartButton.dataset.locked === "true";
+        cartButton.setAttribute("aria-label", inCart ? `Remove ${title} from cart` : `Add ${title} to cart`);
+        cartFlag.hidden = !inCart;
+      };
+      const cartButton = button("Add to cart", async () => {
+        const removing = cartLines.has(variantKey);
+        paint(true);
+        try {
+          if (removing) {
+            // Remove every cart line of this variant (one line per distinct set of properties).
+            let result = {};
+            for (const key of cartLines.get(variantKey)) {
+              const response = await fetch((window.wishlistMarket?.root() || "/") + "cart/change.js", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ id: key, quantity: 0, sections: THEME_CART_SECTIONS, sections_url: location.pathname }) });
+              if (!response.ok) throw new Error("Unable to remove this item from cart.");
+              result = await response.json().catch(() => ({}));
+            }
+            await refreshThemeCart(result.sections);
+            notify("Removed from cart.");
+            return;
+          }
+          await addToCart();
+        } catch (error) { await loadCart(); throw error; } finally { paint(false); }
+      });
+      const addToCart = async () => {
         const properties = { ...(!shared ? { _eventType: "PURCHASE", _wishlistId: item.wishlistId } : {}), ...(giftEntry ? { _wgRegistryEntry: giftEntry } : {}) };
         const campaignToken = !shared && await window.wishlistCampaignToken?.(item.wishlistId);
         if (campaignToken) properties._wgCampaignTouch = campaignToken;
@@ -159,17 +326,87 @@
           const proof = await window.wishlistCampaignCapture?.(list.creator.linkToken);
           if (proof) Object.assign(properties, { _eventType: "PURCHASE", _wishlistId: proof.wishlistId, _wgCampaignTouch: proof.token });
         }
-        const response = await fetch((window.wishlistMarket?.root() || "/") + "cart/add.js", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: [{ id: item.variantId, quantity: 1, properties }] }) });
+        const response = await fetch((window.wishlistMarket?.root() || "/") + "cart/add.js", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ items: [{ id: item.variantId, quantity: 1, properties }], sections: THEME_CART_SECTIONS, sections_url: location.pathname }) });
         if (!response.ok) throw new Error("Unable to add this item to cart.");
-        document.dispatchEvent(new CustomEvent("cart:refresh")); notify("Added to cart.");
-      });
-      cartButton.disabled = data.available === false || filled;
-      if (cartAllowed) card.append(cartButton);
-      else card.append(element("a", loginRequired ? "Log in to add to cart" : "View product", { href: loginRequired ? storeRoot() + "account/login" : url }));
-      content.append(card);
-    });
+        const added = await response.json().catch(() => ({}));
+        const cart = await refreshThemeCart(added.sections);
+        if (!cart) cartLines.set(variantKey, [...(cartLines.get(variantKey) || []), ...(added.items || []).map(line => line.key).filter(Boolean)]);
+        notify("Added to cart.");
+      };
+      cartButton.className = "wg-btn wg-btn--primary wg-card__cart";
+      paint(false);
+      actions.append(cartButton);
+    } else actions.append(element("a", loginRequired ? "Log in to add to cart" : "View product", { href: loginRequired ? storeRoot() + "account/login" : url, class: "wg-btn wg-btn--primary wg-card__cart" }));
+    if (!shared) {
+      if (list) {
+        const out = button("Remove from list", () => mutate({ action: "remove", listId: list.id, itemId: item.id }));
+        out.addEventListener("click", () => card.classList.add("is-removing"));
+        out.className = "wg-icon-btn"; out.setAttribute("aria-label", `Remove ${title} from ${list.name}`); out.title = "Remove from list"; withIcon(out, "trash");
+        actions.append(out);
+      } else {
+        const remove = button("Remove", () => removeSaved(item));
+        remove.addEventListener("click", () => card.classList.add("is-removing"));
+        remove.setAttribute("aria-label", `Remove ${title} from wishlist`);
+        remove.className = "wg-icon-btn"; remove.title = "Remove"; withIcon(remove, "trash");
+        actions.append(remove);
+      }
+    }
+    card.append(actions);
+
+    if (!shared) {
+      const more = element("details", null, { class: "wg-more" });
+      more.append(withIcon(element("summary", "More options"), "chevron"));
+      const inner = element("div", null, { class: "wg-more__inner" });
+      const label = element("label", null, { class: "wg-check" });
+      const check = element("input", null, { type: "checkbox", "aria-label": `Compare ${data.product_title || "product"}` }); check.checked = selectedCompare.has(item.id);
+      check.addEventListener("change", () => { if (check.checked && selectedCompare.size >= 4) { check.checked = false; notify("Compare up to four products."); return; } if (check.checked) selectedCompare.add(item.id); else selectedCompare.delete(item.id); render(); });
+      label.append(check, element("span", "Compare"));
+      inner.append(label);
+      if (list && entry) {
+        const row = element("div", null, { class: "wg-inline-form" });
+        const quantity = element("input", null, { type: "number", min: 1, max: 100, value: entry.desired, "aria-label": "Desired quantity" });
+        const save = button("Save quantity", () => mutate({ action: "add", listId: list.id, itemId: item.id, desired: Number(quantity.value) })); save.className = "wg-btn wg-btn--soft";
+        row.append(element("span", "Wanted", { class: "wg-inline-form__label" }), quantity, save); inner.append(row);
+      } else if (!list && lists.length) {
+        const row = element("div", null, { class: "wg-inline-form" });
+        const destination = element("select", null, { "aria-label": `List for ${data.product_title || "product"}` }); lists.forEach(option => destination.append(element("option", option.name, { value: option.id })));
+        const add = button("Add to list", async () => { await mutate({ action: "add", listId: destination.value, itemId: item.id }); notify("Added to list."); }); add.className = "wg-btn wg-btn--soft";
+        row.append(destination, add); inner.append(row);
+      } else if (!list) inner.append(element("p", "Create a list with “New list” to organise products.", { class: "wg-card__meta" }));
+      more.append(inner);
+      if (selectedCompare.has(item.id)) more.open = true;
+      card.append(more);
+    }
+    return card;
+  }
+  function render() {
+    content.replaceChildren();
+    const list = lists.find(row => row.id === selected);
+    if (shared && list?.creator) content.append(element("p", `Curated by ${list.creator.name}. This creator may earn a commission from eligible purchases.`, { class: "wg-creator-disclosure" }));
+    if (shared && list) {
+      const head = element("div", null, { class: "wg-list-head" });
+      head.append(element("h3", list.name), element("span", kindLabel(list.kind), { class: "wg-pill" }));
+      content.append(head);
+    }
+    if (!shared) {
+      content.append(listTabs());
+      if (creatingList) content.append(createForm());
+      if (list) {
+        const head = element("div", null, { class: "wg-list-head" });
+        head.append(element("h3", list.name), element("span", kindLabel(list.kind), { class: "wg-pill" }), element("span", list.visibility === "public" ? "Public" : "Private", { class: list.visibility === "public" ? "wg-pill is-public" : "wg-pill" }));
+        content.append(head, listSettings(list));
+      }
+    }
+    const rows = shared ? items : list ? items.filter(item => list.entries.some(entry => entry.itemId === item.id)) : items;
+    if (!rows.length) content.append(emptyState(list));
+    else {
+      const grid = element("div", null, { class: "wg-cards" });
+      rows.forEach((item, index) => grid.append(productCard(item, list, index)));
+      content.append(grid);
+    }
     const compare = rows.filter(item => selectedCompare.has(item.id));
-    if (compare.length > 1) content.append(comparison(compare));
+    if (compare.length > 1) { content.append(element("h3", `Comparing ${compare.length} products`, { class: "wg-section-title" }), comparison(compare)); }
+    else if (compare.length === 1) content.append(element("p", "Pick one more product to compare.", { class: "wg-hint" }));
     if (!shared) {
       renderRecent();
       if (recommendationsEnabled) {
@@ -177,6 +414,17 @@
         content.append(region); renderSuggestions(region);
       }
     }
+  }
+  function skeleton() {
+    const box = element("div", null, { class: "wg-cards", "aria-hidden": "true" });
+    for (let i = 0; i < 3; i++) {
+      const card = element("div", null, { class: "wg-card wg-card--skeleton" });
+      const info = element("div", null, { class: "wg-card__info" });
+      info.append(element("span", null, { class: "wg-bone" }), element("span", null, { class: "wg-bone wg-bone--short" }), element("span", null, { class: "wg-bone wg-bone--tiny" }));
+      card.append(element("div", null, { class: "wg-card__media wg-bone" }), info);
+      box.append(card);
+    }
+    return box;
   }
   async function renderSuggestions(region) {
     try {
@@ -207,8 +455,8 @@
       for (const group of groups) {
         const products = group.products.filter(product => !seen.has(product.handle));
         if (!products.length) continue;
-        region.append(element("h3", group.title));
-        const links = element("div", null, { class: "wg-experience-actions" });
+        region.append(element("h3", group.title, { class: "wg-section-title" }));
+        const links = element("div", null, { class: "wg-experience-actions wg-rail" });
         for (const product of products) { seen.add(product.handle); links.append(element("a", product.title, { href: `${root}products/${encodeURIComponent(product.handle)}` })); }
         region.append(links);
       }
@@ -217,14 +465,26 @@
   function renderRecent() {
     let recent = []; try { recent = JSON.parse(localStorage.getItem("wishlist_recently_viewed") || "[]"); } catch { /* Ignore corrupt optional browser data. */ }
     if (!Array.isArray(recent) || !recent.length) return;
-    content.append(element("h3", "Recently viewed"));
-    const links = element("div", null, { class: "wg-experience-actions" });
+    content.append(element("h3", "Recently viewed", { class: "wg-section-title" }));
+    const links = element("div", null, { class: "wg-experience-actions wg-rail" });
     recent.filter(row => typeof row.handle === "string").slice(0, 12).forEach(row => links.append(element("a", row.title || row.handle, { href: `${storeRoot()}products/${encodeURIComponent(row.handle)}` }))); content.append(links);
   }
+  const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   async function open() {
-    if (!dialog.open) dialog.showModal();
-    notify("Loading wishlist…");
-    try { await load(); notify(""); } catch (error) { notify(error.message); }
+    if (!dialog.open) {
+      dialog.classList.remove("is-closing");
+      dialog.showModal();
+      document.documentElement.classList.add("wg-drawer-open");
+    }
+    if (!loadedOnce) content.replaceChildren(skeleton());
+    try { await load(); } catch (error) { if (!loadedOnce) content.replaceChildren(); notify(error.message); }
+  }
+  // Slide the panel out before closing; Escape and the native close path skip straight to cleanup.
+  function closePanel() {
+    if (!dialog.open || dialog.classList.contains("is-closing")) return;
+    if (reducedMotion()) { dialog.close(); return; }
+    dialog.classList.add("is-closing");
+    setTimeout(() => { if (dialog.classList.contains("is-closing")) dialog.close(); }, 260);
   }
   function showGuestCapture() {
     if (!guestCaptureEnabled || window.wishlist_experience_customer?.id || document.querySelector("#wg-guest-dialog[open]")) return;
@@ -275,9 +535,48 @@
     }
     if (config.customCss) { const style = element("style"); style.textContent = config.customCss; document.head.append(style); }
     document.documentElement.classList.toggle("wg-sticky-mobile", Boolean(config.stickyMobile));
-    dialog = element("dialog", null, { class: "wg-experience", "aria-labelledby": "wg-experience-title" });
-    dialog.append(element("h2", "My Wishlists", { id: "wg-experience-title" }), button("Close", () => dialog.close()));
-    feedback = element("p", "", { role: "status", "aria-live": "polite" }); content = element("div"); dialog.append(feedback, content); document.body.append(dialog);
+    dialog = element("dialog", null, { class: "wg-experience wg-drawer", "aria-labelledby": "wg-experience-title" });
+    // Merchant Appearance colours (validated as CSS colours) brand the panel and launcher.
+    const accent = validColor(config.wishlistPageBtnBgColor) || validColor(config.pdpBtnBgColor);
+    const accentText = validColor(config.wishlistPageBtnTextColor) || validColor(config.pdpBtnTextColor);
+    const brand = document.documentElement.style;
+    if (accent) brand.setProperty("--wg-accent", accent);
+    if (accentText) brand.setProperty("--wg-accent-text", accentText);
+    const header = element("header", null, { class: "wg-drawer__header" });
+    const heading = element("div", null, { class: "wg-drawer__heading" });
+    const badge = element("span", null, { class: "wg-drawer__mark" }); badge.append(icon("heart"));
+    const titleWrap = element("div");
+    const title = element("h2", "My Wishlist", { id: "wg-experience-title" });
+    countBadge = element("span", "0", { class: "wg-count", "aria-label": "Saved products" }); countBadge.hidden = true; title.append(countBadge);
+    titleWrap.append(title, element("p", "Saved for later", { class: "wg-drawer__sub" }));
+    heading.append(badge, titleWrap);
+    const close = element("button", null, { type: "button", class: "wg-drawer__close", "aria-label": "Close wishlist" }); close.append(icon("close"));
+    close.addEventListener("click", closePanel);
+    header.append(heading, close);
+    feedback = element("p", "", { role: "status", "aria-live": "polite", class: "wg-toast" });
+    const body = element("div", null, { class: "wg-drawer__body" });
+    content = element("div", null, { class: "wg-drawer__content" }); extras = element("div", null, { class: "wg-drawer__extras" });
+    body.append(content, extras);
+    const footer = element("footer", null, { class: "wg-drawer__footer" });
+    const fullPage = element("a", "View full wishlist", { href: storeRoot() + "pages/wishlist", class: "wg-btn wg-btn--outline" });
+    // Same as the header heart: make sure the wishlist page exists before going there.
+    fullPage.addEventListener("click", async event => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      try { await fetch(`${API}/handle/wishlist/page?handle=wishlist`, { method: "POST" }); } catch { /* The page usually exists already. */ }
+      location.assign(fullPage.href);
+    });
+    footer.append(fullPage);
+    const keep = element("button", "Continue shopping", { type: "button", class: "wg-btn wg-btn--primary" }); keep.addEventListener("click", closePanel); footer.append(keep);
+    dialog.append(header, feedback, body, footer); document.body.append(dialog);
+    dialog.addEventListener("click", event => {
+      if (event.target !== dialog) return;
+      const box = dialog.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closePanel();
+    });
+    dialog.addEventListener("close", () => { dialog.classList.remove("is-closing"); document.documentElement.classList.remove("wg-drawer-open"); });
+    for (const target of [window, document]) for (const name of ["wishlist:changed", "wishlist:updated"]) target.addEventListener(name, () => updateCounts());
+    window.addEventListener("storage", event => { if (event.key === "shopify_wishlist") updateCounts(); });
     if (recoveryError) notify(recoveryError);
     if (customer.id) request("/ad-consent").then(preferences => {
       if (!preferences.providers?.length && !preferences.granted) return;
@@ -288,7 +587,7 @@
         if (!consent.checked || !allowed()) throw new Error("Select advertising permission and allow marketing/data sharing in the store privacy settings first.");
         await request("/ad-consent", { intent: "grant", providers: preferences.providers, marketingAllowed: true, saleOfDataAllowed: true }); notify("Advertising permission saved for the listed providers. You can withdraw at any time.");
       }), button("Withdraw advertising permission", async () => { await request("/ad-consent", { intent: "withdraw" }); consent.checked = false; notify("Permission withdrawn. Removal requests will be sent to connected providers; processing may take time."); }));
-      dialog.append(region);
+      extras.append(region);
       document.addEventListener("visitorConsentCollected", () => { if (!allowed()) { consent.checked = false; request("/ad-consent", { intent: "withdraw" }).catch(() => { /* Explicit withdrawal can retry if this browser is offline. */ }); } });
     }).catch(() => { /* Optional advertising controls must not block wishlist use. */ });
     if (customer.id && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window) {
@@ -296,7 +595,7 @@
       // shopper's click after the store's marketing privacy permission is checked.
       request("/push").then(push => {
         const marketingAllowed = () => { try { return window.Shopify?.customerPrivacy?.marketingAllowed?.() === true; } catch { return false; } };
-        if (push.enabled) dialog.append(button("Enable browser reminders", async () => {
+        if (push.enabled) extras.append(button("Enable browser reminders", async () => {
           if (!marketingAllowed()) throw new Error("Allow marketing in the store's privacy settings before enabling browser reminders.");
           if (await Notification.requestPermission() !== "granted") throw new Error("Browser notifications were not allowed. You can change this in your browser settings.");
           const registration = await navigator.serviceWorker.register(`${API}/push-worker`, { scope: `${API}/` });
@@ -317,7 +616,7 @@
           } catch (error) { if (fresh) await subscription.unsubscribe(); throw error; }
           notify("Browser reminders enabled for 90 days. Disable reminders here to remove all your registered browsers.");
         }));
-        dialog.append(button("Disable browser reminders on all devices", async () => {
+        extras.append(button("Disable browser reminders on all devices", async () => {
           await request("/push", { intent: "remove" });
           const registration = await navigator.serviceWorker.getRegistration(`${API}/`);
           await (await registration?.pushManager.getSubscription())?.unsubscribe();
@@ -330,7 +629,7 @@
       }).catch(() => { /* Optional push service must not block ordinary wishlist use. */ });
     }
     if (guestCaptureEnabled && !customer.id) {
-      dialog.append(button("Keep wishlist across devices", showGuestCapture));
+      const keepGuest = button("Keep wishlist across devices", showGuestCapture); keepGuest.className = "wg-btn wg-btn--soft wg-guest-cta"; extras.prepend(keepGuest);
       document.addEventListener("wishlist:saved", () => {
         try { if (sessionStorage.getItem("wg-guest-prompted")) return; sessionStorage.setItem("wg-guest-prompted", "1"); } catch { return; }
         showGuestCapture();
@@ -338,8 +637,26 @@
       if (document.querySelector("#wg-guest-capture-form [role=alert], #wg-guest-capture-form [role=status]")) showGuestCapture();
     }
     if (config.floatingLauncher) {
-      const launcher = button("♡ Wishlist", () => config.wishlistDrawer ? open() : location.assign(storeRoot() + "pages/wishlist")); launcher.className = "wg-experience-launcher"; document.body.append(launcher);
+      const launcher = element("button", null, { type: "button", class: "wg-experience-launcher", "aria-label": "Open wishlist" });
+      launcher.append(icon("heart"), element("span", "Wishlist", { class: "wg-launcher__label" }));
+      launcherCount = element("span", "0", { class: "wg-launcher__count", "aria-hidden": "true" }); launcher.append(launcherCount);
+      launcher.addEventListener("click", () => { if (config.wishlistDrawer) open().catch(error => notify(error.message)); else location.assign(storeRoot() + "pages/wishlist"); });
+      document.body.append(launcher);
+      updateCounts();
     }
+    // "Open as a side panel" covers every wishlist entry in the header (our heart icon or a theme
+    // link to the wishlist page), with or without the floating button. Capture phase, so the heart
+    // icon's own page-navigation handler does not run. New-tab clicks and the wishlist page keep links.
+    if (config.wishlistDrawer) document.addEventListener("click", event => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest?.("a[href]");
+      if (!link || document.getElementById("wishlist-grid-container")) return;
+      let url; try { url = new URL(link.href, location.href); } catch { return; }
+      if (url.origin !== location.origin || !/\/pages\/wishlist\/?$/.test(url.pathname) || url.searchParams.has("list_token")) return;
+      if (!link.matches(".header__icon--wishlist") && !link.closest("header, .header, .site-header, .shopify-section-header, [id*=header], [class*=header]")) return;
+      event.preventDefault(); event.stopPropagation();
+      open().catch(error => notify(error.message));
+    }, true);
     // Off unless the merchant turns on "Lists, gift registries & compare" (Wishlist features).
     if (config.listToolsEnabled === true && document.querySelector("#wishlist-grid-container")) {
       const manage = button("Manage lists, gifts & compare", open); manage.className = "wg-experience-manage"; document.querySelector("#wishlist-grid-container").before(manage);
