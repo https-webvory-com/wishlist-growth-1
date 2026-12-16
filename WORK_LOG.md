@@ -10646,3 +10646,20 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
 - Observed: www.thedressoutlet.com and www.thedressoutlet.co.uk collection pages contain the new
   card-heart CSS and `applyCardIconLook`.
 - Not yet checked by a person: the admin page controls, and the look on Prestige cards.
+
+## 2026-12-16: wishlist page remove (X) button gets the same background
+
+- Problem (reported on TDO): after the card-heart release, collection hearts had the white
+  circle, but the remove (X) button on the wishlist page was still a bare icon and could not be
+  seen on dark photos.
+- After: the X follows the same Appearance -> Collections "Heart Background" setting: white
+  32px circle by default, soft glow for "Soft glow", the old bare icon for "None". Its colour is
+  still "Remove icon colour". Storefront only; no admin, backend, database or customer-account
+  change.
+- Files: `extensions/theme-extension/assets/wishlist.css` (remove button rules),
+  `extensions/theme-extension/assets/wishlist.js` (`applyCustomizationProperties` also sets
+  `data-wg-card-bg`, so the page works even if the app embed's script has not run yet),
+  `tests/card-icon-background.test.mjs` (one more test).
+- Checks run: `npm run lint` ok; `npm test` 812 pass; headless Chrome render of the X on a dark
+  and a light card with `wishlist.css`: circle visible on both.
+- Release: extension deploy only (no migration).
