@@ -971,6 +971,32 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:5117a9b277f362e1ef828c234b483d5ff16dbcdc -->
+### Push 5117a9b: recorded 2026-12-16T12:13:35.831Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/5117a9b277f362e1ef828c234b483d5ff16dbcdc).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/7f1d48be4a589da05a74340066b35cfafeb57afc...5117a9b277f362e1ef828c234b483d5ff16dbcdc).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [5117a9b](https://github.com/https-webvory-com/wishlist-growth-1/commit/5117a9b277f362e1ef828c234b483d5ff16dbcdc) Wishlist page remove button: same white-circle background as card hearts
+- [57eb1f3](https://github.com/https-webvory-com/wishlist-growth-1/commit/57eb1f342b3fae29f37982bc6613c05d1f6e2960) docs: record card heart background release \[skip ci\]
+- [748f197](https://github.com/https-webvory-com/wishlist-growth-1/commit/748f1972ec926b7209bb6acc960e547dea7a9b3f) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [extensions/theme-extension/assets/wishlist.css](<extensions/theme-extension/assets/wishlist.css>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [tests/card-icon-background.test.mjs](<tests/card-icon-background.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:7f1d48be4a589da05a74340066b35cfafeb57afc -->
 ### Push 7f1d48b: recorded 2026-12-16T11:55:25.301Z
 
