@@ -969,6 +969,32 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:e1c9dfdde70dfa581f5963960423dcbf9718cfdb -->
+### Push e1c9dfd: recorded 2026-12-16T11:19:26.708Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/e1c9dfdde70dfa581f5963960423dcbf9718cfdb).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/a63f906b7e94d281eb6f3acf8930e9822e390e1e...e1c9dfdde70dfa581f5963960423dcbf9718cfdb).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [e1c9dfd](https://github.com/https-webvory-com/wishlist-growth-1/commit/e1c9dfdde70dfa581f5963960423dcbf9718cfdb) Share dialog Copied button layout; header count after shared import
+- [b347f2e](https://github.com/https-webvory-com/wishlist-growth-1/commit/b347f2ea62a1586012cacf1f73f8b10885fe532b) docs: record share-button release \[skip ci\]
+- [19ad7bb](https://github.com/https-webvory-com/wishlist-growth-1/commit/19ad7bb2a304de1d04217e60a91a519233d10509) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [extensions/theme-extension/assets/wishlist.css](<extensions/theme-extension/assets/wishlist.css>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [tests/storefront-fixes.test.mjs](<tests/storefront-fixes.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:a63f906b7e94d281eb6f3acf8930e9822e390e1e -->
 ### Push a63f906: recorded 2026-12-16T11:07:49.490Z
 
