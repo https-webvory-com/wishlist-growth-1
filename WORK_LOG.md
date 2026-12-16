@@ -971,6 +971,35 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:596dab35e970a47c883a4c87b664f9a864824a0c -->
+### Push 596dab3: recorded 2026-12-16T12:17:42.281Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/596dab35e970a47c883a4c87b664f9a864824a0c).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/5117a9b277f362e1ef828c234b483d5ff16dbcdc...596dab35e970a47c883a4c87b664f9a864824a0c).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [596dab3](https://github.com/https-webvory-com/wishlist-growth-1/commit/596dab35e970a47c883a4c87b664f9a864824a0c) Wishlist page remove button: its own admin background setting (white circle default)
+- [01d5505](https://github.com/https-webvory-com/wishlist-growth-1/commit/01d55050a53a5159d0f924423bc8ac0d6d52648c) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/utils/card-icon.js](<app/utils/card-icon.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.css](<extensions/theme-extension/assets/wishlist.css>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Added: [prisma/migrations/20261216130000\_wishlist\_remove\_bg/migration.sql](<prisma/migrations/20261216130000_wishlist_remove_bg/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/card-icon-background.test.mjs](<tests/card-icon-background.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:5117a9b277f362e1ef828c234b483d5ff16dbcdc -->
 ### Push 5117a9b: recorded 2026-12-16T12:13:35.831Z
 
