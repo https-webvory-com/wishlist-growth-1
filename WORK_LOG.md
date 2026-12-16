@@ -970,6 +970,30 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:48ab4a039cb21b9d22b012cdde5be87856adadee -->
+### Push 48ab4a0: recorded 2026-12-16T11:10:46.502Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/48ab4a039cb21b9d22b012cdde5be87856adadee).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/d465bda694f9c023b9bd0ba6f8bdfb472a2f4eca...48ab4a039cb21b9d22b012cdde5be87856adadee).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [48ab4a0](https://github.com/https-webvory-com/wishlist-growth-1/commit/48ab4a039cb21b9d22b012cdde5be87856adadee) Wishlist page share button stays put when a cart drawer opens
+- [b9798f9](https://github.com/https-webvory-com/wishlist-growth-1/commit/b9798f9ae2a7279b6e0a60755e300f503c01550a) docs: record side-panel server deploy finished \[skip ci\]
+- [1bf1d29](https://github.com/https-webvory-com/wishlist-growth-1/commit/1bf1d29af8d2357275fff6c99df9e83dd8f3ab51) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:d465bda694f9c023b9bd0ba6f8bdfb472a2f4eca -->
 ### Push d465bda: recorded 2026-12-16T10:42:50.434Z
 
