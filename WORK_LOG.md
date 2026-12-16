@@ -10349,3 +10349,28 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
     handler did not run; footer link went to `/pages/wishlist`. Not yet checked on the store.
   - Release: backend deploy (admin page) + extension release. No migration.
 - To go live: extension release (`shopify app deploy`) and, for the admin switch change, a backend deploy; no migration.
+
+## 2026-12-16: Side panel release — extension live, server deploy blocked by GitHub billing (observed)
+
+- Designer commit `ae76195`, cherry-picked to main as `7c35ff9` (clean, no conflicts) in a
+  separate release worktree. Checks there: `npm ci`, Postgres `prisma validate` and
+  `prisma generate` (dummy `DATABASE_URL`), `npm run lint` clean, `npm run typecheck` clean,
+  `npm test` 808 pass / 0 fail, `npm run build` ok.
+- Shopify: `shopify app deploy --config shopify.app.toml --allow-updates --version
+  side-panel-7c35ff9` released the version to users
+  (https://dev.shopify.com/dashboard/128967090/apps/365766279169/versions/1298318819329).
+- Observed live about a minute later: www.thedressoutlet.com and www.thedressoutlet.co.uk load
+  `.../side-panel-7c35ff9/assets/experience.js`, `experience.css` and `roadmap-loader.js`; both
+  assets answer 200 on the CDN and contain the new code (header-icon opening, "Remove from
+  cart", cart section refresh, "In your cart" tag).
+- Server: the push to main started "Deploy Wishlist #99", which failed in 5 s without running
+  any step: "The job was not started because recent account payments have failed or your
+  spending limit needs to be increased" (GitHub Billing & plans). The server still serves the
+  old build (`/auth/login` 200, `manifest-583cca6d.js`). Effect: the admin Features page still
+  shows the old switch text, the "Turn on Floating wishlist button first" note and the old
+  preview. The switch itself was never disabled, so a merchant can already turn the side panel
+  on with the floating button off, and the storefront then opens the panel from the header
+  heart. No migration is involved.
+- To finish: the GitHub account owner fixes billing, then re-runs "Deploy Wishlist #99" (or
+  pushes an empty commit to main without the skip-ci marker in its message).
+- Not yet checked: the panel, cart toggle and header-icon click as a shopper on the live store.
