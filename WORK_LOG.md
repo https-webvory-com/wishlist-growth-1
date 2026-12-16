@@ -10448,3 +10448,18 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
 - Limitation: if a covering control is hidden only by an attribute change (no element added
   or removed), the button returns at the next page change or window resize.
 - To go live: extension release (`shopify app deploy`); no migration or configuration.
+
+## 2026-12-16: Share button fix released (observed)
+
+- Designer commit `a63f906`, cherry-picked to main as `48ab4a0` (clean). Release worktree
+  checks: `npm ci`, Postgres `prisma validate`/`generate` (dummy `DATABASE_URL`), lint and
+  typecheck clean, `npm test` 808 pass / 0 fail, `npm run build` ok.
+- Shopify: `shopify app deploy --allow-updates` released version `share-btn-48ab4a0`.
+- Observed live: the wishlist pages of www.thedressoutlet.com and www.thedressoutlet.co.uk load
+  `.../share-btn-48ab4a0/assets/wishlist.js`, and that file contains the new `fixedAncestor`
+  check.
+- Server: the push to main ran "Deploy Wishlist #102"
+  (https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/49782790712), success.
+  The change is storefront-only, so this deploy carried no new server behaviour.
+- Not yet checked: add to cart from the TDO wishlist page, close the Prestige cart drawer, and
+  see the share button stay at the Appearance position.
