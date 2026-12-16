@@ -436,19 +436,45 @@
   }
 
   let sharePositionPending = false;
+  let shareOccupant = null;
+  // The fixed-position element a covering node belongs to (another app's button, a drawer...).
+  function fixedAncestor(node) {
+    for (let el = node; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      if (getComputedStyle(el).position === "fixed") return el;
+    }
+    return null;
+  }
+  function isShown(el) {
+    if (!el?.isConnected) return false;
+    const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
+    return rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && Number(style.opacity) > 0;
+  }
   function scheduleSharePosition() {
     if (sharePositionPending) return;
     sharePositionPending = true;
     requestAnimationFrame(() => {
       sharePositionPending = false;
-      if (document.querySelector("dialog[open]")) return;
       const button = document.getElementById("wishlist-share-btn");
-      if (!button?.classList.contains("wishlist__share-floating-btn") || button.classList.contains("wishlist__share-in-header")) return;
+      if (!button?.classList.contains("wishlist__share-floating-btn")) return;
+      if (button.classList.contains("wishlist__share-in-header")) {
+        // Back to the merchant's position once the control that took the spot is gone.
+        if (!isShown(shareOccupant)) { shareOccupant = null; button.classList.remove("wishlist__share-in-header"); scheduleSharePosition(); }
+        return;
+      }
+      if (document.querySelector("dialog[open]")) return;
       const rect = button.getBoundingClientRect();
       const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
-      // Other apps can occupy the same floating position. Keep sharing reachable
-      // in this page's header instead of covering or fighting their controls.
-      if (!hit || !button.contains(hit)) button.classList.add("wishlist__share-in-header");
+      if (!hit || button.contains(hit)) return;
+      // Other apps can occupy the same floating position (chat bubble, another app's
+      // button). Keep sharing reachable in this page's header instead of fighting them.
+      // A large layer (theme cart drawer, menu, pop-up, overlay) is temporary: the
+      // button stays where the merchant put it.
+      const occupant = fixedAncestor(hit);
+      if (!occupant) return;
+      const box = occupant.getBoundingClientRect();
+      if (box.width > window.innerWidth * 0.4 || box.height > window.innerHeight * 0.4) return;
+      shareOccupant = occupant;
+      button.classList.add("wishlist__share-in-header");
     });
   }
   window.addEventListener("resize", scheduleSharePosition);
