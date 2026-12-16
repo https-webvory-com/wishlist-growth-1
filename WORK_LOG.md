@@ -10705,3 +10705,18 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
 - Not yet checked: the admin control in a browser.
 - Release needs: the column added to main's Postgres schema, a server deploy (migration), then
   `shopify app deploy`.
+
+## 2026-12-16: wishlist page remove (X) background released (observed)
+
+- Designer `5117a9b` + `596dab3` cherry-picked to main as `d04db43` + `0303d15`. Release worktree:
+  `npm ci`, Postgres `prisma validate` / `generate` ok, lint ok, typecheck ok, `npm test` 815
+  tests: 814 pass, 1 skipped (deployment-lock test), 0 fail; build ok.
+- Shopify version `remove-bg-0303d15` released
+  (https://dev.shopify.com/dashboard/128967090/apps/365766279169/versions/1298523652097).
+- "Deploy Wishlist #105"
+  (https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/49795473264): success.
+  Observed: `https://www.thedressoutlet.com/apps/wishlist/customization` returns
+  `wishlistPageRemoveBg: "circle"`, so the migration ran.
+- Observed: www.thedressoutlet.com and www.thedressoutlet.co.uk wishlist pages load
+  `.../remove-bg-0303d15/assets/wishlist.css` and `wishlist.js` with the `data-wg-remove-bg` rules.
+- Not yet checked by a person: the X circle on the live wishlist page and the new admin control.
