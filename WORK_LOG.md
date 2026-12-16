@@ -972,6 +972,37 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:0303d15cfde4abcc809a4aed43863180546946a0 -->
+### Push 0303d15: recorded 2026-12-16T12:22:15.581Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/0303d15cfde4abcc809a4aed43863180546946a0).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/89db49f2c19d964d6863e0490efe5f8a4efd8ce8...0303d15cfde4abcc809a4aed43863180546946a0).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [0303d15](https://github.com/https-webvory-com/wishlist-growth-1/commit/0303d15cfde4abcc809a4aed43863180546946a0) Wishlist page remove button: its own admin background setting (white circle default)
+- [d04db43](https://github.com/https-webvory-com/wishlist-growth-1/commit/d04db430c7deb02fd8b6b7a268bc7404abfdb3d7) Wishlist page remove button: same white-circle background as card hearts
+- [b327f2a](https://github.com/https-webvory-com/wishlist-growth-1/commit/b327f2a4ff552c0fb8793492fe87036166a59ef5) docs: record card heart background release \[skip ci\]
+- [3ade294](https://github.com/https-webvory-com/wishlist-growth-1/commit/3ade294adafd9cd132342a843a352d461cf929c0) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Changed: [app/utils/card-icon.js](<app/utils/card-icon.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.css](<extensions/theme-extension/assets/wishlist.css>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Added: [prisma/migrations/20261216130000\_wishlist\_remove\_bg/migration.sql](<prisma/migrations/20261216130000_wishlist_remove_bg/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [tests/card-icon-background.test.mjs](<tests/card-icon-background.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:89db49f2c19d964d6863e0490efe5f8a4efd8ce8 -->
 ### Push 89db49f: recorded 2026-12-16T11:58:55.104Z
 
