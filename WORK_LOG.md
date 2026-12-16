@@ -10366,3 +10366,28 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   live. Not yet checked as a shopper/merchant in a browser on the live store and admin.
 - Note: the repository is now public, so this guide, the code and the git history can be read
   by anyone. Keep secrets and customer data out of it, as before.
+
+## 2026-12-16: Wishlist page share button jumped to the header after a cart drawer (local, designer branch)
+
+- Problem (seen on TDO, Prestige theme): the floating share button sat where Appearance put it
+  (e.g. bottom right) until a shopper added a product to the cart from the wishlist page. The
+  theme's cart drawer opened over the button; after closing the drawer the button stayed in
+  the top right of the "My Wishlist" header until the page was refreshed.
+- Cause: `scheduleSharePosition()` in `extensions/theme-extension/assets/wishlist.js` runs
+  on every page change and moves the button into the page header when something else is at
+  its spot (meant for another app's floating button or a chat bubble). The cart drawer
+  counted as "something else" (only `<dialog>` elements were excluded, and Prestige's drawer
+  is not one), and the move was never undone.
+- Change (storefront only): only a small fixed control (at most 40 % of the window width and
+  height) moves the button to the header. Large layers (cart drawers, menus, pop-ups,
+  overlays) and non-fixed content are ignored. The covering control is remembered; when it
+  is removed or hidden, the button goes back to the merchant's position.
+- Not affected: admin frontend, customer-account extension, backend, database, external
+  services, Appearance settings.
+- Checks run: `node --check` and eslint on wishlist.js; `npm test` 806 pass, 0 fail.
+  Headless Chrome with the real function code and wishlist.css: 450 px wide full-height
+  drawer open/closed -> button stayed floating; 80 px chat bubble on its spot -> moved to
+  header; bubble removed -> back to floating. Not yet checked on TDO with Prestige.
+- Limitation: if a covering control is hidden only by an attribute change (no element added
+  or removed), the button returns at the next page change or window resize.
+- To go live: extension release (`shopify app deploy`); no migration or configuration.
