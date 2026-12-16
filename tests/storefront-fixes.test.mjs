@@ -70,12 +70,18 @@ test("Flow check reads the customer reference field (GID or number) and returns 
   assert.match(schema, /type WishlistCheckResult \{[\s\S]*isInWishlist: Boolean!/);
 });
 
-test("wishlist page refresh (including a shared-list import) updates the header counter caches at once", async () => {
+test("wishlist page reloads keep the header counter caches in step and shared links never import by themselves", async () => {
   const wishlist = await read("extensions/theme-extension/assets/wishlist.js");
-  const block = wishlist.slice(wishlist.indexOf('localStorage.setItem("shopify_wishlist_data", JSON.stringify(items));'), wishlist.indexOf("renderWishlist(items);", wishlist.indexOf('localStorage.setItem("shopify_wishlist_data", JSON.stringify(items));')));
-  assert.match(block, /localStorage\.setItem\(WISHLIST_KEY, JSON\.stringify\(items\.map\(\(item\) => String\(item\.variantId\)\)\)\)/);
-  assert.match(block, /localStorage\.setItem\(WISHLIST_KEY \+ "_handles"/);
-  assert.match(block, /document\.dispatchEvent\(new CustomEvent\("wishlist:updated"\)\)/);
+  const remember = wishlist.slice(wishlist.indexOf("function rememberOwnList(items)"), wishlist.indexOf("async function showSharedWishlist"));
+  assert.match(remember, /localStorage\.setItem\(WISHLIST_KEY, JSON\.stringify\(items\.map\(\(item\) => String\(item\.variantId\)\)\)\)/);
+  assert.match(remember, /localStorage\.setItem\(WISHLIST_KEY \+ "_handles"/);
+  assert.match(remember, /document\.dispatchEvent\(new CustomEvent\("wishlist:updated"\)\)/);
+  const fetchBlock = wishlist.slice(wishlist.indexOf("async function fetchWishlist"), wishlist.indexOf("// --- Shared wishlist view"));
+  assert.match(fetchBlock, /rememberOwnList\(items\);[\s\S]*showSharedWishlist\(viewingShared, items\)[\s\S]*renderWishlist\(items\)/);
+  assert.doesNotMatch(fetchBlock, /bulk_add/); // opening a link only shows the products
+  assert.doesNotMatch(wishlist, /handleSharedWishlist/);
+  const save = wishlist.slice(wishlist.indexOf("async function saveSharedItems"), wishlist.indexOf("window.handleShare = () =>"));
+  assert.match(save, /status: "bulk_add"/); assert.match(save, /offset \+= 100/); assert.match(save, /rememberOwnList\(/);
   const snippet = await read("extensions/theme-extension/snippets/wishlistIconInProducts.liquid");
   assert.match(snippet, /document\.addEventListener\('wishlist:updated', updateUI\)/); // the header badge listens
 });

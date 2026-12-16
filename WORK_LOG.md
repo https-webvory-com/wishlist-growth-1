@@ -600,7 +600,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `extensions/theme-extension/blocks/wishlist_in_products.liquid` | App embed that renders the original heart injection snippet; roadmap assets are currently omitted |
 | `extensions/theme-extension/blocks/wishlist_page.liquid` | Dedicated original wishlist page block and Shopify context; roadmap assets are currently omitted |
 | `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | Product/header hearts, card/PDP injection, selected variants, cache/session sync, toasts, click handling |
-| `extensions/theme-extension/assets/wishlist.js` | Dedicated wishlist page rendering, live product enrichment, share/import, Remove, cart/drawer interaction |
+| `extensions/theme-extension/assets/wishlist.js` | Dedicated wishlist page rendering, live product enrichment, share/import, Remove, cart/drawer interaction; shared wishlist view for `?shared_id=` links (pick products, "Save selected", per-card Save; nothing is imported on open) |
 | `extensions/theme-extension/assets/wishlist.css` | Dedicated wishlist page/card presentation |
 | `extensions/theme-extension/assets/thumbs-up.png` | Static image asset; search references before replacing/removing it |
 | `extensions/theme-extension/locales/en.default.json` | Default storefront translations |
@@ -10489,4 +10489,36 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   `tests/storefront-fixes.test.mjs`.
 - Checks: `node --check` and eslint on wishlist.js; `npm test` 807 pass, 0 fail. Not yet
   checked in a browser on a store.
+- To go live: extension release (`shopify app deploy`); no migration or configuration.
+
+## 2026-12-16: Shared wishlist links show a pick-and-save view instead of importing everything (local, designer branch)
+
+- Before: opening a shared wishlist link (`/pages/wishlist?shared_id=...`) silently added
+  every shared product to the visitor's own wishlist (`bulk_add`), with no choice and no note
+  whose list it was. A large list could fill the visitor's wishlist or the plan limit.
+- Now (storefront only, `extensions/theme-extension/assets/wishlist.js` and `wishlist.css`):
+  - The page loads the visitor's own list (header count stays right) and shows a "Shared with
+    you / Shared wishlist" view of the other list. Nothing is saved on open.
+  - Each card has a select circle (unsaved products are pre-selected), a "Save" / "Saved"
+    button and the normal cart button (same wholesale login / price-hiding / sold-out rules:
+    the card values now come from a shared `cardParts()` helper used by both views).
+  - A sticky bar has "Select all", "n of m selected", "My wishlist (count)" and "Save
+    selected (n)". When everything is already saved it shows "All of these are in your
+    wishlist" and "View my wishlist".
+  - Saving sends `bulk_add` with only the chosen products (100 per request), shows "n products
+    saved to your wishlist", updates the header count at once (`rememberOwnList()`, which
+    also serves normal reloads) and sends `wishlist:saved`. Plan limit (403) and other failures
+    show a message; already saved items are kept.
+  - Empty, missing or failing shared lists show a message and "View my wishlist" instead of a
+    browser `alert()`. The share button is not shown on someone else's list.
+  - Removed: `handleSharedWishlist()` (automatic import).
+- Not affected: admin, customer-account extension, backend (same `sharedId` read and
+  `bulk_add` endpoints), database, external services.
+- Checks: `node --check` and eslint on wishlist.js; `npm test` 807 pass (regression test in
+  `tests/storefront-fixes.test.mjs` now also checks that opening a link never imports and that
+  saving uses `bulk_add`). Headless Chrome on a local harness with the real wishlist.js/css and
+  a mocked app proxy (synthetic products): open -> nothing posted, header count 1, 3 of 3
+  selected; unselect one and "Save selected" -> one `bulk_add` with the 2 products, header 3;
+  per-card Save -> header 4 and the "all saved" bar; desktop 1400 px and phone 390 px layouts.
+  Not yet checked on a store.
 - To go live: extension release (`shopify app deploy`); no migration or configuration.
