@@ -10580,3 +10580,21 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   per-card Save -> header 4 and the "all saved" bar; desktop 1400 px and phone 390 px layouts.
   Not yet checked on a store.
 - To go live: extension release (`shopify app deploy`); no migration or configuration.
+
+## 2026-12-16: Copied-button/header-count fixes and shared wishlist view released (observed)
+
+- Release 1: designer `e1c9dfd` (Copied button layout; header count after shared import),
+  cherry-picked to main as `d24295b`. Release worktree: `npm ci`, Postgres `prisma validate` /
+  `generate`, lint, typecheck, `npm test` 809 pass, build ok. Shopify version
+  `share-copy-d24295b` released. Observed: www.thedressoutlet.com and www.thedressoutlet.co.uk
+  load `.../share-copy-d24295b/assets/wishlist.js` and `wishlist.css` with the new code.
+  "Deploy Wishlist #102" for `d24295b`: success.
+- Release 2: designer `8294f24` (shared wishlist pick-and-save view), cherry-picked to main as
+  `cf9ea86`. Same checks, `npm test` 809 pass, build ok. Shopify version `shared-view-cf9ea86`
+  released (https://dev.shopify.com/dashboard/128967090/apps/365766279169/versions/1298430328833).
+  Observed: both stores load `.../shared-view-cf9ea86/assets/wishlist.js` containing
+  `showSharedWishlist` and `saveSharedItems`. "Deploy Wishlist #103"
+  (https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/49786833244): success.
+  Both changes are storefront-only; the server deploys carried no new server behaviour.
+- Not yet checked on a store as a shopper: open a real shared link, pick products, save, and
+  see the header count; the Copied button on TDO (Prestige).
