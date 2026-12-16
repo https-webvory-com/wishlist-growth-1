@@ -10662,3 +10662,20 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   theme's own CSS might change button size.
 - Release needs: the two columns added to main's Postgres `prisma/schema.prisma` by hand (the
   migration folder is shared), a server deploy (runs the migration), then `shopify app deploy`.
+
+## 2026-12-16: product-card heart background released (observed)
+
+- Designer `7f1d48b` cherry-picked to main as `89db49f`. Release worktree: `npm ci`, Postgres
+  `prisma validate` / `generate` ok (schema lines applied cleanly to main's Postgres schema),
+  lint ok, typecheck ok, `npm test` 814 tests: 813 pass, 1 skipped (deployment-lock test), 0
+  fail; build ok.
+- Shopify version `card-icon-89db49f` released
+  (https://dev.shopify.com/dashboard/128967090/apps/365766279169/versions/1298469584897).
+- "Deploy Wishlist #104"
+  (https://github.com/https-webvory-com/wishlist-growth-1/actions/runs/49791269490): success.
+  Observed: `https://www.thedressoutlet.com/apps/wishlist/customization` returns
+  `cardIconBackground: "circle"` and `cardIconOutlineColor: "#121212"`, so the migration ran.
+  Admin login answered 200.
+- Observed: www.thedressoutlet.com and www.thedressoutlet.co.uk collection pages contain the new
+  card-heart CSS and `applyCardIconLook`.
+- Not yet checked by a person: the admin page controls, and the look on Prestige cards.
