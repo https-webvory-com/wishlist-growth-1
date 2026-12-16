@@ -10430,3 +10430,37 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   The change is storefront-only, so this deploy carried no new server behaviour.
 - Not yet checked: add to cart from the TDO wishlist page, close the Prestige cart drawer, and
   see the share button stay at the Appearance position.
+
+## 2026-12-16: Share dialog "Copied" button layout on Prestige (local, designer branch)
+
+- Problem (TDO, Prestige theme): after "Copy link" in the wishlist share dialog, the green
+  button showed the tick on one line and "Copied" on the next, so the button grew taller
+  than the link field. The theme makes every `svg` a block element.
+- Change (storefront CSS only, `extensions/theme-extension/assets/wishlist.css`): the copy
+  button keeps one line (`white-space: nowrap`, `line-height: 1`, centred, `min-width: 112px`
+  so "Copy link" and "Copied" have the same width); the "Copied" part is an inline-flex row;
+  the tick svg inside the dialog is forced back to `inline-block` 16 px.
+- Not affected: admin, customer-account extension, backend, database, external services.
+- Checks: `npm test` 806 pass; headless Chrome render of the field with a theme-like
+  `svg { display: block }` rule: tick and "Copied" on one line, same height as before.
+  Not yet checked on TDO.
+- To go live: extension release (`shopify app deploy`); no migration or configuration.
+
+## 2026-12-16: Header wishlist count after opening a shared wishlist link (local, designer branch)
+
+- Problem: opening a shared wishlist link (`/pages/wishlist?shared_id=...`) imported the
+  products and showed them on the page, but the header heart count stayed empty/old until
+  the page was refreshed.
+- Cause: the header badge (heart snippet `updateUI`) reads the browser caches
+  `shopify_wishlist` / `shopify_wishlist_handles`. `fetchWishlist()` in
+  `extensions/theme-extension/assets/wishlist.js` reloaded the list from the server after the
+  import but only wrote `shopify_wishlist_data` and sent no event. The snippet's own server
+  sync refills the caches on page load, which is why a refresh fixed it.
+- Change (storefront only): every server reload of the wishlist page now also writes
+  `shopify_wishlist` and `shopify_wishlist_handles` from the server list and sends
+  `wishlist:updated` (the snippet already listens and redraws the badge; the side-panel
+  launcher count listens too). New source-level regression test in
+  `tests/storefront-fixes.test.mjs`.
+- Checks: `node --check` and eslint on wishlist.js; `npm test` 807 pass, 0 fail. Not yet
+  checked in a browser on a store.
+- To go live: extension release (`shopify app deploy`); no migration or configuration.

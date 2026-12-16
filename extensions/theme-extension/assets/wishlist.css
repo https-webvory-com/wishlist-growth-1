@@ -309,8 +309,9 @@
   font: inherit; font-size: 15px; color: var(--wl-share-ink); text-overflow: ellipsis;
 }
 .wishlist__share-copy {
-  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
-  min-height: 40px; padding: 0 16px; border: 0; border-radius: 9px;
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; min-width: 112px; padding: 0 16px; border: 0; border-radius: 9px;
+  line-height: 1; white-space: nowrap;
   background: var(--wl-share-accent); color: var(--wl-share-on-accent);
   font-size: 15px; font-weight: 600; cursor: pointer;
   transition: transform 0.15s ease, opacity 0.15s ease, background 0.2s ease;
@@ -319,7 +320,9 @@
 .wishlist__share-copy:active { transform: scale(0.97); }
 .wishlist__share-copy.is-copied { background: #15803d; color: #fff; }
 .wishlist__share-copy .wl-share-done { display: none; }
-.wishlist__share-copy.is-copied .wl-share-done { display: inline; }
+.wishlist__share-copy.is-copied .wl-share-done { display: inline-flex; align-items: center; gap: 6px; }
+/* Some themes (e.g. Prestige) make every svg a block; keep the tick on the same line as "Copied". */
+.wishlist__share-dialog .wishlist__share-copy svg { display: inline-block; flex: none; width: 16px; height: 16px; margin: 0; vertical-align: middle; }
 .wishlist__share-copy.is-copied .wl-share-idle { display: none; }
 .wishlist__share-status { min-height: 1.25em; margin: 8px 0 0; font-size: 14px; color: var(--wl-share-muted); }
 .wishlist__share-divider { display: flex; align-items: center; gap: 12px; margin: 14px 0 16px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--wl-share-muted); }
