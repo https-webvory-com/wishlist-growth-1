@@ -971,6 +971,35 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:7f1d48be4a589da05a74340066b35cfafeb57afc -->
+### Push 7f1d48b: recorded 2026-12-16T11:55:25.301Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/7f1d48be4a589da05a74340066b35cfafeb57afc).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/8294f2447bf844e190681ad2548c0c4e92e78a05...7f1d48be4a589da05a74340066b35cfafeb57afc).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [7f1d48b](https://github.com/https-webvory-com/wishlist-growth-1/commit/7f1d48be4a589da05a74340066b35cfafeb57afc) Product-card heart: background (white circle default / glow / none) and outline colour settings
+- [0e8ef65](https://github.com/https-webvory-com/wishlist-growth-1/commit/0e8ef65f0d829fc33e3f70a4d0ffb89c46e93403) docs: record copied-button and shared-view releases \[skip ci\]
+- [577aafe](https://github.com/https-webvory-com/wishlist-growth-1/commit/577aafe60ece6bc72953cbd382d7c2d7a8cb545d) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.customization.jsx](<app/routes/app.customization.jsx>).
+- Added: [app/utils/card-icon.js](<app/utils/card-icon.js>).
+- Changed: [extensions/theme-extension/snippets/wishlistIconInProducts.liquid](<extensions/theme-extension/snippets/wishlistIconInProducts.liquid>).
+- Added: [prisma/migrations/20261216120000\_card\_icon\_background/migration.sql](<prisma/migrations/20261216120000_card_icon_background/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Added: [tests/card-icon-background.test.mjs](<tests/card-icon-background.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:8294f2447bf844e190681ad2548c0c4e92e78a05 -->
 ### Push 8294f24: recorded 2026-12-16T11:29:48.517Z
 
