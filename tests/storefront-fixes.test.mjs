@@ -69,3 +69,13 @@ test("Flow check reads the customer reference field (GID or number) and returns 
   const schema = await read("extensions/check-item-in-wishlist/schema.graphql");
   assert.match(schema, /type WishlistCheckResult \{[\s\S]*isInWishlist: Boolean!/);
 });
+
+test("wishlist page refresh (including a shared-list import) updates the header counter caches at once", async () => {
+  const wishlist = await read("extensions/theme-extension/assets/wishlist.js");
+  const block = wishlist.slice(wishlist.indexOf('localStorage.setItem("shopify_wishlist_data", JSON.stringify(items));'), wishlist.indexOf("renderWishlist(items);", wishlist.indexOf('localStorage.setItem("shopify_wishlist_data", JSON.stringify(items));')));
+  assert.match(block, /localStorage\.setItem\(WISHLIST_KEY, JSON\.stringify\(items\.map\(\(item\) => String\(item\.variantId\)\)\)\)/);
+  assert.match(block, /localStorage\.setItem\(WISHLIST_KEY \+ "_handles"/);
+  assert.match(block, /document\.dispatchEvent\(new CustomEvent\("wishlist:updated"\)\)/);
+  const snippet = await read("extensions/theme-extension/snippets/wishlistIconInProducts.liquid");
+  assert.match(snippet, /document\.addEventListener\('wishlist:updated', updateUI\)/); // the header badge listens
+});

@@ -583,6 +583,11 @@
       else items = items.map(item => ({ ...item, price: null, compare_at_price: null }));
 
       localStorage.setItem("shopify_wishlist_data", JSON.stringify(items));
+      // The header counter and heart buttons read these caches. Keep them in step with the
+      // server list (e.g. right after a shared wishlist was imported), not only after a reload.
+      localStorage.setItem(WISHLIST_KEY, JSON.stringify(items.map((item) => String(item.variantId))));
+      localStorage.setItem(WISHLIST_KEY + "_handles", JSON.stringify(items.map((item) => item.variantItem?.product_handle).filter(Boolean)));
+      document.dispatchEvent(new CustomEvent("wishlist:updated"));
       renderWishlist(items);
 
       // Trigger 3rd party currency converters immediately
