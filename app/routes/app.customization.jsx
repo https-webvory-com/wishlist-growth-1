@@ -12,6 +12,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { GET_MAIN_THEME } from "../graphQl/query";
 import analyticsStyles from "../styles/analytics.css?url";
+import { CARD_ICON_BACKGROUNDS, CARD_ICON_DEFAULTS, normalizeCardIcon } from "../utils/card-icon";
 import { PDP_EXCLUDE_MAX, ICON_PATHS, PDP_CART_POSITIONS, PDP_IMAGE_CORNERS, isImagePosition, PDP_BUTTON_STYLES, PDP_BUTTON_TYPES, SAVE_COUNT_MINIMUMS, WISHLIST_ICONS, CUSTOM_ICON_MAX_BYTES, cleanCustomIcon, normalizePdpDesign } from "../utils/pdp-design";
 
 export const links = () => [{ rel: "stylesheet", href: analyticsStyles }];
@@ -42,6 +43,7 @@ export const loader = async ({ request }) => {
     customization: customization || {
       cardIconColor: "#ff4d4d",
       cardIconPosition: "top-right",
+      ...CARD_ICON_DEFAULTS,
       headerIconColor: "#000000",
       headerCountBgColor: "#ff4d4d",
       headerCountTextColor: "#ffffff",
@@ -103,6 +105,7 @@ export const action = async ({ request }) => {
     update: {
       cardIconColor: data.cardIconColor,
       cardIconPosition: data.cardIconPosition || "top-right",
+      ...normalizeCardIcon(data),
       headerIconColor: data.headerIconColor,
       headerCountBgColor: data.headerCountBgColor,
       headerCountTextColor: data.headerCountTextColor,
@@ -163,6 +166,7 @@ export const action = async ({ request }) => {
       shop: session.shop,
       cardIconColor: data.cardIconColor,
       cardIconPosition: data.cardIconPosition || "top-right",
+      ...normalizeCardIcon(data),
       headerIconColor: data.headerIconColor,
       headerCountBgColor: data.headerCountBgColor,
       headerCountTextColor: data.headerCountTextColor,
@@ -335,6 +339,7 @@ export default function Customization() {
     setFormState({
       cardIconColor: "#ff4d4d",
       cardIconPosition: "top-right",
+      ...CARD_ICON_DEFAULTS,
       headerIconColor: "#000000",
       headerCountBgColor: "#ff4d4d",
       headerCountTextColor: "#ffffff",
@@ -640,6 +645,29 @@ export default function Customization() {
                         { label: "Bottom Left", value: "bottom-left" },
                       ]}
                       value={formState.cardIconPosition}
+                      onChange={handleFieldChange}
+                    />
+
+                    <ChoiceCards
+                      label="Heart Background"
+                      hint="Keeps the heart visible on dark product photos. White circle works on every photo."
+                      name="cardIconBackground"
+                      options={CARD_ICON_BACKGROUNDS}
+                      value={formState.cardIconBackground || "circle"}
+                      onChange={handleFieldChange}
+                      renderArt={(value) => (
+                        <span className={`heart-bg-art bg-${value}`}>
+                          <span className="heart-bg-dot">
+                            <WishIcon icon={formState.wishlistIcon} size={14} color={formState.cardIconOutlineColor || "#121212"} filled={false} />
+                          </span>
+                        </span>
+                      )}
+                    />
+
+                    <ColorField
+                      label="Heart Outline Color (not saved yet)"
+                      name="cardIconOutlineColor"
+                      value={formState.cardIconOutlineColor || "#121212"}
                       onChange={handleFieldChange}
                     />
 
@@ -1605,7 +1633,7 @@ export default function Customization() {
                                 {/* Customizable heart overlay button */}
                                 <button
                                   type="button"
-                                  className={`mock-heart-overlay-btn ${formState.cardIconPosition || "top-right"}`}
+                                  className={`mock-heart-overlay-btn ${formState.cardIconPosition || "top-right"} bg-${formState.cardIconBackground || "circle"}`}
                                   onClick={() => handleGridHeartClick(item.id)}
                                   style={{
                                     transition:
@@ -1615,7 +1643,7 @@ export default function Customization() {
                                   <WishIcon
                                     icon={formState.wishlistIcon}
                                     size={16}
-                                    color={item.added ? formState.cardIconColor || "#ff4d4d" : "#9a9a9a"}
+                                    color={item.added ? formState.cardIconColor || "#ff4d4d" : formState.cardIconOutlineColor || "#121212"}
                                     filled={item.added}
                                   />
                                 </button>
@@ -3451,6 +3479,39 @@ const PremiumStyles = () => (
     }
     .mock-heart-overlay-btn:hover {
       transform: scale(1.1);
+    }
+    .mock-heart-overlay-btn.bg-shadow,
+    .mock-heart-overlay-btn.bg-none {
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+    }
+    .heart-bg-art {
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-end;
+      width: 56px;
+      height: 40px;
+      padding: 5px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #3a3a3a, #111);
+      box-sizing: border-box;
+    }
+    .heart-bg-dot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+    }
+    .heart-bg-art.bg-circle .heart-bg-dot {
+      background: rgba(255,255,255,0.92);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.18);
+    }
+    .heart-bg-art.bg-shadow svg,
+    .mock-heart-overlay-btn.bg-shadow svg {
+      filter: drop-shadow(0 0 1px rgba(255,255,255,0.95)) drop-shadow(0 0 3px rgba(255,255,255,0.7));
     }
     .mock-heart-overlay-btn.top-right { top: 8px; right: 8px; }
     .mock-heart-overlay-btn.top-left { top: 8px; left: 8px; }

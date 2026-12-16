@@ -21,6 +21,25 @@
   .wishlist-toggle-btn:hover {
     transform: scale(1.1);
   }
+  /* Card heart on photos: white circle by default (readable on dark images),
+     "shadow" = soft glow around the heart only, "none" = bare heart. */
+  .wishlist-btn-container:not(.is-active) .wishlist-icon-svg {
+    stroke: var(--wishlist-card-icon-outline, #121212);
+  }
+  html:not([data-wg-card-bg="none"]):not([data-wg-card-bg="shadow"]) .wishlist-btn-container .wishlist-toggle-btn {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 50% !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15) !important;
+  }
+  html:not([data-wg-card-bg="none"]):not([data-wg-card-bg="shadow"]) .wishlist-btn-container .wishlist-icon-svg {
+    width: 19px;
+    height: 19px;
+  }
+  html[data-wg-card-bg="shadow"] .wishlist-btn-container .wishlist-toggle-btn > * {
+    filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 3px rgba(255, 255, 255, 0.7));
+  }
   .wishlist-toggle-btn:focus-visible {
     outline: 2px solid currentColor !important;
     outline-offset: 3px;
@@ -340,12 +359,22 @@
         toastTextColor: "#333333"
       };
 
+      function applyCardIconLook(config) {
+        const root = document.documentElement;
+        const background = ['circle', 'shadow', 'none'].includes(config.cardIconBackground) ? config.cardIconBackground : 'circle';
+        root.setAttribute('data-wg-card-bg', background);
+        if (/^#[0-9a-f]{3,8}$/i.test(config.cardIconOutlineColor || '')) {
+          root.style.setProperty('--wishlist-card-icon-outline', config.cardIconOutlineColor);
+        }
+      }
+
       try {
         const cachedConfig = JSON.parse(localStorage.getItem('wishlist_custom_config'));
         if (cachedConfig) {
           customConfig = cachedConfig;
           const root = document.documentElement;
           if (cachedConfig.cardIconColor) root.style.setProperty('--wishlist-card-icon-color', cachedConfig.cardIconColor);
+          applyCardIconLook(cachedConfig);
           if (cachedConfig.headerIconColor) root.style.setProperty('--wishlist-header-icon-color', cachedConfig.headerIconColor);
           if (cachedConfig.headerCountBgColor) root.style.setProperty('--wishlist-header-count-bg', cachedConfig.headerCountBgColor);
           if (cachedConfig.headerCountTextColor) root.style.setProperty('--wishlist-header-count-text', cachedConfig.headerCountTextColor);
@@ -513,6 +542,7 @@
             customConfig = data;
             const root = document.documentElement;
             if (data.cardIconColor) root.style.setProperty('--wishlist-card-icon-color', data.cardIconColor);
+            applyCardIconLook(data);
             if (data.headerIconColor) root.style.setProperty('--wishlist-header-icon-color', data.headerIconColor);
             if (data.headerCountBgColor) root.style.setProperty('--wishlist-header-count-bg', data.headerCountBgColor);
             if (data.headerCountTextColor) root.style.setProperty('--wishlist-header-count-text', data.headerCountTextColor);

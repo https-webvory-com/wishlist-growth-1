@@ -168,6 +168,7 @@ separate delivery paths; see the deployment section before publishing.
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
 | Heart placement on product cards | `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | `injectElements` / card-injection code; position settings from admin | Shopify extension release; test home, collection, search, and dynamically loaded cards |
+| Heart look on product cards (background circle / glow / none, outline colour) | `app/utils/card-icon.js` (allowed values, defaults), `app/routes/app.customization.jsx` (Appearance -> Collections), `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` (CSS at the top, `applyCardIconLook`) | `Customization.cardIconBackground`, `cardIconOutlineColor` | Backend release (migration) plus `shopify app deploy`; check a dark and a light product photo |
 | Product-page Add to Wishlist button | Same snippet | Selected-variant detection and `getCurrentlySelectedVariantId` | Extension release; change size/color before saving |
 | Header heart, count badge, and wishlist-page navigation | Same snippet, especially `createWishlistLink`, `injectHeaderIcon`, and `updateUI` | `api.handle.wishlist.page.jsx` provisions the fixed wishlist page | Extension release; click the header icon and refresh after saving/removing |
 | What happens when a product heart is clicked | Same snippet's delegated click handler | `/api/wishlist` backend must accept the request | Extension release for browser behavior; backend release too if server behavior changes |
@@ -424,6 +425,7 @@ missing session: after 48 hours the store's saved app records are gone.
 | `app/utils/billing.server.js` | Reads the explicit test-billing switch |
 | `app/utils/planLimit.server.js` | Resolves plan/overrides (own stores in `FULL_ACCESS_STORES` plus env `FULL_ACCESS_STORES`), plan tier (`shopPlanTier`), counts actions, and enforces integration eligibility (`"pro"` for ads and scheduled reports) |
 | `app/utils/pdp-design.js` | Product page button design options (position, type, style, icon, saved-by count minimum, "Don't show the button inside" selector, "Photo area" selector for the on-photo button), their safe defaults and the icon paths; shared by Appearance and `/api/save-count` |
+| `app/utils/card-icon.js` | Product-card heart look: background options (White circle default, Soft glow, None), outline colour default and the check that only these values are saved |
 | `app/utils/plan-tiers.js` | Plan -> Free/Starter/Pro tier and admin page -> required tier; shared by the server gate and the menu |
 | `app/utils/storefront.server.js` | Verifies Shopify app proxy context and derives trusted shop/customer identity |
 | `app/utils/wishlist-rules.js` | Input/identifier rules, bulk-import checks, stock-transition rules |
@@ -10598,3 +10600,36 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   Both changes are storefront-only; the server deploys carried no new server behaviour.
 - Not yet checked on a store as a shopper: open a real shared link, pick products, save, and
   see the header count; the Copied button on TDO (Prestige).
+
+## 2026-12-16: product-card heart stays visible on dark product photos (local, not released)
+
+- Problem: on collection grids the unsaved card heart was a thin dark outline (`#121212`,
+  hard-coded) with no background, so it disappeared on photos with a dark background.
+- Before: bare dark heart on every photo; merchants could only change the saved (filled) colour.
+- After:
+  - Admin (Appearance -> Collections -> "Heart on product cards"): new "Heart Background"
+    choice (White circle / Soft glow / None, each previewed on a dark photo) and "Heart Outline
+    Color (not saved yet)". The collection preview follows both.
+  - Storefront: card hearts sit on a 34px white circle by default, on every store, including
+    before the settings load. "Soft glow" puts a white halo around the heart only; "None" is the
+    old look. The unsaved outline uses the chosen colour; the saved heart keeps "Heart Icon
+    Color". Product page button and header icon are not affected.
+  - Backend/database: two `Customization` columns, `cardIconBackground` (default `circle`) and
+    `cardIconOutlineColor` (default `#121212`); unknown values fall back to the defaults.
+    `/apps/wishlist/customization` already returns the whole row, so no API change.
+  - Customer-account extension: no effect.
+- Files: `prisma/schema.prisma`, new migration
+  `prisma/migrations/20261216120000_card_icon_background/migration.sql`, new
+  `app/utils/card-icon.js`, `app/routes/app.customization.jsx`,
+  `extensions/theme-extension/snippets/wishlistIconInProducts.liquid`, new
+  `tests/card-icon-background.test.mjs`.
+- Checks run: `npx prisma validate` ok; `npx prisma db push --skip-generate` (designer SQLite)
+  in sync; new test file 4/4; `npm run lint` ok; `npm run typecheck` ok; `npm test` 811 pass.
+  Headless Chrome render of the snippet CSS on dark and light cards: circle and glow visible on
+  dark, circle visible on light, saved heart red in all three modes.
+  Local `npx prisma generate` could not replace the engine file while the dev server was
+  running (EPERM); restart the dev server before testing the admin locally.
+- Not yet checked: the admin page in a browser, and real theme cards (Dawn, Prestige) where the
+  theme's own CSS might change button size.
+- Release needs: the two columns added to main's Postgres `prisma/schema.prisma` by hand (the
+  migration folder is shared), a server deploy (runs the migration), then `shopify app deploy`.
