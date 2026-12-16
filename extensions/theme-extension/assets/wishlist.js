@@ -482,8 +482,9 @@
 
   async function fetchWishlist(importShared = true) {
     // Show skeleton loaders instantly based on localStorage count
+    const viewingShared = importShared ? sharedParam() : null;
     const container = document.getElementById("wishlist-grid-container");
-    if (container) {
+    if (container && !viewingShared) {
       try {
         const localWishlistData = JSON.parse(
           localStorage.getItem("shopify_wishlist_data"),
@@ -585,16 +586,17 @@
       localStorage.setItem("shopify_wishlist_data", JSON.stringify(items));
       // The header counter and heart buttons read these caches. Keep them in step with the
       // server list (e.g. right after a shared wishlist was imported), not only after a reload.
-      localStorage.setItem(WISHLIST_KEY, JSON.stringify(items.map((item) => String(item.variantId))));
-      localStorage.setItem(WISHLIST_KEY + "_handles", JSON.stringify(items.map((item) => item.variantItem?.product_handle).filter(Boolean)));
-      document.dispatchEvent(new CustomEvent("wishlist:updated"));
+      rememberOwnList(items);
+      // A shared link shows the other person's products; the visitor chooses what to save.
+      if (viewingShared && viewingShared !== currentWishlistId) {
+        await showSharedWishlist(viewingShared, items);
+        return;
+      }
       renderWishlist(items);
 
       // Trigger 3rd party currency converters immediately
       setTimeout(triggerCurrencyApps, 500);
 
-      // 4. Handle Shared Wishlist if present in URL
-      if (importShared) handleSharedWishlist();
     } catch (err) {
       console.error("Wishlist Fetch Error:", err);
       const container = document.getElementById("wishlist-grid-container");
@@ -605,60 +607,180 @@
     }
   }
 
-  async function handleSharedWishlist() {
-    const urlParams = new URLSearchParams(window.location.search);
-    const sharedId = urlParams.get("shared_id");
+  // --- Shared wishlist view -------------------------------------------------
+  // A link with ?shared_id=... shows the other person's products without changing
+  // the visitor's own wishlist. The visitor picks products (all unsaved ones are
+  // pre-selected) and saves them with one click, or saves one card at a time.
+  let sharedView = null;
+  const sharedParam = () => new URLSearchParams(window.location.search).get("shared_id");
+  function ownWishlistUrl() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("shared_id");
+    return url.pathname + url.search;
+  }
+  // Header counter and heart buttons read these caches (see the heart snippet).
+  function rememberOwnList(items) {
+    localStorage.setItem(WISHLIST_KEY, JSON.stringify(items.map((item) => String(item.variantId))));
+    localStorage.setItem(WISHLIST_KEY + "_handles", JSON.stringify(items.map((item) => item.variantItem?.product_handle).filter(Boolean)));
+    document.dispatchEvent(new CustomEvent("wishlist:updated"));
+  }
 
-    if (sharedId && sharedId !== currentWishlistId) {
-      try {
-        // 1. Fetch items of the shared wishlist
-        const res = await fetch(
-          `${APP_URL}/wishlist?sharedId=${encodeURIComponent(sharedId)}`,
-        );
-        const data = await res.json();
-        if (!res.ok || data.error || !Array.isArray(data.items)) throw new Error("This shared wishlist could not be loaded. Please try again.");
+  async function showSharedWishlist(sharedId, ownItems) {
+    let items = null;
+    try {
+      const res = await fetch(`${APP_URL}/wishlist?sharedId=${encodeURIComponent(sharedId)}`);
+      const data = await res.json();
+      if (!res.ok || data.error || !Array.isArray(data.items)) throw new Error("Shared wishlist unavailable");
+      items = data.items.filter((item) => /^\d+$/.test(String(item.variantId)) && /^\d+$/.test(String(item.productId)));
+      if (items.length && window.wishlistMarket) items = await window.wishlistMarket.hydrate(items);
+      else items = items.map((item) => ({ ...item, price: null, compare_at_price: null }));
+    } catch (err) {
+      console.error("Shared Wishlist Error:", err);
+    }
+    const saved = new Set(ownItems.map((item) => String(item.variantId)));
+    sharedView = { id: sharedId, items: items || [], failed: items === null, saved, selected: new Set(), message: "", busy: false };
+    sharedView.items.forEach((item) => { if (!saved.has(String(item.variantId))) sharedView.selected.add(String(item.variantId)); });
+    renderSharedWishlist();
+  }
 
-        if (data.items && data.items.length > 0) {
-          // 2. Bulk add them to the current user's wishlist
-          // The API accepts at most 100 variants per request. Retrying is safe:
-          // existing saved variants are deduplicated by the server.
-          for (let offset = 0; offset < data.items.length; offset += 100) {
-            try {
-              const imported = await fetch(`${APP_URL}/wishlist`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  customerId: CUSTOMER_ID,
-                  sessionId: getSessionId(),
-                  status: "bulk_add",
-                  items: data.items.slice(offset, offset + 100),
-                }),
-              });
-              const result = await imported.json();
-              if (!imported.ok || result.error) throw new Error("Import rejected");
-            } catch {
-              if (offset) await fetchWishlist(false);
-              throw new Error(offset ? "Some products may already be saved. Check your plan limit and reopen this link to finish importing." : "Unable to import wishlist. Check your plan limit and try again.");
-            }
-          }
+  function sharedBarState() {
+    const view = sharedView;
+    const unsaved = view.items.filter((item) => !view.saved.has(String(item.variantId)));
+    const count = view.selected.size;
+    return { unsaved, count, all: unsaved.length > 0 && unsaved.every((item) => view.selected.has(String(item.variantId))) };
+  }
 
-          // 3. Clean up URL
-          const newUrl = new URL(window.location.href);
-          newUrl.searchParams.delete("shared_id");
-          window.history.replaceState({}, document.title, newUrl.toString());
+  function renderSharedWishlist() {
+    const container = document.getElementById("wishlist-grid-container");
+    const view = sharedView;
+    if (!container || !view) return;
+    const align = customConfig.wishlistPageTitleAlignment || "center";
+    const mine = ownWishlistUrl();
+    if (!view.items.length) {
+      container.innerHTML = `
+        <div class="wishlist__shared-empty" style="text-align: ${align};">
+          <p class="wishlist__shared-eyebrow">Shared with you</p>
+          <h1 class="wishlist__title-page">Shared wishlist</h1>
+          <p class="wishlist__shared-sub">${view.failed ? "This shared wishlist could not be loaded. Please check the link or try again." : "This shared wishlist is empty or no longer available."}</p>
+          <a class="wishlist__shared-btn" href="${escapeHtml(mine)}">View my wishlist</a>
+        </div>`;
+      return;
+    }
+    const { unsaved, count, all } = sharedBarState();
+    const total = view.items.length;
+    container.innerHTML = `
+      <header class="section-header wishlist__shared-head" style="text-align: ${align};">
+        <p class="wishlist__shared-eyebrow">Shared with you</p>
+        <h1 class="wishlist__title-page">Shared wishlist</h1>
+        <p class="wishlist__shared-sub">${total} product${total === 1 ? "" : "s"} picked for you. Choose the ones you like and save them to your own wishlist.</p>
+      </header>
+      <div class="wishlist__shared-bar">
+        ${unsaved.length ? `
+        <label class="wishlist__shared-all"><input type="checkbox" data-shared-all ${all ? "checked" : ""}><span>Select all</span></label>
+        <span class="wishlist__shared-count" data-shared-count>${count} of ${unsaved.length} selected</span>
+        <div class="wishlist__shared-actions">
+          <a class="wishlist__shared-mine" href="${escapeHtml(mine)}">My wishlist <span>${view.saved.size}</span></a>
+          <button type="button" class="wishlist__shared-btn" data-shared-save ${count && !view.busy ? "" : "disabled"}>${view.busy ? "Saving…" : `Save selected (${count})`}</button>
+        </div>` : `
+        <span class="wishlist__shared-done"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>All of these are in your wishlist</span>
+        <div class="wishlist__shared-actions">
+          <a class="wishlist__shared-btn" href="${escapeHtml(mine)}">View my wishlist (${view.saved.size})</a>
+        </div>`}
+      </div>
+      <p class="wishlist__shared-status${view.error ? " is-error" : ""}" role="status" aria-live="polite">${escapeHtml(view.message)}</p>
+      <div class="wishlist__grid" style="--wishlist-card-border-color: ${customConfig.productCardBorderColor || "#e8e8e8"}; --wishlist-card-border-style: ${customConfig.productCardBorderStyle || "solid"}; --wishlist-card-border-width: ${customConfig.productCardBorderWidth !== undefined ? customConfig.productCardBorderWidth : 1}px; --wishlist-card-border-radius: ${customConfig.productCardBorderRadius !== undefined ? customConfig.productCardBorderRadius : 8}px;">
+        ${view.items.map((item) => {
+          const id = String(item.variantId);
+          const isSaved = view.saved.has(id);
+          const isPicked = view.selected.has(id);
+          const { data, imgSrc, showSaleBadge, buttonHtml, priceHtml } = cardParts(item);
+          const name = data.product_title || "product";
+          const variant = data.title && data.title !== "Default Title" ? data.title : "";
+          return `
+          <div class="wishlist__item wishlist__item--shared${isSaved ? " is-saved" : ""}${isPicked ? " is-picked" : ""}" data-variant-id="${id}" style="cursor: pointer;" onclick="if(!event.target.closest('button') && !event.target.closest('a') && !event.target.closest('label')) window.location.href='${productUrl(data.product_handle, item.variantId)}'">
+            <label class="wishlist__pick" title="${isSaved ? "Already in your wishlist" : "Select"}">
+              <input type="checkbox" data-pick="${id}" ${isSaved || isPicked ? "checked" : ""} ${isSaved ? "disabled" : ""} aria-label="${escapeHtml(`Select ${name}`)}">
+              <span aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+            </label>
+            <div class="wishlist__image-wrapper">
+              ${showSaleBadge ? '<span class="wishlist__sale-badge">ON SALE</span>' : ""}
+              <img src="${escapeHtml(imgSrc)}" class="wishlist__image" alt="${escapeHtml(data.product_title)}" width="600" height="900" loading="lazy">
+            </div>
+            <div class="wishlist__content">
+              <a href="${productUrl(data.product_handle, item.variantId)}" class="wishlist__title">${escapeHtml(data.product_title)}</a>
+              <p class="wishlist__variant-title">${escapeHtml(variant)}</p>
+              <div class="wishlist__price-wrapper" style="margin-bottom: 10px;">${priceHtml}</div>
+              <button type="button" class="wishlist__shared-heart${isSaved ? " is-saved" : ""}" data-save-one="${id}" ${isSaved || view.busy ? "disabled" : ""} aria-label="${escapeHtml(isSaved ? `${name} is in your wishlist` : `Save ${name} to your wishlist`)}">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="${isSaved ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.3s-7.4-4.5-9.2-9.2C1.5 7.6 3.7 4 7.3 4c2 0 3.6 1.1 4.7 2.7C13.1 5.1 14.7 4 16.7 4c3.6 0 5.8 3.6 4.5 7.1-1.8 4.7-9.2 9.2-9.2 9.2z"/></svg>
+                <span>${isSaved ? "Saved" : "Save"}</span>
+              </button>
+              ${buttonHtml}
+            </div>
+          </div>`;
+        }).join("")}
+      </div>`;
+    container.onchange = (event) => {
+      const pick = event.target.closest("[data-pick]");
+      if (pick) {
+        if (pick.checked) view.selected.add(pick.dataset.pick); else view.selected.delete(pick.dataset.pick);
+        pick.closest(".wishlist__item")?.classList.toggle("is-picked", pick.checked);
+      } else if (event.target.matches("[data-shared-all]")) {
+        const on = event.target.checked;
+        sharedBarState().unsaved.forEach((item) => { if (on) view.selected.add(String(item.variantId)); else view.selected.delete(String(item.variantId)); });
+        container.querySelectorAll("[data-pick]:not(:disabled)").forEach((box) => { box.checked = on; box.closest(".wishlist__item")?.classList.toggle("is-picked", on); });
+      } else return;
+      const state = sharedBarState();
+      const allBox = container.querySelector("[data-shared-all]");
+      if (allBox) allBox.checked = state.all;
+      container.querySelector("[data-shared-count]").textContent = `${state.count} of ${state.unsaved.length} selected`;
+      const save = container.querySelector("[data-shared-save]");
+      save.textContent = `Save selected (${state.count})`;
+      save.disabled = !state.count;
+    };
+    container.onclick = (event) => {
+      const one = event.target.closest("[data-save-one]");
+      if (one) { event.stopPropagation(); saveSharedItems([one.dataset.saveOne]); return; }
+      if (event.target.closest("[data-shared-save]")) saveSharedItems([...view.selected]);
+    };
+  }
 
-          // 4. Refresh to show new items
-          fetchWishlist();
-        } else {
-          const newUrl = new URL(window.location.href);
-          newUrl.searchParams.delete("shared_id");
-          window.history.replaceState({}, document.title, newUrl.toString());
-          alert("This shared wishlist is empty or no longer available.");
-        }
-      } catch (err) {
-        console.error("Shared Wishlist Import Error:", err);
-        alert(err.message);
+  async function saveSharedItems(ids) {
+    const view = sharedView;
+    if (!view || view.busy) return;
+    const picked = view.items.filter((item) => ids.includes(String(item.variantId)) && !view.saved.has(String(item.variantId)));
+    if (!picked.length) return;
+    view.busy = true; view.message = ""; view.error = false;
+    renderSharedWishlist();
+    let savedCount = 0;
+    try {
+      // The API accepts at most 100 variants per request; saved variants are deduplicated.
+      for (let offset = 0; offset < picked.length; offset += 100) {
+        const chunk = picked.slice(offset, offset + 100);
+        const res = await fetch(`${APP_URL}/wishlist`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ customerId: CUSTOMER_ID, sessionId: getSessionId(), status: "bulk_add", items: chunk.map((item) => ({ productId: String(item.productId), variantId: String(item.variantId) })) }),
+        });
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok || result.error) throw new Error(res.status === 403 ? "Your wishlist is full, so these products could not be saved. Remove a product from your wishlist and try again." : "These products could not be saved. Please try again.");
+        chunk.forEach((item) => { view.saved.add(String(item.variantId)); view.selected.delete(String(item.variantId)); });
+        savedCount += chunk.length;
+        if (Array.isArray(result.items)) { view.saved = new Set(result.items.map((row) => String(row.variantId))); rememberOwnList(result.items); }
       }
+      view.message = `${savedCount} product${savedCount === 1 ? "" : "s"} saved to your wishlist.`;
+      document.dispatchEvent(new CustomEvent("wishlist:saved"));
+    } catch (err) {
+      view.error = true;
+      view.message = savedCount ? `${savedCount} saved. ${err.message}` : err.message;
+    } finally {
+      view.busy = false;
+      // Refresh the caches from the server too, in case the response had no list.
+      try {
+        const res = await fetch(`${APP_URL}/wishlist?customerId=${CUSTOMER_ID || ""}&sessionId=${checkCustomerSession() || ""}`);
+        const own = await res.json();
+        if (res.ok && Array.isArray(own.items)) { view.saved = new Set(own.items.map((row) => String(row.variantId))); rememberOwnList(own.items); }
+      } catch { /* The next page load syncs the header count. */ }
+      renderSharedWishlist();
     }
   }
 
@@ -866,6 +988,100 @@
     return /^\d+$/.test(String(variantId || "")) ? `${base}?variant=${variantId}` : base;
   }
 
+  // Card values shared by the shopper's own list and a shared wishlist view.
+  function cardParts(item) {
+    const data = item.variantItem || {};
+    const imgSrc = formatImageUrl(data.product_image);
+    const isInCart = currentCartIds.includes(
+      item.variantId.toString(),
+    );
+    const isAvailable =
+      item.available !== undefined
+        ? item.available
+        : data.available !== false;
+
+    const compareAtPrice =
+      item.compare_at_price !== undefined
+        ? item.compare_at_price
+        : data.compare_at_price;
+    const price =
+      item.price !== undefined ? item.price : data.price;
+    const isDiscounted =
+      compareAtPrice &&
+      parseFloat(compareAtPrice) > parseFloat(price);
+
+    let hasSaleTag = item.hasSaleTag;
+    if (hasSaleTag === undefined) {
+      const rawTags = data.tags || item.tags;
+      if (Array.isArray(rawTags)) {
+        hasSaleTag = rawTags.some(
+          (t) =>
+            t && t.toString().trim().toLowerCase() === "sale",
+        );
+      } else if (typeof rawTags === "string") {
+        hasSaleTag = rawTags
+          .split(",")
+          .some(
+            (t) =>
+              t && t.toString().trim().toLowerCase() === "sale",
+          );
+      }
+    }
+    const showSaleBadge = !!hasSaleTag;
+
+    const btnAdded = getTranslation(
+      "added_btn_label",
+      customConfig.wishlistPageAddedBtnLabel,
+    );
+    const btnLabel = getTranslation(
+      "btn_label",
+      customConfig.wishlistPageBtnLabel,
+    );
+    const soldOut = getTranslation("sold_out", "Sold out");
+    let buttonHtml = "";
+    if (!isAvailable) {
+      buttonHtml = `
+              <button class="wishlist__add-to-cart sold-out" disabled>
+${escapeHtml(soldOut)}
+              </button>
+            `;
+    } else if (
+      customConfig.storeType === "wholesale" &&
+      !CUSTOMER_ID
+    ) {
+      buttonHtml = `
+              <button class="wishlist__add-to-cart" 
+  style="background: ${customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
+  onclick="window.location.href='${storeRoot()}account/login'">
+  LogIn to add to cart
+              </button>
+            `;
+    } else if (
+      customConfig.storeType === "wholesale" &&
+      CUSTOMER_ID &&
+      !hasAllowedTag()
+    ) {
+      buttonHtml = `
+              <button class="wishlist__add-to-cart" 
+  style="background: ${customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
+  onclick="window.location.href='${productUrl(data.product_handle, item.variantId)}'">
+  Quick View
+              </button>
+            `;
+    } else {
+      buttonHtml = `
+              <button class="wishlist__add-to-cart" 
+  style="background: ${isInCart ? customConfig.wishlistPageAddedBtnBgColor : customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
+  onclick="toggleCart('${item.variantId}', this, ${isInCart})">
+  ${isInCart ? btnAdded : btnLabel}
+              </button>
+            `;
+    }
+
+    const priceHtml = customConfig.storeType === "wholesale" && customConfig.hidePriceGuest && !CUSTOMER_ID ? "" : item.price_html_override ? item.price_html_override : `<div class="wishlist__price"><span class="wishlist__price--current">${formatPrice(price)}</span>${isDiscounted ? `<s class="wishlist__price--compare" style="margin-left: 8px; color: #888; text-decoration: line-through; font-size: 0.9em;">${formatPrice(compareAtPrice)}</s>` : ""}</div>`;
+    return { data, imgSrc, showSaleBadge, buttonHtml, priceHtml };
+  }
+
   function renderWishlist(items) {
     items = (items || []).filter(item => /^\d+$/.test(String(item.variantId)));
     const container = document.getElementById("wishlist-grid-container");
@@ -910,94 +1126,7 @@
             <div class="wishlist__grid" style="--wishlist-card-border-color: ${customConfig.productCardBorderColor || "#e8e8e8"}; --wishlist-card-border-style: ${customConfig.productCardBorderStyle || "solid"}; --wishlist-card-border-width: ${customConfig.productCardBorderWidth !== undefined ? customConfig.productCardBorderWidth : 1}px; --wishlist-card-border-radius: ${customConfig.productCardBorderRadius !== undefined ? customConfig.productCardBorderRadius : 8}px;">
                 ${items
                   .map((item) => {
-                    const data = item.variantItem || {};
-                    const imgSrc = formatImageUrl(data.product_image);
-                    const isInCart = currentCartIds.includes(
-                      item.variantId.toString(),
-                    );
-                    const isAvailable =
-                      item.available !== undefined
-                        ? item.available
-                        : data.available !== false;
-
-                    const compareAtPrice =
-                      item.compare_at_price !== undefined
-                        ? item.compare_at_price
-                        : data.compare_at_price;
-                    const price =
-                      item.price !== undefined ? item.price : data.price;
-                    const isDiscounted =
-                      compareAtPrice &&
-                      parseFloat(compareAtPrice) > parseFloat(price);
-
-                    let hasSaleTag = item.hasSaleTag;
-                    if (hasSaleTag === undefined) {
-                      const rawTags = data.tags || item.tags;
-                      if (Array.isArray(rawTags)) {
-                        hasSaleTag = rawTags.some(
-                          (t) =>
-                            t && t.toString().trim().toLowerCase() === "sale",
-                        );
-                      } else if (typeof rawTags === "string") {
-                        hasSaleTag = rawTags
-                          .split(",")
-                          .some(
-                            (t) =>
-                              t && t.toString().trim().toLowerCase() === "sale",
-                          );
-                      }
-                    }
-                    const showSaleBadge = !!hasSaleTag;
-
-                    const btnAdded = getTranslation(
-                      "added_btn_label",
-                      customConfig.wishlistPageAddedBtnLabel,
-                    );
-                    const btnLabel = getTranslation(
-                      "btn_label",
-                      customConfig.wishlistPageBtnLabel,
-                    );
-                    const soldOut = getTranslation("sold_out", "Sold out");
-                    let buttonHtml = "";
-                    if (!isAvailable) {
-                      buttonHtml = `
-              <button class="wishlist__add-to-cart sold-out" disabled>
-                ${escapeHtml(soldOut)}
-              </button>
-            `;
-                    } else if (
-                      customConfig.storeType === "wholesale" &&
-                      !CUSTOMER_ID
-                    ) {
-                      buttonHtml = `
-              <button class="wishlist__add-to-cart" 
-                  style="background: ${customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
-                  onclick="window.location.href='${storeRoot()}account/login'">
-                  LogIn to add to cart
-              </button>
-            `;
-                    } else if (
-                      customConfig.storeType === "wholesale" &&
-                      CUSTOMER_ID &&
-                      !hasAllowedTag()
-                    ) {
-                      buttonHtml = `
-              <button class="wishlist__add-to-cart" 
-                  style="background: ${customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
-                  onclick="window.location.href='${productUrl(data.product_handle, item.variantId)}'">
-                  Quick View
-              </button>
-            `;
-                    } else {
-                      buttonHtml = `
-              <button class="wishlist__add-to-cart" 
-                  style="background: ${isInCart ? customConfig.wishlistPageAddedBtnBgColor : customConfig.wishlistPageBtnBgColor}; color: ${customConfig.wishlistPageBtnTextColor}" 
-                  onclick="toggleCart('${item.variantId}', this, ${isInCart})">
-                  ${isInCart ? btnAdded : btnLabel}
-              </button>
-            `;
-                    }
-
+                    const { data, imgSrc, showSaleBadge, buttonHtml, priceHtml } = cardParts(item);
                     const variantTitle = data.title || data.variant_title;
                     const removeLabel = `Remove ${[data.product_title || "item", variantTitle !== "Default Title" && variantTitle].filter(Boolean).join(" — ")} from wishlist`;
                     return `
@@ -1013,7 +1142,7 @@
                                 <a href="${productUrl(data.product_handle, item.variantId)}" class="wishlist__title">${escapeHtml(data.product_title)}</a>
                                 <p class="wishlist__variant-title">${escapeHtml(data.title !== "Default Title" ? data.title : "")}</p>
                                 <div class="wishlist__price-wrapper" style="margin-bottom: 10px;">
-                                    ${customConfig.storeType === "wholesale" && customConfig.hidePriceGuest && !CUSTOMER_ID ? "" : item.price_html_override ? item.price_html_override : `<div class="wishlist__price"><span class="wishlist__price--current">${formatPrice(price)}</span>${isDiscounted ? `<s class="wishlist__price--compare" style="margin-left: 8px; color: #888; text-decoration: line-through; font-size: 0.9em;">${formatPrice(compareAtPrice)}</s>` : ""}</div>`}
+                                    ${priceHtml}
                                 </div>
                                 ${buttonHtml}
                             </div>
