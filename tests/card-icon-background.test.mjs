@@ -6,8 +6,9 @@ import { CARD_ICON_DEFAULTS, normalizeCardIcon } from "../app/utils/card-icon.js
 import { root } from "./helpers/modules.mjs";
 
 test("card heart background and outline colour keep only known values", () => {
-  assert.deepEqual(normalizeCardIcon(), { cardIconBackground: "circle", cardIconOutlineColor: "#121212" });
-  assert.deepEqual(normalizeCardIcon({ cardIconBackground: "shadow", cardIconOutlineColor: " #FFF " }), { cardIconBackground: "shadow", cardIconOutlineColor: "#FFF" });
+  assert.deepEqual(normalizeCardIcon(), { cardIconBackground: "circle", cardIconOutlineColor: "#121212", wishlistPageRemoveBg: "circle" });
+  assert.deepEqual(normalizeCardIcon({ cardIconBackground: "shadow", cardIconOutlineColor: " #FFF ", wishlistPageRemoveBg: "none" }), { cardIconBackground: "shadow", cardIconOutlineColor: "#FFF", wishlistPageRemoveBg: "none" });
+  assert.equal(normalizeCardIcon({ wishlistPageRemoveBg: "big" }).wishlistPageRemoveBg, "circle");
   assert.equal(normalizeCardIcon({ cardIconBackground: "none" }).cardIconBackground, "none");
   assert.equal(normalizeCardIcon({ cardIconBackground: "square" }).cardIconBackground, "circle");
   assert.equal(normalizeCardIcon({ cardIconOutlineColor: "red;}" }).cardIconOutlineColor, "#121212");
@@ -39,10 +40,16 @@ test("storefront card hearts use the white circle unless the shop picked another
   assert.equal(snippet.split("applyCardIconLook(").length - 1, 3, "defined once, used for cached and fresh settings");
 });
 
-test("the wishlist page remove button follows the same look so it shows on dark photos", async () => {
+test("the wishlist page remove (X) button has its own background setting, white circle by default", async () => {
+  const schema = await readFile(path.join(root, "prisma/schema.prisma"), "utf8");
+  assert.match(schema.split("model Customization {")[1].split("\n}")[0], /wishlistPageRemoveBg\s+String\s+@default\("circle"\)/);
+  const sql = await readFile(path.join(root, "prisma/migrations/20261216130000_wishlist_remove_bg/migration.sql"), "utf8");
+  assert.match(sql, /ADD COLUMN "wishlistPageRemoveBg" TEXT NOT NULL DEFAULT 'circle'/);
+  const route = await readFile(path.join(root, "app/routes/app.customization.jsx"), "utf8");
+  assert.ok(route.includes('name="wishlistPageRemoveBg"'));
   const css = await readFile(path.join(root, "extensions/theme-extension/assets/wishlist.css"), "utf8");
-  assert.ok(css.includes('html:not([data-wg-card-bg="none"]):not([data-wg-card-bg="shadow"]) .wishlist__remove-btn'), "circle by default");
-  assert.ok(css.includes('html[data-wg-card-bg="shadow"] .wishlist__remove-btn svg'));
+  assert.ok(css.includes('html:not([data-wg-remove-bg="none"]):not([data-wg-remove-bg="shadow"]) .wishlist__remove-btn'), "circle by default");
+  assert.ok(css.includes('html[data-wg-remove-bg="shadow"] .wishlist__remove-btn svg'));
   const js = await readFile(path.join(root, "extensions/theme-extension/assets/wishlist.js"), "utf8");
-  assert.ok(js.includes('root.setAttribute("data-wg-card-bg", data.cardIconBackground);'));
+  assert.ok(js.includes('root.setAttribute("data-wg-remove-bg", data.wishlistPageRemoveBg);'));
 });

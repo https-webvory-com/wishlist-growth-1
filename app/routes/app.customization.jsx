@@ -1148,6 +1148,22 @@ export default function Customization() {
                       />
                     </div>
 
+                    <ChoiceCards
+                      label="Remove Icon (X) Background"
+                      hint="Keeps the X visible on dark product photos on the wishlist page."
+                      name="wishlistPageRemoveBg"
+                      options={CARD_ICON_BACKGROUNDS}
+                      value={formState.wishlistPageRemoveBg || "circle"}
+                      onChange={handleFieldChange}
+                      renderArt={(value) => (
+                        <span className={`heart-bg-art bg-${value}`}>
+                          <span className="heart-bg-dot" style={{ color: formState.wishlistPageRemoveIconColor || "#ff4d4d" }}>
+                            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                          </span>
+                        </span>
+                      )}
+                    />
+
                     <s-divider />
 
                     <h4 className="sub-group-title">Wishlist Card Actions</h4>
@@ -1766,7 +1782,7 @@ export default function Customization() {
                                 {/* Remove item button */}
                                 <button
                                   type="button"
-                                  className="mock-wishlist-remove"
+                                  className={`mock-wishlist-remove bg-${formState.wishlistPageRemoveBg || "circle"}`}
                                   onClick={() => handleWishlistRemove(item.id)}
                                   style={{
                                     color:
@@ -3799,6 +3815,20 @@ const PremiumStyles = () => (
       padding: 4px;
       line-height: 1;
       z-index: 2;
+    }
+    .mock-wishlist-remove.bg-circle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.92);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+    }
+    .mock-wishlist-remove.bg-shadow {
+      text-shadow: 0 0 2px #fff, 0 0 4px rgba(255,255,255,0.8);
     }
     .mock-wishlist-img-box {
       background: #f6f5f0;

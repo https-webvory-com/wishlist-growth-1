@@ -10,18 +10,21 @@ export const CARD_ICON_BACKGROUNDS = [
 export const CARD_ICON_DEFAULTS = {
   cardIconBackground: "circle",
   cardIconOutlineColor: "#121212",
+  // Same three looks for the remove (X) button on the wishlist page photos.
+  wishlistPageRemoveBg: "circle",
 };
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 // Only known values are saved; anything else falls back to the default look.
+const pickBackground = (value) =>
+  CARD_ICON_BACKGROUNDS.some((option) => option.value === value) ? value : "circle";
+
 export function normalizeCardIcon(data = {}) {
-  const background = CARD_ICON_BACKGROUNDS.some((option) => option.value === data.cardIconBackground)
-    ? data.cardIconBackground
-    : CARD_ICON_DEFAULTS.cardIconBackground;
   const outline = String(data.cardIconOutlineColor ?? "").trim();
   return {
-    cardIconBackground: background,
+    cardIconBackground: pickBackground(data.cardIconBackground),
     cardIconOutlineColor: HEX.test(outline) ? outline : CARD_ICON_DEFAULTS.cardIconOutlineColor,
+    wishlistPageRemoveBg: pickBackground(data.wishlistPageRemoveBg),
   };
 }

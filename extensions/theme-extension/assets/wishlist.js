@@ -77,9 +77,9 @@
   function applyCustomizationProperties(data) {
     if (!data) return;
     const root = document.documentElement;
-    // Remove (X) button on photos follows the card-heart look; the app embed sets the same attribute.
-    if (["circle", "shadow", "none"].includes(data.cardIconBackground))
-      root.setAttribute("data-wg-card-bg", data.cardIconBackground);
+    // Remove (X) button look on photos (Appearance -> Wishlist page).
+    if (["circle", "shadow", "none"].includes(data.wishlistPageRemoveBg))
+      root.setAttribute("data-wg-remove-bg", data.wishlistPageRemoveBg);
     if (data.wishlistPageBtnBgColor)
       root.style.setProperty(
         "--wishlist-page-btn-bg",

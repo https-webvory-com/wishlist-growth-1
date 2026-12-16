@@ -168,7 +168,7 @@ separate delivery paths; see the deployment section before publishing.
 | I want to change... | Main file(s) to check | Also check | Publish and test |
 | --- | --- | --- | --- |
 | Heart placement on product cards | `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` | `injectElements` / card-injection code; position settings from admin | Shopify extension release; test home, collection, search, and dynamically loaded cards |
-| Heart look on product cards (background circle / glow / none, outline colour) | `app/utils/card-icon.js` (allowed values, defaults), `app/routes/app.customization.jsx` (Appearance -> Collections), `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` (CSS at the top, `applyCardIconLook`) | `Customization.cardIconBackground`, `cardIconOutlineColor` | Backend release (migration) plus `shopify app deploy`; check a dark and a light product photo |
+| Heart look on product cards (background circle / glow / none, outline colour) and wishlist page remove (X) background | `app/utils/card-icon.js` (allowed values, defaults), `app/routes/app.customization.jsx` (Appearance -> Collections; Appearance -> Wishlist page for the X), `extensions/theme-extension/snippets/wishlistIconInProducts.liquid` (card CSS, `applyCardIconLook`), `extensions/theme-extension/assets/wishlist.css` / `wishlist.js` (X background, `data-wg-remove-bg`) | `Customization.cardIconBackground`, `cardIconOutlineColor`, `wishlistPageRemoveBg` | Backend release (migration) plus `shopify app deploy`; check a dark and a light product photo |
 | Product-page Add to Wishlist button | Same snippet | Selected-variant detection and `getCurrentlySelectedVariantId` | Extension release; change size/color before saving |
 | Header heart, count badge, and wishlist-page navigation | Same snippet, especially `createWishlistLink`, `injectHeaderIcon`, and `updateUI` | `api.handle.wishlist.page.jsx` provisions the fixed wishlist page | Extension release; click the header icon and refresh after saving/removing |
 | What happens when a product heart is clicked | Same snippet's delegated click handler | `/api/wishlist` backend must accept the request | Extension release for browser behavior; backend release too if server behavior changes |
@@ -10706,19 +10706,30 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   card-heart CSS and `applyCardIconLook`.
 - Not yet checked by a person: the admin page controls, and the look on Prestige cards.
 
-## 2026-12-16: wishlist page remove (X) button gets the same background
+## 2026-12-16: wishlist page remove (X) button gets its own background setting
 
 - Problem (reported on TDO): after the card-heart release, collection hearts had the white
   circle, but the remove (X) button on the wishlist page was still a bare icon and could not be
-  seen on dark photos.
-- After: the X follows the same Appearance -> Collections "Heart Background" setting: white
-  32px circle by default, soft glow for "Soft glow", the old bare icon for "None". Its colour is
-  still "Remove icon colour". Storefront only; no admin, backend, database or customer-account
-  change.
-- Files: `extensions/theme-extension/assets/wishlist.css` (remove button rules),
-  `extensions/theme-extension/assets/wishlist.js` (`applyCustomizationProperties` also sets
-  `data-wg-card-bg`, so the page works even if the app embed's script has not run yet),
-  `tests/card-icon-background.test.mjs` (one more test).
-- Checks run: `npm run lint` ok; `npm test` 812 pass; headless Chrome render of the X on a dark
-  and a light card with `wishlist.css`: circle visible on both.
-- Release: extension deploy only (no migration).
+  seen on dark photos. The designer asked for an admin setting for it as well.
+- First local attempt (commit `5117a9b`, never released) tied the X to the card "Heart
+  Background" setting; replaced by a separate setting before release.
+- After:
+  - Admin (Appearance -> Wishlist page, under "Remove Icon (X) Color"): new "Remove Icon (X)
+    Background" choice: White circle (default) / Soft glow / None, previewed on a dark photo;
+    the wishlist page preview follows it.
+  - Storefront: the X sits on a white 32px circle by default on every store, even before
+    settings load; "Soft glow" puts a white halo around the X; "None" is the old bare icon.
+    Its colour is still "Remove Icon (X) Color".
+  - Backend/database: `Customization.wishlistPageRemoveBg` (default `circle`), new migration
+    `prisma/migrations/20261216130000_wishlist_remove_bg/migration.sql`; unknown values fall back
+    to `circle` (`app/utils/card-icon.js`). No customer-account change.
+- Files: `prisma/schema.prisma`, the migration above, `app/utils/card-icon.js`,
+  `app/routes/app.customization.jsx`, `extensions/theme-extension/assets/wishlist.css`
+  (`data-wg-remove-bg` rules), `extensions/theme-extension/assets/wishlist.js`
+  (`applyCustomizationProperties` sets `data-wg-remove-bg`), `tests/card-icon-background.test.mjs`.
+- Checks run: `npx prisma validate` ok; `npx prisma db push --skip-generate` (designer SQLite)
+  in sync; `npm run lint` ok; `npm run typecheck` ok; `npm test` 812 pass; headless Chrome render
+  of the X circle on a dark and a light card with `wishlist.css` (circle visible on both).
+- Not yet checked: the admin control in a browser.
+- Release needs: the column added to main's Postgres schema, a server deploy (migration), then
+  `shopify app deploy`.
