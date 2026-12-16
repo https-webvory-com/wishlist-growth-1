@@ -38,3 +38,11 @@ test("storefront card hearts use the white circle unless the shop picked another
   assert.ok(snippet.includes("stroke: var(--wishlist-card-icon-outline, #121212);"));
   assert.equal(snippet.split("applyCardIconLook(").length - 1, 3, "defined once, used for cached and fresh settings");
 });
+
+test("the wishlist page remove button follows the same look so it shows on dark photos", async () => {
+  const css = await readFile(path.join(root, "extensions/theme-extension/assets/wishlist.css"), "utf8");
+  assert.ok(css.includes('html:not([data-wg-card-bg="none"]):not([data-wg-card-bg="shadow"]) .wishlist__remove-btn'), "circle by default");
+  assert.ok(css.includes('html[data-wg-card-bg="shadow"] .wishlist__remove-btn svg'));
+  const js = await readFile(path.join(root, "extensions/theme-extension/assets/wishlist.js"), "utf8");
+  assert.ok(js.includes('root.setAttribute("data-wg-card-bg", data.cardIconBackground);'));
+});
