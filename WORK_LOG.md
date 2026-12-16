@@ -970,6 +970,39 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:d465bda694f9c023b9bd0ba6f8bdfb472a2f4eca -->
+### Push d465bda: recorded 2026-12-16T10:42:50.434Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/d465bda694f9c023b9bd0ba6f8bdfb472a2f4eca).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/02a916c0feb5f29cb2e362123c146ba29b04b878...d465bda694f9c023b9bd0ba6f8bdfb472a2f4eca).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [d465bda](https://github.com/https-webvory-com/wishlist-growth-1/commit/d465bda694f9c023b9bd0ba6f8bdfb472a2f4eca) chore: trigger server deploy for the side-panel release
+- [ffccc77](https://github.com/https-webvory-com/wishlist-growth-1/commit/ffccc77534ebddc1196606113f00e813578965da) docs: record side-panel release; server deploy blocked by GitHub billing \[skip ci\]
+- [7c35ff9](https://github.com/https-webvory-com/wishlist-growth-1/commit/7c35ff9f8987bf29001fe71b1be626bb37b888ba) Side panel redesign, cart toggle and header-icon opening
+- [c6e2289](https://github.com/https-webvory-com/wishlist-growth-1/commit/c6e22899b892b687940d5a44aaa8e4279cdc2ac1) docs: record variant-link release \[skip ci\]
+- [cc69a06](https://github.com/https-webvory-com/wishlist-growth-1/commit/cc69a06efcf54212c7f9b48f975159529ba0c9b7) Wishlist page product links open the saved variant
+- [a2b4358](https://github.com/https-webvory-com/wishlist-growth-1/commit/a2b4358cbeed0f8da405a2921fe980d22a414303) docs: record photo-area server deploy finished \[skip ci\]
+- [34d0c74](https://github.com/https-webvory-com/wishlist-growth-1/commit/34d0c74f0e6d921d9974f38ee24165af324e5938) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.experience.jsx](<app/routes/app.experience.jsx>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Changed: [extensions/theme-extension/assets/experience.css](<extensions/theme-extension/assets/experience.css>).
+- Changed: [extensions/theme-extension/assets/experience.js](<extensions/theme-extension/assets/experience.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:02a916c0feb5f29cb2e362123c146ba29b04b878 -->
 ### Push 02a916c: recorded 2026-12-10T13:48:57.566Z
 
