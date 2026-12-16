@@ -970,6 +970,31 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:cf9ea86023f3c6a143b2cad3394c830d31278bee -->
+### Push cf9ea86: recorded 2026-12-16T11:33:17.643Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/cf9ea86023f3c6a143b2cad3394c830d31278bee).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/d24295b886f34ef4112f978b6f0e397311ff3d1b...cf9ea86023f3c6a143b2cad3394c830d31278bee).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [cf9ea86](https://github.com/https-webvory-com/wishlist-growth-1/commit/cf9ea86023f3c6a143b2cad3394c830d31278bee) Shared wishlist links: pick and save instead of importing everything
+- [1cbf6cb](https://github.com/https-webvory-com/wishlist-growth-1/commit/1cbf6cb386ca0881dcc6851142c8099bcb32f94c) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [extensions/theme-extension/assets/wishlist.css](<extensions/theme-extension/assets/wishlist.css>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [tests/storefront-fixes.test.mjs](<tests/storefront-fixes.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:d24295b886f34ef4112f978b6f0e397311ff3d1b -->
 ### Push d24295b: recorded 2026-12-16T11:22:28.158Z
 
