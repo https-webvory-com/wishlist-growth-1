@@ -969,6 +969,40 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:a63f906b7e94d281eb6f3acf8930e9822e390e1e -->
+### Push a63f906: recorded 2026-12-16T11:07:49.490Z
+
+Branch: **designer**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/a63f906b7e94d281eb6f3acf8930e9822e390e1e).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/2cc561a273d00691d2b03d8e78de53eafce30e0b...a63f906b7e94d281eb6f3acf8930e9822e390e1e).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [a63f906](https://github.com/https-webvory-com/wishlist-growth-1/commit/a63f906b7e94d281eb6f3acf8930e9822e390e1e) Wishlist page share button stays put when a cart drawer opens
+- [fecf128](https://github.com/https-webvory-com/wishlist-growth-1/commit/fecf1288524b474869b1119e35c138b8ef30267f) docs: record side-panel server deploy finished \[skip ci\]
+- [cd4bcf4](https://github.com/https-webvory-com/wishlist-growth-1/commit/cd4bcf468e2c096e82ec2f0e8ad8018431ffa5b5) docs: record side-panel release; server deploy blocked by GitHub billing \[skip ci\]
+- [ae76195](https://github.com/https-webvory-com/wishlist-growth-1/commit/ae761950f1ae790f936f26b64557eccd67fc23f8) Side panel redesign, cart toggle and header-icon opening
+- [9d0391b](https://github.com/https-webvory-com/wishlist-growth-1/commit/9d0391b89917505da999fd912bb91e9b3a1534f6) docs: record variant-link release \[skip ci\]
+- [da1d65b](https://github.com/https-webvory-com/wishlist-growth-1/commit/da1d65b2f32c9bf324f911eec3f9f3d6cb8ef5ba) Wishlist page product links open the saved variant
+- [43f3d07](https://github.com/https-webvory-com/wishlist-growth-1/commit/43f3d07279151fa0cd3f917a4816eac0bd61ca83) docs: record photo-area server deploy finished \[skip ci\]
+- [ab28efa](https://github.com/https-webvory-com/wishlist-growth-1/commit/ab28efa3a6a5fbcdcdd1969fbb75b9a94053a541) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.experience.jsx](<app/routes/app.experience.jsx>).
+- Changed: [app/styles/analytics.css](<app/styles/analytics.css>).
+- Changed: [extensions/theme-extension/assets/experience.css](<extensions/theme-extension/assets/experience.css>).
+- Changed: [extensions/theme-extension/assets/experience.js](<extensions/theme-extension/assets/experience.js>).
+- Changed: [extensions/theme-extension/assets/wishlist.js](<extensions/theme-extension/assets/wishlist.js>).
+- Changed: [tests/admin-markup.test.mjs](<tests/admin-markup.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:2cc561a273d00691d2b03d8e78de53eafce30e0b -->
 ### Push 2cc561a: recorded 2026-12-10T11:37:25.713Z
 
