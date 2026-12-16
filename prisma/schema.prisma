@@ -539,6 +539,8 @@ model Customization {
   id                          Int      @id @default(autoincrement())
   shop                        String   @unique
   cardIconColor               String   @default("#ff4d4d")
+  cardIconBackground          String   @default("circle")
+  cardIconOutlineColor        String   @default("#121212")
   headerIconColor             String   @default("#000000")
   headerCountBgColor          String   @default("#ff4d4d")
   headerCountTextColor        String   @default("#ffffff")
