@@ -972,6 +972,33 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:945354871f1d215551c12f324078dec8d4902cef -->
+### Push 9453548: recorded 2026-12-17T11:51:14.874Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/945354871f1d215551c12f324078dec8d4902cef).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/0303d15cfde4abcc809a4aed43863180546946a0...945354871f1d215551c12f324078dec8d4902cef).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [9453548](https://github.com/https-webvory-com/wishlist-growth-1/commit/945354871f1d215551c12f324078dec8d4902cef) pull designer
+- [38071f6](https://github.com/https-webvory-com/wishlist-growth-1/commit/38071f694fa8c93d151713e4f8a511fe5021338c) Reports: read one product snapshot per saved variant instead of every saved item
+- [ee62286](https://github.com/https-webvory-com/wishlist-growth-1/commit/ee622864896388d1513d345ef0ff84a0f1aa869e) docs: record remove button background release \[skip ci\]
+- [300eaae](https://github.com/https-webvory-com/wishlist-growth-1/commit/300eaaeb694f75fe279e1d7ad52842a290cf5b14) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/styles/settings.css](<app/styles/settings.css>).
+- Changed: [app/utils/reports.js](<app/utils/reports.js>).
+- Changed: [tests/reports.test.mjs](<tests/reports.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:0303d15cfde4abcc809a4aed43863180546946a0 -->
 ### Push 0303d15: recorded 2026-12-16T12:22:15.581Z
 
