@@ -10777,3 +10777,30 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
 - Observed: www.thedressoutlet.com and www.thedressoutlet.co.uk wishlist pages load
   `.../remove-bg-0303d15/assets/wishlist.css` and `wishlist.js` with the `data-wg-remove-bg` rules.
 - Not yet checked by a person: the X circle on the live wishlist page and the new admin control.
+
+## 2026-12-17: Reports page crashed the live server (fix local, not released)
+
+- Problem (TDO admin, 2026-12-17): opening Reports showed "504 Gateway Time-out", then
+  "502 Bad Gateway"; other admin pages opened in the same minutes showed a blank
+  "Application Error". The designer saw that it starts from the Reports tab.
+- Observed from outside the server: `/auth/login` and a database-backed public route
+  (`/shared/<unknown token>`) answered in about 0.8 s, with one 502 between them, so the web
+  process restarted while the database stayed reachable. Server logs were not read (no server
+  access from this machine), so the exact crash message is not confirmed.
+- Cause (from the code): `loadReports` in `app/utils/reports.js` read every saved wishlist item
+  of the shop, all time, with its full `variantItem` product JSON, using Prisma `distinct`.
+  Prisma de-duplicates in memory, so the whole set was loaded on each Reports visit. On a large
+  store this uses enough memory/CPU to block or crash Node; requests in flight then fail.
+- Before: one Reports visit = every saved item with product data in memory.
+  After: the existing stock `groupBy` also returns the newest item id per variant (`_max.id`),
+  and only those rows are read, 500 ids per query: one snapshot per saved variant.
+  Screens and exports show the same information. The snapshot is the newest-id item (cuid ids
+  grow over time) instead of the newest `createdAt`; both are the latest save of that variant.
+- Effects: backend only (Reports and Collection reports, which share `loadReports`). No admin
+  layout, storefront, customer-account, database schema or migration change.
+- Files: `app/utils/reports.js` (`loadSnapshots`, `loadReports`), `tests/reports.test.mjs`
+  (query order, batching test, mocks with `_max.id`).
+- Checks run: `npm test` 813 pass, 0 fail; eslint on both files ok.
+- Not yet done: push to main, backend deploy, and checking that Reports opens on TDO without a
+  502. The other heavy loaders (Customers reads up to 5,000 wishlists and 20,000 events) were not
+  changed; if errors continue after this release, read `docker logs wishlist-growth`.

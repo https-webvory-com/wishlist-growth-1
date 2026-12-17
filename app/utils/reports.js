@@ -80,14 +80,28 @@ export function summarizeReports(events, stock, days) {
   };
 }
 
+// One stored product snapshot (name, photo, options, stock) per saved variant. Reading every
+// saved item with `distinct` made Prisma load all of them, product data included, into memory
+// before de-duplicating; on a large store that crashed the server. The newest item id per
+// variant comes from the stock groupBy, and only those rows are read, in batches.
+const SNAPSHOT_BATCH = 500;
+async function loadSnapshots(db, shop, stockGroups) {
+  const ids = [...new Set(stockGroups.map(row => row._max?.id).filter(Boolean))];
+  const snapshots = [];
+  for (let start = 0; start < ids.length; start += SNAPSHOT_BATCH) {
+    snapshots.push(...await db.wishlistItem.findMany({ where: { id: { in: ids.slice(start, start + SNAPSHOT_BATCH) }, wishlist: { shop } }, select: { variantId: true, variantItem: true, lastInventoryCount: true } }));
+  }
+  return snapshots;
+}
+
 export async function loadReports(db, shop, window) {
   const where = { shop, createdAt: { gte: window.from, lte: window.to } };
-  const [events, stockGroups, snapshots, cohortEvents] = await Promise.all([
+  const [events, stockGroups, cohortEvents] = await Promise.all([
     db.analytics.groupBy({ by: ["eventType", "productId", "variantId", "wishlistId", "currency"], where, _count: { _all: true, netRevenue: true }, _sum: { revenue: true, netRevenue: true, refundedRevenue: true } }),
-    db.wishlistItem.groupBy({ by: ["productId", "variantId"], where: { wishlist: { shop } }, _count: { _all: true } }),
-    db.wishlistItem.findMany({ where: { wishlist: { shop } }, distinct: ["variantId"], orderBy: { createdAt: "desc" }, select: { variantId: true, variantItem: true, lastInventoryCount: true } }),
+    db.wishlistItem.groupBy({ by: ["productId", "variantId"], where: { wishlist: { shop } }, _count: { _all: true }, _max: { id: true } }),
     db.analytics.findMany({ where, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 20001, select: { wishlistId: true, variantId: true, eventType: true, createdAt: true, netRevenue: true } }),
   ]);
+  const snapshots = await loadSnapshots(db, shop, stockGroups);
   // Aggregate inventory across holders rather than loading every customer's saved item.
   const snapshotByVariant = new Map(snapshots.map(row => [row.variantId, row]));
   const stock = stockGroups.map(row => {

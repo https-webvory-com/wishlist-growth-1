@@ -84,16 +84,27 @@ test("CSV escapes quotes, embedded newlines, unicode and formula injection", () 
 test("report queries isolate every source by shop and apply event dates", async () => {
   const calls = [];
   const capture = result => async query => { calls.push(query); return result; };
-  const db = { analytics: { groupBy: capture([]), findMany: capture([]) }, wishlistItem: { groupBy: capture([]), findMany: capture([]) } };
+  const db = { analytics: { groupBy: capture([]), findMany: capture([]) }, wishlistItem: { groupBy: capture([{ productId: "p", variantId: "v", _count: { _all: 1 }, _max: { id: "item-1" } }]), findMany: capture([]) } };
   const window = reportWindow(new URLSearchParams());
   await loadReports(db, "a.myshopify.com", window);
   assert.equal(calls[0].where.shop, "a.myshopify.com");
   assert.equal(calls[0].where.createdAt.gte, window.from);
   assert.equal(calls[1].where.wishlist.shop, "a.myshopify.com");
-  assert.equal(calls[2].where.wishlist.shop, "a.myshopify.com");
-  assert.equal(calls[3].where.shop, "a.myshopify.com");
-  assert.equal(calls[3].where.createdAt.lte, window.to);
-  assert.equal(calls[3].take, 20001);
+  assert.equal(calls[2].where.shop, "a.myshopify.com");
+  assert.equal(calls[2].where.createdAt.lte, window.to);
+  assert.equal(calls[2].take, 20001);
+  assert.equal(calls[3].where.wishlist.shop, "a.myshopify.com");
+  assert.deepEqual(calls[3].where.id.in, ["item-1"]);
+  assert.equal(calls[3].distinct, undefined);
+});
+
+test("reports read one product snapshot per saved variant, in batches, never every saved item", async () => {
+  const batches = [];
+  const groups = Array.from({ length: 1201 }, (_, index) => ({ productId: "p", variantId: `v${index}`, _count: { _all: 2 }, _max: { id: `item-${index}` } }));
+  const db = { analytics: { groupBy: async () => [], findMany: async () => [] }, wishlistItem: { groupBy: async () => groups, findMany: async query => { batches.push(query.where.id.in.length); return []; } } };
+  const report = await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams()));
+  assert.deepEqual(batches, [500, 500, 201]);
+  assert.equal(report.inventory.length, 1201);
 });
 
 test("oversized cohort scans cannot export misleading partial counts", async () => {
@@ -133,7 +144,7 @@ test("reports treat stock of 0 as sold out only when the variant can no longer b
   const db = {
     analytics: { groupBy: async () => [], findMany: async () => [] },
     wishlistItem: {
-      groupBy: async () => ["sold", "untracked", "low", "unknown"].map(variantId => ({ productId: `p-${variantId}`, variantId, _count: { _all: 3 } })),
+      groupBy: async () => ["sold", "untracked", "low", "unknown"].map(variantId => ({ productId: `p-${variantId}`, variantId, _count: { _all: 3 }, _max: { id: `item-${variantId}` } })),
       findMany: async () => [snapshot("sold", 0, false), snapshot("untracked", 0, true), snapshot("low", 1, true), { variantId: "unknown", lastInventoryCount: null, variantItem: { product_title: "Dress unknown", variant_title: "Default Title" } }],
     },
   };
