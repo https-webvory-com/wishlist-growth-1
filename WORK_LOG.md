@@ -10901,3 +10901,8 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   fills again in a few days. The inspection workflow now also summarizes the current access log
   (top paths without query strings, status codes, user agents, referer hosts, requests per
   minute, Nginx log settings and the Redis volume files) without printing client IPs.
+- Deploy re-run of 06e086a (Deploy Wishlist run 50273446065, re-run) **succeeded** in 5m 49s.
+  Verified from outside afterwards: the admin build manifest changed (`manifest-ef8463bc.js` ->
+  `manifest-209ce2f7.js`), `/auth/login` 200, `/shared/<48-hex>` 404 (database answering),
+  storefront `/apps/wishlist/plan-status`, `/customization` and `/save-count` 200. Reports,
+  the Restock tab and the product webhook on TDO are not yet checked by a person.
