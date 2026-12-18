@@ -57,8 +57,8 @@ export default function Reports() {
   const kpis = [
     { key: "views", tone: "views", icon: "eye", label: "Product views", value: totals.VIEW || 0, previous: previous?.VIEW, explain: "How many times shoppers looked at a product page while the wishlist app was on your store." },
     { key: "saves", tone: "saves", icon: "heart", label: "Saved to wishlist", value: totals.ADD || 0, previous: previous?.ADD, explain: "Every time a shopper tapped the wishlist button to save a product." },
-    { key: "carts", tone: "carts", icon: "cart", label: "Added to cart", value: totals.ADD_TO_CART || 0, previous: previous?.ADD_TO_CART, explain: "Saved products that a shopper then added to their cart." },
-    { key: "orders", tone: "orders", icon: "bag", label: "Purchases", value: totals.PURCHASE || 0, previous: previous?.PURCHASE, explain: "Orders that contained a product the shopper had saved to their wishlist." },
+    { key: "carts", tone: "carts", icon: "cart", label: "Added to cart", value: totals.ADD_TO_CART || 0, previous: previous?.ADD_TO_CART, explain: "Saved products a shopper added to the cart from the wishlist page. Adding the same product from its product page is not counted here." },
+    { key: "orders", tone: "orders", icon: "bag", label: "Purchases", value: totals.PURCHASE || 0, previous: previous?.PURCHASE, explain: "Orders containing a product the shopper added to the cart from their wishlist page. Buying a saved product another way is not counted here." },
   ];
 
   const TABS = [
@@ -193,6 +193,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const rangeDate = (value, withYear) => `${MONTHS[Number(value.slice(5, 7)) - 1]} ${Number(value.slice(8, 10))}${withYear ? `, ${value.slice(0, 4)}` : ""}`;
 const formatCount = value => Number(value || 0).toLocaleString("en-US");
 const share = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : null);
+// A small share that is not zero reads "<1%", not "0%".
+const shareText = (part, whole) => { const value = share(part, whole); return value == null ? "—" : value === 0 && part > 0 ? "<1%" : `${value}%`; };
 
 // Fixed "en-US" formatting keeps the server and the first browser render identical.
 function formatMoney(amount, currency) {
@@ -250,11 +252,14 @@ function InfoTip({ id, label, text }) {
 function Delta({ current, previous }) {
   if (previous == null) return null;
   if (previous === 0) return current > 0 ? <span className="kpi-delta is-up">New this period</span> : <span className="kpi-delta">No change</span>;
+  // Almost nothing before (tracking just started): a percentage would be huge and meaningless.
+  if (previous < 20 && current >= previous * 10) return <span className="kpi-delta is-up">New this period</span>;
   const change = Math.round(((current - previous) / previous) * 100);
   if (change === 0) return <span className="kpi-delta">No change</span>;
+  const amount = change >= 1000 ? `${formatCount(Math.round(current / previous))}×` : `${Math.abs(change)}%`;
   return (
     <span className={`kpi-delta ${change > 0 ? "is-up" : "is-down"}`}>
-      <span aria-hidden="true">{change > 0 ? "▲" : "▼"}</span> {Math.abs(change)}% <span className="kpi-delta-note">vs period before</span>
+      <span aria-hidden="true">{change > 0 ? "▲" : "▼"}</span> {amount} <span className="kpi-delta-note">vs period before</span>
     </span>
   );
 }
@@ -384,7 +389,7 @@ function Funnel({ totals }) {
   return (
     <ol className="funnel-list">
       {steps.map(([label, value, color], index) => {
-        const fromPrevious = index ? share(value, steps[index - 1][1]) : null;
+        const fromPrevious = index ? shareText(value, steps[index - 1][1]) : null;
         return (
           <li key={label} className="funnel-row" title={`${label}: ${formatCount(value)}`}>
             <div className="funnel-row-head">
@@ -392,7 +397,7 @@ function Funnel({ totals }) {
               <span className="funnel-value">{formatCount(value)}</span>
             </div>
             <div className="funnel-track" aria-hidden="true"><div className="funnel-bar" style={{ width: `${Math.max(2, (value / max) * 100)}%`, background: color }} /></div>
-            {index > 0 && <span className="funnel-step">{fromPrevious == null ? "—" : `${fromPrevious}%`} of the step above</span>}
+            {index > 0 && <span className="funnel-step">{fromPrevious} of the step above</span>}
           </li>
         );
       })}

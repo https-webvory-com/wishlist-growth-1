@@ -10973,3 +10973,31 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   `manifest-bd78700b.js`). Checked from outside: `/shared/<48-hex>` 404 (database answering),
   storefront `/apps/wishlist/plan-status` and `/customization` 200. Reports on TDO not yet
   opened by a person after this release.
+
+### 2026-12-18 (later): Reports numbers explained and corrected; lighter product views (local, not released)
+
+- Reports opened on TDO after 8d9e936 (verified by the designer's screenshot): 30 days showed
+  3,889,145 product views "▲194457150%", 1,182 saves "▲19600%", 15 carts, 0 purchases.
+- Why: product views are recorded by `experience.js`, which runs for every store since the
+  roadmap rollout of 2026-12-07 (030f703), so the period before had almost no events. Carts and
+  purchases count only what was added to the cart from the wishlist page (`wishlist-actions`
+  `cart_add`, and order lines with `_eventType=PURCHASE`); the screen text said "saved
+  products added to the cart", which suggested more. The funnel's "0%" was 0.03% rounded.
+- Before/after (admin, Reports and Dashboard): when the earlier period had fewer than 20 events
+  and this one at least ten times more, the card says "New this period" instead of a
+  percentage; very large rises read "▲ N×"; a non-zero share under 1% reads "<1%". The Added to
+  cart and Purchases explanations now say they count the wishlist page only.
+- Product views (backend `api.activity.jsx`): every view asked Shopify whether the variant
+  belongs to the product and wrote a row; bots were counted. Now a confirmed variant is
+  remembered for 24 hours (one Shopify call per variant per day per server process), and a
+  User-Agent matching common bots is answered without recording. A request without a
+  User-Agent still counts, because the app proxy may not forward it. Storefront
+  (`experience.js`): automated browsers (`navigator.webdriver`, bot user agents) do not send a
+  view; this part needs a theme-extension release (`shopify app deploy`), which the GitHub
+  deploy does not do.
+- Files: `app/routes/app.reports.jsx`, `app/routes/app.analytics.jsx`,
+  `app/routes/api.activity.jsx`, `extensions/theme-extension/assets/experience.js`,
+  `tests/experience-routes.test.mjs`.
+- Checks run: `npm test` 824 tests, 823 pass, 0 fail; eslint ok.
+- Not changed: the views already stored (bots included) stay until the retention policy removes
+  old activity; whether the app proxy forwards the shopper's User-Agent is not verified.

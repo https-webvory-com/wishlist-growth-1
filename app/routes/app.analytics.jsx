@@ -56,11 +56,14 @@ const percent = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) :
 function Delta({ current, previous }) {
   if (previous == null) return null;
   if (previous === 0) return current > 0 ? <span className="kpi-delta is-up">New this period</span> : <span className="kpi-delta">No change</span>;
+  // Almost nothing before (tracking just started): a percentage would be huge and meaningless.
+  if (previous < 20 && current >= previous * 10) return <span className="kpi-delta is-up">New this period</span>;
   const change = Math.round(((current - previous) / previous) * 100);
   if (change === 0) return <span className="kpi-delta">No change</span>;
+  const amount = change >= 1000 ? `${formatCount(Math.round(current / previous))}×` : `${Math.abs(change)}%`;
   return (
     <span className={`kpi-delta ${change > 0 ? "is-up" : "is-down"}`}>
-      <span aria-hidden="true">{change > 0 ? "▲" : "▼"}</span> {Math.abs(change)}% <span className="kpi-delta-note">vs previous period</span>
+      <span aria-hidden="true">{change > 0 ? "▲" : "▼"}</span> {amount} <span className="kpi-delta-note">vs previous period</span>
     </span>
   );
 }
@@ -185,7 +188,7 @@ function TrendChart({ trend, focus = null }) {
 // cart clicks every time. A share over 100% would be meaningless, so say why instead.
 function funnelStepText(index, value, previous, share) {
   if (share == null) return "— of the step above";
-  if (value <= previous) return `${share}% of the step above`;
+  if (value <= previous) return `${share === 0 && value > 0 ? "<1" : share}% of the step above`;
   return index === 1
     ? "More than product views: views count once per product per visit"
     : "More than the step above, so no percentage is shown";

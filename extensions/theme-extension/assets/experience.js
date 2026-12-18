@@ -673,7 +673,9 @@
         if (!Array.isArray(recent)) recent = [];
         localStorage.setItem("wishlist_recently_viewed", JSON.stringify([{ handle: product.handle, title: product.title }, ...recent.filter(row => row.handle !== product.handle)].slice(0, 12)));
         const viewKey = `wishlist_view_${product.id}`;
-        if (!sessionStorage.getItem(viewKey) && product.variants?.length) {
+        // Search engines and automated browsers render pages too; they are not shoppers.
+        const automated = navigator.webdriver || /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|prerender/i.test(navigator.userAgent || "");
+        if (!automated && !sessionStorage.getItem(viewKey) && product.variants?.length) {
           const variant = product.variants.find(row => String(row.id) === new URL(location.href).searchParams.get("variant")) || product.variants[0];
           await request("/activity", { productId: String(product.id), variantId: String(variant.id) }); sessionStorage.setItem(viewKey, "1");
         }

@@ -47,3 +47,21 @@ for (const mode of ["valid", "bad ID", "mismatched product", "wrong method", "wr
   if (mode === "valid") { assert.equal(response.data.success, true); assert.equal(writes[0].shop, "a.myshopify.com"); assert.equal(writes[0].eventType, "VIEW"); }
   else { assert.equal(response.status, { "bad ID": 400, "mismatched product": 404, "wrong method": 405, "wrong content type": 415 }[mode]); assert.equal(writes.length, 0); }
 });
+
+test("product views skip bots and ask Shopify once per variant, not on every view", async () => {
+  const writes = []; let lookups = 0;
+  const api = await load("app/routes/api.activity.jsx", {
+    "react-router": { data: (data, options) => ({ data, ...options }) },
+    [dbPath]: { default: { analytics: { create: async query => writes.push(query.data) } } },
+    [path.join(root, "app/utils/storefront.server.js")]: { privateHeaders: {}, authenticateStorefront: async () => ({ shop: "a.myshopify.com", admin: { graphql: async () => { lookups++; return { json: async () => ({ data: { productVariant: { product: { id: "gid://shopify/Product/11" } } } }) }; } } }) },
+  });
+  const view = userAgent => api.action({ request: new Request("https://app.test", { method: "POST", headers: { "Content-Type": "application/json", ...(userAgent ? { "User-Agent": userAgent } : {}) }, body: JSON.stringify({ productId: "11", variantId: "22" }) }) });
+  const bot = await view("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)");
+  assert.equal(bot.data.counted, false);
+  assert.equal(writes.length, 0); assert.equal(lookups, 0);
+  await view("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1");
+  await view("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36");
+  await view(null);
+  assert.equal(writes.length, 3);
+  assert.equal(lookups, 1);
+});
