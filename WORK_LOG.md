@@ -982,6 +982,52 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:f90d23996c8f387ae529a2b318d8a54ef928851d -->
+### Push f90d239: recorded 2026-12-18T12:29:56.423Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/f90d23996c8f387ae529a2b318d8a54ef928851d).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/f01e472767ecad359e4f228ca14c53e67e4223e0...f90d23996c8f387ae529a2b318d8a54ef928851d).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [f90d239](https://github.com/https-webvory-com/wishlist-growth-1/commit/f90d23996c8f387ae529a2b318d8a54ef928851d) Product views as daily totals; lock-free wishlist loads; bots skip the database
+- [68a22c8](https://github.com/https-webvory-com/wishlist-growth-1/commit/68a22c83a0a25b57ed9fef35249b394eca6a124b) docs: record releases and disk inspection findings \[skip ci\]
+- [b549a44](https://github.com/https-webvory-com/wishlist-growth-1/commit/b549a44b9fb34d197e9a30cc0dfe113e4c02fb72) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [.github/workflows/cleanup-server-disk.yml](<.github/workflows/cleanup-server-disk.yml>).
+- Changed: [.github/workflows/inspect-server-disk.yml](<.github/workflows/inspect-server-disk.yml>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/api.activity.jsx](<app/routes/api.activity.jsx>).
+- Changed: [app/routes/api.wishlist.jsx](<app/routes/api.wishlist.jsx>).
+- Changed: [app/routes/app.collection-reports.jsx](<app/routes/app.collection-reports.jsx>).
+- Changed: [app/routes/app.reports.jsx](<app/routes/app.reports.jsx>).
+- Added: [app/utils/bots.js](<app/utils/bots.js>).
+- Changed: [app/utils/dashboard.server.js](<app/utils/dashboard.server.js>).
+- Changed: [app/utils/privacy.server.js](<app/utils/privacy.server.js>).
+- Added: [app/utils/product-views.js](<app/utils/product-views.js>).
+- Changed: [app/utils/reports.js](<app/utils/reports.js>).
+- Changed: [app/utils/retention.server.js](<app/utils/retention.server.js>).
+- Changed: [app/utils/wishlist-actions.server.js](<app/utils/wishlist-actions.server.js>).
+- Changed: [app/utils/wishlist-store.server.js](<app/utils/wishlist-store.server.js>).
+- Added: [prisma/migrations/20261218120000\_product\_view\_days/migration.sql](<prisma/migrations/20261218120000_product_view_days/migration.sql>).
+- Changed: [prisma/schema.prisma](<prisma/schema.prisma>).
+- Changed: [scripts/scheduled-jobs.mjs](<scripts/scheduled-jobs.mjs>).
+- Changed: [tests/admin-download-routes.test.mjs](<tests/admin-download-routes.test.mjs>).
+- Changed: [tests/experience-routes.test.mjs](<tests/experience-routes.test.mjs>).
+- Added: [tests/product-views.test.mjs](<tests/product-views.test.mjs>).
+- Changed: [tests/reports.test.mjs](<tests/reports.test.mjs>).
+- Changed: [tests/review-fixes.test.mjs](<tests/review-fixes.test.mjs>).
+- Changed: [tests/shop-uninstall.test.mjs](<tests/shop-uninstall.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:f01e472767ecad359e4f228ca14c53e67e4223e0 -->
 ### Push f01e472: recorded 2026-12-18T11:51:40.186Z
 
