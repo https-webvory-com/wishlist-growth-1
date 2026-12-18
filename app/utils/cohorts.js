@@ -6,7 +6,7 @@ const positivePaid = value => value != null && /^\d+(?:\.\d+)?$/.test(String(val
 // Cohorts start with a wishlist owner's first observed save in the chosen period.
 // Raw event totals are not people, and unlinked views never become invented users.
 export function summarizeCohorts(events, window, truncated = false) {
-  if (truncated) return { available: false, reason: "The selected period exceeds 20,000 source events. Choose a shorter period; incomplete cohort figures are withheld." };
+  if (truncated) return { available: false, reason: "The selected period has more than 20,000 shopper actions (saves, carts, orders, removals). Choose a shorter period; incomplete cohort figures are withheld." };
   const from = new Date(window.from).getTime(), to = new Date(window.to).getTime();
   if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) return { available: false, reason: "The cohort period is invalid." };
   const owners = new Map(); let unlinkedEvents = 0, invalidEvents = 0, unknownFinancialEvents = 0;

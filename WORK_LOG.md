@@ -11029,3 +11029,30 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
 - Checks run: `npm test` 824 tests, 823 pass, 0 fail; eslint ok.
 - Not changed: the views already stored (bots included) stay until the retention policy removes
   old activity; whether the app proxy forwards the shopper's User-Agent is not verified.
+
+### 2026-12-18 (later): Related counts agree across screens (local, not released)
+
+- Request (designer): counts that describe the same thing must agree from screen to screen.
+- Checked: Dashboard and Reports count saves, carts, orders and views from the same analytics
+  events per event type, and "Last 30 days" is now minus 30 days on both, so their headline
+  numbers agree for the same period. Collections and the Restock/Products/Shoppers lists say
+  when they show only the most active rows.
+- Fixed:
+  - Shopper journey (Reports) read the period's first 20,000 events including product views.
+    Views carry no wishlist and never change the journey, but on TDO they filled the limit, so
+    the journey and the daily chart were always hidden. They now read saves, carts, orders and
+    removals only (same results); the messages say "20,000 shopper actions".
+  - Daily chart (Reports): product views per UTC day are counted by Postgres
+    (`loadViewsByDay`, one grouped query); if that query fails the chart shows no views
+    instead of failing the page.
+  - Dashboard overview cards: "N wishlists" and "N signed-in" are wishlists started in the
+    chosen period, while the Customers page lists every signed-in owner. They now read
+    "... in this period" (unless All Time), so the two numbers are not mistaken for the same.
+  - Dashboard "Wishlist orders" explanation now matches Reports: orders with a product added
+    to the cart from the wishlist page.
+- Files: `app/utils/reports.js` (`JOURNEY_EVENTS`, `loadViewsByDay`, `dailyTrend` third
+  argument), `app/utils/cohorts.js` (message), `app/routes/app.reports.jsx` (message),
+  `app/utils/dashboard.server.js` (`loadOverview` `inPeriod`), `app/routes/app.analytics.jsx`
+  (explanation), `tests/reports.test.mjs`.
+- Checks run: `npm test` 825 tests, 824 pass, 0 fail; eslint ok. The views-per-day SQL has not
+  run against the production database yet.

@@ -389,7 +389,7 @@ export default function Analytics() {
     { label: "Total Wishlists", tone: "wishlists", icon: "heart", value: stats.totalWishlists, previous: previous?.totalWishlists, hint: `${formatCount(signedIn)} signed-in customers · ${formatCount(stats.guestSessions)} guests`, explain: "Wishlists started in this period. Shoppers who are not signed in get a guest wishlist on their browser." },
     { label: "Products saved", tone: "saves", series: "saves", icon: "plus", value: stats.totalAdds ?? 0, previous: previous?.totalAdds, hint: "Times shoppers saved a product", explain: "Every tap on the wishlist button that saved a product. One shopper can save many products." },
     { label: "Added to cart", tone: "carts", series: "carts", icon: "cart", value: stats.totalCarts ?? 0, previous: previous?.totalCarts, hint: cartRate == null ? "From a wishlist" : `${cartRate}% of saved products`, explain: "Saved products that shoppers moved from their wishlist into the cart." },
-    { label: "Wishlist orders", tone: "orders", series: "orders", icon: "bag", value: stats.totalPurchases ?? 0, previous: previous?.totalPurchases, hint: `${stats.conversion}% of saved products were bought`, explain: "Purchases of products that were in a shopper's wishlist when they ordered." },
+    { label: "Wishlist orders", tone: "orders", series: "orders", icon: "bag", value: stats.totalPurchases ?? 0, previous: previous?.totalPurchases, hint: `${stats.conversion}% of saved products were bought`, explain: "Orders containing a product the shopper added to the cart from their wishlist page. Buying a saved product another way is not counted here." },
   ];
   const attention = overview?.attention || [];
   const modules = overview?.modules || [];

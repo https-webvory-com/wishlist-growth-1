@@ -59,10 +59,12 @@ async function loadTrend(shop, trendDays, lastDay) {
 }
 
 // Status of every app area in one place, so the dashboard can say what needs attention.
-async function loadOverview(shop, { roadmapFeaturesEnabled, appSettings, totalWishlists, signedIn, now }) {
+// The wishlist and signed-in counts are for the chosen period ("in this period"); the Customers
+// page lists every signed-in owner, so its total can be larger.
+async function loadOverview(shop, { roadmapFeaturesEnabled, appSettings, totalWishlists, signedIn, now, inPeriod = "" }) {
   const modules = [
-    { id: "storefront", title: "Storefront wishlist", href: "/app/customization", value: totalWishlists > 0 ? `${totalWishlists} wishlists` : "No wishlists yet", status: totalWishlists > 0 ? ["good", "Collecting"] : ["warning", "Set up"], hint: "Buttons, wishlist page and customer profile block" },
-    { id: "customers", title: "Customers", href: "/app/customers", value: `${signedIn} signed-in`, status: ["neutral", "View"], hint: "Who saved what, and what they bought" },
+    { id: "storefront", title: "Storefront wishlist", href: "/app/customization", value: totalWishlists > 0 ? `${totalWishlists} wishlists${inPeriod}` : `No wishlists${inPeriod || " yet"}`, status: totalWishlists > 0 ? ["good", "Collecting"] : ["warning", "Set up"], hint: "Buttons, wishlist page and customer profile block" },
+    { id: "customers", title: "Customers", href: "/app/customers", value: `${signedIn} signed-in${inPeriod}`, status: ["neutral", "View"], hint: "Who saved what, and what they bought" },
     { id: "integrations", title: "Email & integrations", href: "/app/settings", value: appSettings?.klaviyoPrivateKey ? "Klaviyo connected" : appSettings?.shopifyFlowEnabled ? "Shopify Flow on" : "Nothing connected", status: appSettings?.klaviyoPrivateKey || appSettings?.shopifyFlowEnabled ? ["good", "Connected"] : ["neutral", "Optional"], hint: "Klaviyo, Shopify Flow and alerts" },
   ];
   const attention = [];
@@ -217,7 +219,7 @@ async function loadDashboard({ admin, shop, now, custom, periodDays, createdFilt
 
   // 6. Status of every app area: needs the headline numbers and settings only.
   const overviewPromise = headlinePromise.then(([totalWishlists, , guestSessions, , appSettings]) =>
-    loadOverview(shop, { roadmapFeaturesEnabled, appSettings, totalWishlists, signedIn: totalWishlists - guestSessions, now }));
+    loadOverview(shop, { roadmapFeaturesEnabled, appSettings, totalWishlists, signedIn: totalWishlists - guestSessions, now, inPeriod: periodDays || custom ? " in this period" : "" }));
 
   // Saved-product names for variants Shopify no longer returns (deleted products).
   const savedTitlesPromise = Promise.all([topPromise, recentPromise]).then(async ([top, recent]) => {

@@ -269,3 +269,22 @@ test("restock list keeps the most-saved variants on a large catalog and says whe
   const small = await loadReports({ ...db, wishlistItem: { ...db.wishlistItem, groupBy: async () => groups.slice(0, 3) } }, "a.myshopify.com", reportWindow(new URLSearchParams()));
   assert.equal(small.stockTruncated, false);
 });
+
+test("journey and daily chart read shopper actions only; views per day come from the database", async () => {
+  let journeyQuery, rawCalls = 0;
+  const base = {
+    analytics: { groupBy: async () => [], findMany: async query => { journeyQuery = query; return [{ wishlistId: "w1", variantId: "v1", eventType: "ADD", createdAt: new Date(Date.now() - 86400000) }]; } },
+    wishlistItem: { groupBy: async () => [], findMany: async () => [] },
+  };
+  const today = new Date().toISOString().slice(0, 10);
+  const report = await loadReports({ ...base, $queryRaw: async () => { rawCalls++; return [{ day: today, views: 1234 }]; } }, "a.myshopify.com", reportWindow(new URLSearchParams("days=7")));
+  assert.deepEqual(JSON.parse(JSON.stringify(journeyQuery.where.eventType)), { in: ["ADD", "ADD_TO_CART", "PURCHASE", "REMOVE"] });
+  assert.equal(rawCalls, 1);
+  assert.equal(report.trend.days.find(day => day.date === today).views, 1234);
+  assert.equal(report.trend.days.reduce((sum, day) => sum + day.saves, 0), 1);
+  // A failing view count leaves the chart without views instead of failing Reports.
+  const quiet = console.error; console.error = () => {};
+  const fallback = await loadReports({ ...base, $queryRaw: async () => { throw new Error("no to_char"); } }, "a.myshopify.com", reportWindow(new URLSearchParams("days=7")));
+  console.error = quiet;
+  assert.equal(fallback.trend.days.reduce((sum, day) => sum + day.views, 0), 0);
+});

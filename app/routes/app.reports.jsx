@@ -124,7 +124,7 @@ export default function Reports() {
                 </div>
                 {trendDays.length
                   ? <TrendChart days={trendDays} />
-                  : <p className="rp-muted">{report.trend === null ? "This period has more than 20,000 events, so the daily chart is hidden. Choose a shorter period to see it." : "The daily chart appears once there is activity in this period."}</p>}
+                  : <p className="rp-muted">{report.trend === null ? "This period has more than 20,000 shopper actions (saves, carts, orders, removals), so the daily chart is hidden. Choose a shorter period to see it." : "The daily chart appears once there is activity in this period."}</p>}
               </section>
               <section className="sidebar-card">
                 <div className="card-title-bar">
