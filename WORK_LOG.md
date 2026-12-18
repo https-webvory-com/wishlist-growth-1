@@ -10969,3 +10969,7 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   embedded script syntax checked. Not run against the real database.
 - Remaining risk: a 365-day period on a store with very many saving shoppers still builds one
   row per shopper in memory; the data-size inspection will show how many there are.
+- Pushed 8d9e936; the new build was live at 11:38 UTC (admin manifest `manifest-209ce2f7.js` ->
+  `manifest-bd78700b.js`). Checked from outside: `/shared/<48-hex>` 404 (database answering),
+  storefront `/apps/wishlist/plan-status` and `/customization` 200. Reports on TDO not yet
+  opened by a person after this release.
