@@ -89,13 +89,43 @@ test("report queries isolate every source by shop and apply event dates", async 
   await loadReports(db, "a.myshopify.com", window);
   assert.equal(calls[0].where.shop, "a.myshopify.com");
   assert.equal(calls[0].where.createdAt.gte, window.from);
-  assert.equal(calls[1].where.wishlist.shop, "a.myshopify.com");
-  assert.equal(calls[2].where.shop, "a.myshopify.com");
-  assert.equal(calls[2].where.createdAt.lte, window.to);
-  assert.equal(calls[2].take, 20001);
-  assert.equal(calls[3].where.wishlist.shop, "a.myshopify.com");
-  assert.deepEqual(calls[3].where.id.in, ["item-1"]);
-  assert.equal(calls[3].distinct, undefined);
+  assert.equal(calls[1].where.shop, "a.myshopify.com");
+  assert.equal(calls[1].where.createdAt.lte, window.to);
+  assert.equal(calls[2].where.wishlist.shop, "a.myshopify.com");
+  assert.equal(calls[3].where.shop, "a.myshopify.com");
+  assert.equal(calls[3].where.createdAt.lte, window.to);
+  assert.equal(calls[3].take, 20001);
+  assert.equal(calls[4].where.wishlist.shop, "a.myshopify.com");
+  assert.deepEqual(calls[4].where.id.in, ["item-1"]);
+  assert.equal(calls[4].distinct, undefined);
+});
+
+test("reports never group events by customer and product together, and run queries one at a time", async () => {
+  const groupings = [];
+  let open = 0, maxOpen = 0;
+  const track = result => async query => { open++; maxOpen = Math.max(maxOpen, open); await new Promise(resolve => setTimeout(resolve, 1)); open--; if (query.by) groupings.push(query.by); return result; };
+  const db = { analytics: { groupBy: track([]), findMany: track([]) }, wishlistItem: { groupBy: track([]), findMany: track([]) } };
+  await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams("days=365")));
+  assert.equal(maxOpen, 1);
+  for (const by of groupings) assert.ok(!(by.includes("wishlistId") && by.includes("variantId")), `grouping ${by} creates one row per customer per product`);
+});
+
+test("customers from per-wishlist events match customers derived from per-customer-and-variant events", () => {
+  const row = (eventType, variantId, wishlistId, count, currency = null, netCount = 0, net = null) => ({ eventType, productId: "p", variantId, wishlistId, currency, _count: { _all: count, netRevenue: netCount }, _sum: { revenue: net, netRevenue: net, refundedRevenue: null } });
+  const detailed = [row("VIEW", "v1", "w1", 9), row("ADD", "v1", "w1", 2), row("ADD", "v2", "w1", 1), row("ADD_TO_CART", "v2", "w1", 1), row("PURCHASE", "v1", "w1", 2, "USD", 1, "10.5"), row("PURCHASE", "v2", "w1", 1, "USD", 1, "4.25"), row("VIEW", "v1", "w2", 3), row("ADD", "v3", null, 5)];
+  const byWishlist = new Map();
+  for (const event of detailed.filter(event => event.wishlistId)) {
+    const key = [event.eventType, event.wishlistId, event.currency].join("|");
+    const merged = byWishlist.get(key) || { ...event, variantId: undefined, productId: undefined, _count: { _all: 0, netRevenue: 0 }, _sum: { revenue: null, netRevenue: null, refundedRevenue: null } };
+    merged._count._all += event._count._all; merged._count.netRevenue += event._count.netRevenue;
+    if (event._sum.revenue != null) merged._sum.revenue = merged._sum.netRevenue = String(Number(merged._sum.revenue || 0) + Number(event._sum.revenue));
+    byWishlist.set(key, merged);
+  }
+  const before = summarizeReports(detailed, [], 30);
+  const after = summarizeReports(detailed, [], 30, [...byWishlist.values()]);
+  assert.deepEqual(after.customers, before.customers);
+  assert.deepEqual(after.products, before.products);
+  assert.deepEqual(after.totals, before.totals);
 });
 
 test("reports read one product snapshot per saved variant, in batches, never every saved item", async () => {
@@ -183,4 +213,17 @@ test("oversized periods hide the daily chart instead of drawing a partial one", 
   const db = { analytics: { groupBy: async () => [], findMany: async () => Array.from({ length: 20001 }, () => ({ eventType: "ADD", createdAt: "2026-11-02T00:00:00Z" })) }, wishlistItem: { groupBy: async () => [], findMany: async () => [] } };
   const report = await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams()));
   assert.equal(report.trend, null);
+});
+
+test("restock list keeps the most-saved variants on a large catalog and says when it stops", async () => {
+  let stockQuery;
+  const groups = Array.from({ length: 5001 }, (_, index) => ({ productId: "p", variantId: `v${index}`, _count: { _all: 1 }, _max: { id: `item-${index}` } }));
+  const db = { analytics: { groupBy: async () => [], findMany: async () => [] }, wishlistItem: { groupBy: async query => { stockQuery = query; return groups.slice(0, query.take); }, findMany: async query => query.where.id.in.map(() => ({})) } };
+  const report = await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams()));
+  assert.equal(stockQuery.take, 5001);
+  assert.equal(JSON.stringify(stockQuery.orderBy), JSON.stringify([{ _count: { variantId: "desc" } }, { variantId: "asc" }]));
+  assert.equal(report.inventory.length, 5000);
+  assert.equal(report.stockTruncated, true);
+  const small = await loadReports({ ...db, wishlistItem: { ...db.wishlistItem, groupBy: async () => groups.slice(0, 3) } }, "a.myshopify.com", reportWindow(new URLSearchParams()));
+  assert.equal(small.stockTruncated, false);
 });

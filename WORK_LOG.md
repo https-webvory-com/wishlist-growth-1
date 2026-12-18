@@ -10774,3 +10774,63 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
 - Not yet done: push to main, backend deploy, and checking that Reports opens on TDO without a
   502. The other heavy loaders (Customers reads up to 5,000 wishlists and 20,000 events) were not
   changed; if errors continue after this release, read `docker logs wishlist-growth`.
+
+## 2026-12-18: Whole app down on TDO; heavy queries made safe for a large catalog (fix local, not released)
+
+- Problem (TDO, 2026-12-18): the storefront showed "We couldn't load your wishlist" and the
+  console showed 500 for `/apps/wishlist/plan-status`, `/apps/wishlist/customization` and the
+  wishlist call; Shopify's page said "There was an error in the third-party application". The
+  embedded admin showed a blank "Application Error". On 2026-12-17 Reports had already crashed
+  the server, and per the designer it still crashed after the 38071f6 push.
+- Observed from outside the server (no server access, logs not read):
+  `wishlistgrowth.webvory.com` resolves to 184.72.37.227 (nginx 1.28.3). `/auth/login` (no
+  database) answers 200 in ~0.8 s; unsigned proxy routes answer 400 (signature check works);
+  `/shared/<48-hex token>` (database lookup) now answers 500 in ~0.8 s, while on 2026-12-17
+  it answered 404. So the web process runs but database work fails quickly. A different server,
+  177.7.59.175 (nginx 1.24.0), serves another build of the app and also answers 500.
+- Likely cause, not confirmed: the database is down or refusing connections (stopped, disk full,
+  connection limit, changed credentials), plausibly after the heavy Reports queries. An expired
+  Shopify offline-token refresh (`expiringOfflineAccessTokens`) is a less likely alternative.
+  The deploy health check calls only `/auth/login`, which never touches the database, so a
+  release passes while database-backed pages fail.
+- Code cause in Reports: `loadReports` grouped analytics by event type, product, variant,
+  wishlist and currency: one row per customer per product viewed, up to 365 days, which on a
+  large store means very many rows per visit. It also started all heavy queries at once.
+- Before: one analytics `groupBy` including both `wishlistId` and `variantId`; four queries in
+  parallel. After: products grouped by event type/product/variant/currency, customers grouped
+  by event type/wishlist/currency (wishlist not null), and the queries run one after another.
+  `summarizeReports` takes the per-wishlist rows as an optional fourth argument; the screens and
+  exports show the same numbers (a test compares both ways).
+- Restock list on a large catalog (TDO has about 100,000 products): every saved variant's
+  product snapshot was read and sent to the browser. The saved-variant `groupBy` is now sorted
+  by saves and limited in the database to the 5,000 most-saved variants (`STOCK_LIMIT`); the
+  Restock tab says "Showing the 5,000 most-saved variants..." when it stops. Less-saved
+  variants and their sizes/colours are left out of that list and its download (admin change).
+- Product update webhook (`webhooks.products_update.jsx`): Shopify sends it for every product
+  edit and stock change. Before: it read every saved item of the product's variants at once,
+  with the full wishlist row, and rewrote every item even when nothing changed. After: items are
+  read 500 at a time (cursor paging), with only the wishlist id/customer/shop, and an item is
+  written only when its price, stock or availability changed. Alerts are unchanged: with no
+  change there is no price drop or stock transition to queue (backend change).
+- Product-page saved-by count (`api.save-count.jsx`, storefront): before, it loaded one row
+  per wishlist that saved the product and counted them in Node; after, the database counts the
+  wishlists (`wishlist.count` with `items.some`). Same number, same 5-minute cache.
+- Effects: backend and admin Reports note only. No storefront look, customer-account, schema or
+  migration change. Reports may take slightly longer, but hold one database connection per visit.
+- Files: `app/utils/reports.js` (`summarizeReports`, `loadReports`, `STOCK_LIMIT`),
+  `app/routes/app.reports.jsx` (Restock tab note), `app/routes/webhooks.products_update.jsx`,
+  `app/routes/api.save-count.jsx`; tests in `tests/reports.test.mjs` (call order, no
+  customer-and-variant grouping, one query at a time, same customers both ways, 5,000 limit),
+  `tests/product-webhooks.test.mjs` (no write when unchanged, paging),
+  `tests/pdp-button-design.test.mjs` (database count).
+- Checks run: `npm test` 821 tests, 820 pass, 0 fail; eslint on the changed files ok. Not run
+  against a real Postgres database: the `groupBy` sort/limit and the relation count are
+  checked only through mocked queries.
+- Checked and left as they are (already limited): dashboard (counts, top 10, trend limit),
+  Customers (5,000 owners, 20,000 events), plan status (30-second cache, indexed count),
+  storefront wishlist, order webhooks. Deploy health check still calls only `/auth/login`;
+  a database-backed check would catch an outage at release but is not changed here.
+- Not done: database recovery and server logs need someone with access to 184.72.37.227
+  (`docker ps -a`, `docker logs --tail 300 wishlist-growth`, `df -h`); whether 38071f6 was
+  deployed is unconfirmed; this change is not pushed or deployed. Keep Reports closed on TDO
+  until the database is back and this change is live.

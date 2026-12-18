@@ -56,7 +56,7 @@ async function saveCount({ settings, items = [], productId = "111" }) {
   const calls = [];
   const db = {
     customization: { findUnique: async () => settings },
-    wishlistItem: { findMany: async query => { calls.push(query); return items; } },
+    wishlist: { count: async query => { calls.push(query); return items.length; } },
   };
   const api = await load("app/routes/api.save-count.jsx", {
     "react-router": routerData,
@@ -77,7 +77,8 @@ test("saved-by count: off unless turned on, and hidden below the merchant's mini
   result = await saveCount({ settings: { pdpShowSaveCount: true, pdpSaveCountMin: 3 }, items: [{}, {}, {}] });
   assert.deepEqual(await body(result.response), { count: 3 });
   // One shopper with two sizes saved counts once; only this store's wishlists count.
-  assert.deepEqual(plain(result.calls[0]), { where: { productId: "111", wishlist: { shop: "a.myshopify.com" } }, distinct: ["wishlistId"], select: { wishlistId: true } });
+  // The database counts wishlists (never one row per saver loaded into memory).
+  assert.deepEqual(plain(result.calls[0]), { where: { shop: "a.myshopify.com", items: { some: { productId: "111" } } } });
   // Repeated product page views within 5 minutes reuse the count.
   await result.api.loader({ request: new Request("https://app.test/api/save-count?productId=111") });
   assert.equal(result.calls.length, 1);

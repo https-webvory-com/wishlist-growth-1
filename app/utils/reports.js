@@ -25,7 +25,9 @@ function amount(value) {
 function decimal(value) { return `${value / 1000000n}.${String(value % 1000000n).padStart(6, "0")}`; }
 function rate(n, d) { return d ? Math.round(n / d * 10000) / 100 : 0; }
 
-export function summarizeReports(events, stock, days) {
+// `events` are grouped per product/variant. Customer rows come from `customerEvents`, grouped
+// per wishlist; without it they are derived from `events` (older callers and tests).
+export function summarizeReports(events, stock, days, customerEvents = null) {
   const totals = { VIEW: 0, ADD: 0, REMOVE: 0, ADD_TO_CART: 0, PURCHASE: 0 };
   const products = new Map();
   const customers = new Map();
@@ -56,14 +58,18 @@ export function summarizeReports(events, stock, days) {
     if (event.eventType === "PURCHASE" && event.currency && event._sum.revenue != null) product.revenue.set(event.currency, (product.revenue.get(event.currency) || 0n) + amount(event._sum.revenue));
     for (const [source, target] of [["netRevenue", "netRevenue"], ["refundedRevenue", "refunds"]]) if (event.eventType === "PURCHASE" && event.currency && event._sum[source] != null) product[target].set(event.currency, (product[target].get(event.currency) || 0n) + amount(event._sum[source]));
     products.set(key, product);
-    if (event.wishlistId) {
-      const customer = customers.get(event.wishlistId) || { wishlistId: event.wishlistId, adds: 0, purchases: 0, carts: 0, unreconciled: 0, revenue: new Map(), netRevenue: new Map(), refunds: new Map() };
-      customer.unreconciled += unknown;
-      if (field && field !== "views") customer[field] += count;
-      if (event.eventType === "PURCHASE" && event.currency && event._sum.revenue != null) customer.revenue.set(event.currency, (customer.revenue.get(event.currency) || 0n) + amount(event._sum.revenue));
-      for (const [source, target] of [["netRevenue", "netRevenue"], ["refundedRevenue", "refunds"]]) if (event.eventType === "PURCHASE" && event.currency && event._sum[source] != null) customer[target].set(event.currency, (customer[target].get(event.currency) || 0n) + amount(event._sum[source]));
-      customers.set(event.wishlistId, customer);
-    }
+  }
+  for (const event of customerEvents || events) {
+    if (!event.wishlistId) continue;
+    const count = event._count._all;
+    const field = { ADD: "adds", ADD_TO_CART: "carts", PURCHASE: "purchases" }[event.eventType];
+    const unknown = event.eventType === "PURCHASE" ? count - (event.currency ? event._count.netRevenue || 0 : 0) : 0;
+    const customer = customers.get(event.wishlistId) || { wishlistId: event.wishlistId, adds: 0, purchases: 0, carts: 0, unreconciled: 0, revenue: new Map(), netRevenue: new Map(), refunds: new Map() };
+    customer.unreconciled += unknown;
+    if (field) customer[field] += count;
+    if (event.eventType === "PURCHASE" && event.currency && event._sum.revenue != null) customer.revenue.set(event.currency, (customer.revenue.get(event.currency) || 0n) + amount(event._sum.revenue));
+    for (const [source, target] of [["netRevenue", "netRevenue"], ["refundedRevenue", "refunds"]]) if (event.eventType === "PURCHASE" && event.currency && event._sum[source] != null) customer[target].set(event.currency, (customer[target].get(event.currency) || 0n) + amount(event._sum[source]));
+    customers.set(event.wishlistId, customer);
   }
   const serialize = row => {
     const totals = key => [...row[key]].sort(([a], [b]) => a.localeCompare(b)).map(([currency, value]) => ({ currency, amount: decimal(value) }));
@@ -85,6 +91,7 @@ export function summarizeReports(events, stock, days) {
 // before de-duplicating; on a large store that crashed the server. The newest item id per
 // variant comes from the stock groupBy, and only those rows are read, in batches.
 const SNAPSHOT_BATCH = 500;
+export const STOCK_LIMIT = 5000;
 async function loadSnapshots(db, shop, stockGroups) {
   const ids = [...new Set(stockGroups.map(row => row._max?.id).filter(Boolean))];
   const snapshots = [];
@@ -94,13 +101,21 @@ async function loadSnapshots(db, shop, stockGroups) {
   return snapshots;
 }
 
+// Grouping by customer AND variant made one row per customer per product viewed: on a large
+// store hundreds of thousands of rows per visit, which exhausted the server and database.
+// Products and customers are now grouped separately (rows per variant, rows per wishlist), and
+// the queries run one after another so one Reports visit holds one database connection.
 export async function loadReports(db, shop, window) {
   const where = { shop, createdAt: { gte: window.from, lte: window.to } };
-  const [events, stockGroups, cohortEvents] = await Promise.all([
-    db.analytics.groupBy({ by: ["eventType", "productId", "variantId", "wishlistId", "currency"], where, _count: { _all: true, netRevenue: true }, _sum: { revenue: true, netRevenue: true, refundedRevenue: true } }),
-    db.wishlistItem.groupBy({ by: ["productId", "variantId"], where: { wishlist: { shop } }, _count: { _all: true }, _max: { id: true } }),
-    db.analytics.findMany({ where, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 20001, select: { wishlistId: true, variantId: true, eventType: true, createdAt: true, netRevenue: true } }),
-  ]);
+  const sums = { _count: { _all: true, netRevenue: true }, _sum: { revenue: true, netRevenue: true, refundedRevenue: true } };
+  const events = await db.analytics.groupBy({ by: ["eventType", "productId", "variantId", "currency"], where, ...sums });
+  const customerEvents = await db.analytics.groupBy({ by: ["eventType", "wishlistId", "currency"], where: { ...where, wishlistId: { not: null } }, ...sums });
+  // A store with a large catalog can have tens of thousands of saved variants; the restock list
+  // keeps the most-saved ones (the database sorts and limits), and says so when it stops.
+  const savedVariants = await db.wishlistItem.groupBy({ by: ["productId", "variantId"], where: { wishlist: { shop } }, _count: { _all: true, variantId: true }, _max: { id: true }, orderBy: [{ _count: { variantId: "desc" } }, { variantId: "asc" }], take: STOCK_LIMIT + 1 });
+  const stockTruncated = savedVariants.length > STOCK_LIMIT;
+  const stockGroups = savedVariants.slice(0, STOCK_LIMIT);
+  const cohortEvents = await db.analytics.findMany({ where, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 20001, select: { wishlistId: true, variantId: true, eventType: true, createdAt: true, netRevenue: true } });
   const snapshots = await loadSnapshots(db, shop, stockGroups);
   // Aggregate inventory across holders rather than loading every customer's saved item.
   const snapshotByVariant = new Map(snapshots.map(row => [row.variantId, row]));
@@ -115,7 +130,8 @@ export async function loadReports(db, shop, window) {
   });
   const truncated = cohortEvents.length > 20000;
   return {
-    ...summarizeReports(events, stock, window.days), days: window.days, asOf: window.to.toISOString(),
+    ...summarizeReports(events, stock, window.days, customerEvents), days: window.days, asOf: window.to.toISOString(),
+    stockTruncated, stockLimit: STOCK_LIMIT,
     cohorts: summarizeCohorts(cohortEvents.slice(0, 20000), window, truncated),
     // Display-only extras for the Reports screen; exports do not use them.
     catalog: reportCatalog(snapshots),

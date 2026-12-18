@@ -21,8 +21,9 @@ export async function loader({ request }) {
   const key = `${shop}:${productId}`, now = Date.now(), hit = cache.get(key);
   let count = hit && hit.expires > now ? hit.count : null;
   if (count === null) {
-    const rows = await db.wishlistItem.findMany({ where: { productId, wishlist: { shop } }, distinct: ["wishlistId"], select: { wishlistId: true } });
-    count = rows.length;
+    // The database counts the wishlists; loading one row per saver of a popular product on
+    // every product page view would not scale.
+    count = await db.wishlist.count({ where: { shop, items: { some: { productId } } } });
     if (cache.size > 20000) cache.clear();
     cache.set(key, { count, expires: now + TTL_MS });
   }

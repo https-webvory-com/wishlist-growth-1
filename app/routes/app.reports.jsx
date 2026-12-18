@@ -140,7 +140,7 @@ export default function Reports() {
 
           {tab === "products" && <ProductsTab products={report.products || []} productFor={productFor} downloadUrl={downloadUrl} />}
           {tab === "customers" && <ShoppersTab customers={report.customers || []} downloadUrl={downloadUrl} />}
-          {tab === "inventory" && <RestockTab inventory={report.inventory || []} optionDemand={report.optionDemand || []} unclassified={report.unclassifiedDemand || 0} productFor={productFor} downloadUrl={downloadUrl} />}
+          {tab === "inventory" && <RestockTab inventory={report.inventory || []} optionDemand={report.optionDemand || []} unclassified={report.unclassifiedDemand || 0} truncatedAt={report.stockTruncated ? report.stockLimit : 0} productFor={productFor} downloadUrl={downloadUrl} />}
 
           <details className="report-methodology">
             <summary>How these numbers are counted</summary>
@@ -619,7 +619,7 @@ const STATUS = {
   Monitor: { label: "Enough stock", tone: "good", hint: "Last recorded stock covers current saves" },
 };
 
-function RestockTab({ inventory, optionDemand, unclassified, productFor, downloadUrl }) {
+function RestockTab({ inventory, optionDemand, unclassified, truncatedAt = 0, productFor, downloadUrl }) {
   const [status, setStatus] = useState(null);
   const [limit, setLimit] = useState(25);
   if (!inventory.length) return <EmptyCard title="No saved products yet" text="Once shoppers save products, you will see which ones need restocking here." downloads={<Downloads type="inventory" label="inventory" downloadUrl={downloadUrl} />} />;
@@ -660,6 +660,7 @@ function RestockTab({ inventory, optionDemand, unclassified, productFor, downloa
         </table>
       </div>
       {!filtered.length && <p className="rp-muted">No products in this group.</p>}
+      {truncatedAt > 0 && <p className="rp-muted">Showing the {formatCount(truncatedAt)} most-saved variants. Less-saved variants, and their sizes and colours below, are left out of this list and its download.</p>}
       {filtered.length > limit && <button type="button" className="rp-more" onClick={() => setLimit(value => value + 25)}>Show {Math.min(25, filtered.length - limit)} more</button>}
       <details className="report-methodology">
         <summary>How is this counted?</summary>
@@ -728,5 +729,5 @@ JourneyCard.propTypes = { cohorts: PropTypes.object.isRequired, downloadUrl: Pro
 ProductsTab.propTypes = { products: PropTypes.array.isRequired, productFor: PropTypes.func.isRequired, downloadUrl: PropTypes.func.isRequired };
 ShoppersTab.propTypes = { customers: PropTypes.array.isRequired, downloadUrl: PropTypes.func.isRequired };
 Donut.propTypes = { segments: PropTypes.array.isRequired, total: PropTypes.number.isRequired, active: PropTypes.string, onPick: PropTypes.func.isRequired };
-RestockTab.propTypes = { inventory: PropTypes.array.isRequired, optionDemand: PropTypes.array.isRequired, unclassified: PropTypes.number.isRequired, productFor: PropTypes.func.isRequired, downloadUrl: PropTypes.func.isRequired };
+RestockTab.propTypes = { inventory: PropTypes.array.isRequired, optionDemand: PropTypes.array.isRequired, unclassified: PropTypes.number.isRequired, truncatedAt: PropTypes.number, productFor: PropTypes.func.isRequired, downloadUrl: PropTypes.func.isRequired };
 EmptyCard.propTypes = { title: PropTypes.string.isRequired, text: PropTypes.string.isRequired, downloads: PropTypes.node };

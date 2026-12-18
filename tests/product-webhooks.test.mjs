@@ -6,7 +6,7 @@ import { load, root } from "./helpers/modules.mjs";
 // The product webhook only queues alerts and saves the new price/stock baseline. Sending
 // (consent check, Klaviyo, Shopify Flow) is tested in stock-alerts.test.mjs and
 // price-drop-digest.test.mjs.
-async function productFixture({ previousInventory = 10, inventory = 10, previousPrice = 20, price = 20, customerId = "42", enabled = true, flow = false, klaviyoKey = "pk_test", tracked = true, topic = "PRODUCTS_UPDATE", empty = false, priceDropAlerts = true, restockAlerts = true, failQueue = false } = {}) {
+async function productFixture({ previousInventory = 10, inventory = 10, previousPrice = 20, price = 20, customerId = "42", enabled = true, flow = false, klaviyoKey = "pk_test", tracked = true, topic = "PRODUCTS_UPDATE", empty = false, priceDropAlerts = true, restockAlerts = true, failQueue = false, pages = null } = {}) {
   const calls = { updates: [], queries: [], queued: [], stock: [], transactions: 0, external: 0 };
   const item = { id: "item-1", variantId: "22", lastPrice: previousPrice, lastInventoryCount: previousInventory, variantItem: { product_title: "Dress", price: 2000 }, wishlist: { id: "w1", customerId } };
   const settings = { priceDropAlerts, restockAlerts, shopifyFlowEnabled: flow, klaviyoPrivateKey: klaviyoKey };
@@ -14,7 +14,7 @@ async function productFixture({ previousInventory = 10, inventory = 10, previous
   const db = {
     settings: { findUnique: async () => ({ ...settings }) },
     wishlistItem: {
-      findMany: async input => { calls.queries.push(input); return empty ? [] : [item]; },
+      findMany: async input => { calls.queries.push(input); return pages ? pages.shift() || [] : empty ? [] : [item]; },
       update: async input => { calls.updates.push(input); Object.assign(item, input.data); },
     },
     priceDropDigestItem: {
@@ -137,4 +137,27 @@ test("product updates without saved items queue nothing", async () => {
   await f.run();
   assert.equal(f.calls.updates.length, 0);
   assert.equal(f.calls.stock.length, 0);
+});
+
+test("product webhook writes nothing when the saved price, stock and availability are unchanged", async () => {
+  const { calls, item, run } = await productFixture();
+  item.variantItem = { product_title: "Dress", price: 2000, available: true };
+  await run();
+  assert.equal(calls.updates.length, 0);
+  assert.equal(calls.transactions, 0);
+  assert.equal(calls.queries[0].take, 500);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.queries[0].include.wishlist.select)), { id: true, customerId: true, shop: true });
+});
+
+test("product webhook reads saved items in pages instead of every holder at once", async () => {
+  const saved = (id, stock) => ({ id, variantId: "22", lastPrice: 20, lastInventoryCount: stock, variantItem: { price: 2000, available: true }, wishlist: { id: "w", customerId: null, shop: "a.myshopify.com" } });
+  const first = Array.from({ length: 500 }, (_, index) => saved(`item-${String(index).padStart(4, "0")}`, 10));
+  const { calls, run } = await productFixture({ pages: [first, [saved("item-9999", 9)]] });
+  await run();
+  assert.equal(calls.queries.length, 2);
+  assert.equal(calls.queries[0].cursor, undefined);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.queries[1].cursor)), { id: "item-0499" });
+  assert.equal(calls.queries[1].skip, 1);
+  // Only the item whose stock moved (9 -> 10) is written.
+  assert.deepEqual(calls.updates.map(update => update.where.id), ["item-9999"]);
 });
