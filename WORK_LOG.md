@@ -11166,7 +11166,7 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   for crawlers and visitors who never saved, and loads shop settings once per session; filter
   team trims Redis; enlarge the disk and add an alert.
 
-### 2026-12-18 (later): Product views as daily totals; lighter storefront calls (local, not released)
+### 2026-12-18 (later): Product views as daily totals; lighter storefront calls (released, verified live)
 
 - Problem: every product view was one `Analytics` row (2 GB in 11 days on TDO, ~190 MB/day,
   kept 365 days), which filled the 30 GB disk and made reports count millions of rows. The
@@ -11232,3 +11232,10 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
 - Limitations: views counted before 90d0c0d (2026-12-18 ~11:51 UTC) include bot traffic and are
   moved as they are, so periods covering 2026-12-07 to 2026-12-18 show higher views than later
   ones. Per-product views older than 180 days are not kept.
+- Release: commit f90d239 pushed to main 2026-12-18; the live site served the new build
+  (manifest-215078a3) from 12:34 UTC. Checked after release: `/auth/login` 200; unknown shared
+  link 404; on www.thedressoutlet.com `/apps/wishlist/plan-status` and `/customization` 200; a
+  Googlebot `POST /apps/wishlist/activity` answered `{"success":true,"counted":false}` and a
+  Googlebot wishlist read answered an empty list; a normal browser wishlist read answered 200 and
+  a view of an unknown product 404 (sign-in and database reachable). The move of old views and
+  the disk change are not yet checked (run the disk inspection workflow for `raw_views_left`).
