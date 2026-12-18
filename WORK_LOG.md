@@ -974,6 +974,34 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:f01e472767ecad359e4f228ca14c53e67e4223e0 -->
+### Push f01e472: recorded 2026-12-18T11:51:40.186Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/f01e472767ecad359e4f228ca14c53e67e4223e0).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/90d0c0dd1e85f6c1557565d65a32db6cd54fdf99...f01e472767ecad359e4f228ca14c53e67e4223e0).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [f01e472](https://github.com/https-webvory-com/wishlist-growth-1/commit/f01e472767ecad359e4f228ca14c53e67e4223e0) Counts agree across screens: journey and chart without views, period labels
+- [6614b62](https://github.com/https-webvory-com/wishlist-growth-1/commit/6614b625782661ba8657091a7a0ad639d85a9ec2) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/routes/app.reports.jsx](<app/routes/app.reports.jsx>).
+- Changed: [app/utils/cohorts.js](<app/utils/cohorts.js>).
+- Changed: [app/utils/dashboard.server.js](<app/utils/dashboard.server.js>).
+- Changed: [app/utils/reports.js](<app/utils/reports.js>).
+- Changed: [tests/reports.test.mjs](<tests/reports.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:90d0c0dd1e85f6c1557565d65a32db6cd54fdf99 -->
 ### Push 90d0c0d: recorded 2026-12-18T11:45:46.146Z
 
