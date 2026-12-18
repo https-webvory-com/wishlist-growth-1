@@ -1,0 +1,80 @@
+name: Clean server disk (safe items only)
+
+# Manually run from GitHub Actions, typing CLEAN to confirm. Frees space on the shared EC2
+# disk using only items that hold no application data:
+#   - Nginx access logs (current log emptied in place, rotated uncompressed copy removed)
+#   - Docker images that no container uses (under the shared deployment lock)
+#   - systemd journal above 100 MB, apt package cache
+# It never touches the Postgres database, the Redis volume (the filter app's data and
+# backups), running containers or the deployment lock file. Afterwards it restarts the
+# Wishlist container so its database connections start fresh, and prints sizes only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type CLEAN to run the cleanup"
+        required: true
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    if: ${{ github.event.inputs.confirm == 'CLEAN' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Free disk space (logs, unused images, caches)
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          command_timeout: 12m
+          script: |
+            set +e
+            section() { printf '\n===== %s =====\n' "$1"; }
+            sudo -n true || { echo "Passwordless sudo is required; nothing was changed."; exit 1; }
+
+            section "Before"
+            df -h /
+
+            section "Nginx access logs"
+            sudo -n ls -lh /var/log/nginx/ | awk '{print $5, $9}'
+            # Empty the live log in place: Nginx keeps its open file and keeps logging.
+            sudo -n truncate -s 0 /var/log/nginx/access.log
+            # Rotated, uncompressed copy from the previous period.
+            sudo -n rm -f /var/log/nginx/access.log.1
+            df -h /
+
+            section "System journal and apt cache"
+            sudo -n journalctl --vacuum-size=100M
+            sudo -n apt-get clean
+            df -h /
+
+            section "Unused Docker images (under the shared deployment lock)"
+            exec 9>/home/ubuntu/.webvory-production-deploy.lock
+            if flock -w 600 9; then
+              docker image prune -a -f | tail -3
+              flock -u 9
+            else
+              echo "Deployment lock busy for 10 minutes; image cleanup skipped."
+            fi
+            df -h /
+
+            section "Postgres"
+            if command -v pg_isready >/dev/null; then pg_isready -h 127.0.0.1 || sudo -n systemctl restart postgresql; pg_isready -h 127.0.0.1; fi
+            sudo -n systemctl is-active postgresql
+
+            section "Restart Wishlist container"
+            docker restart wishlist-growth
+            for attempt in $(seq 1 30); do
+              if docker exec wishlist-growth node -e "fetch('http://127.0.0.1:3000/auth/login',{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then echo "Wishlist answering"; break; fi
+              sleep 2
+            done
+
+            section "After"
+            df -h /
+            docker system df

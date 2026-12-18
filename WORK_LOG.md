@@ -462,6 +462,7 @@ missing session: after 48 hours the store's saved app records are gone.
 | `scripts/check-release-readiness.mjs`, `tests/release-readiness.test.mjs` | Read-only deployment prerequisite inspection; no credential/customer values, provider calls, migrations or job execution |
 | `.github/workflows/inspect-wishlist-release.yml` | Manually dispatched read-only check in the deployed container for the designated verification store, including log rotation and worker-process observation |
 | `.github/workflows/inspect-server-disk.yml` | Manually dispatched read-only check of the shared EC2 disk: free space, Docker images/containers/volumes, per-container log size, largest folders, system logs, whether the database is on this server, and counts of known error codes. Prints sizes, names and counts only (Actions logs can be public); deletes nothing |
+| `.github/workflows/cleanup-server-disk.yml` | Manually dispatched, runs only when CLEAN is typed: empties the Nginx access log, removes its rotated uncompressed copy, trims the journal to 100 MB, cleans the apt cache, prunes Docker images no container uses (under the shared deployment lock), checks Postgres (restarts it only if not ready) and restarts the Wishlist container. Never touches the Postgres data, the filter app's Redis volume, running containers or the lock file |
 | `.github/workflows/activate-wishlist-verification.yml`, `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py`, `tests/verification-activation.test.mjs` | Fixed-store activation, blocked-automation/migration checks, private env preservation and rollback; Python helper runs on server, tests cover allowlist preservation and other-store worker protections |
 | `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js` | Currency offsets, input validation, linked paused payloads, fixed-host token/proof transport and account/audience/image verification |
 | `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js`, `app/styles/ad-campaigns.css` | Confirmed lifecycle changes, pause-first budgets, read-only provider report parsing and responsive control forms |
@@ -10875,3 +10876,14 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
 - Added `.github/workflows/inspect-server-disk.yml` (read-only, run by hand from Actions) to
   find what fills the disk before any cleanup. It changes nothing on the server. Pushed with
   `[skip ci]` so the push itself starts no deploy.
+- Disk inspection run 50279477314 (2026-12-18, read-only): `/` is 30 GB, 100% used. Largest
+  items: Docker volume `redis-data` 14 GB (the filter app's Redis: AOF and RDB files, a
+  `cache-cleanup-backup-20261127T093443` folder of 3.9 GB and a 1.3 GB `temp-1.rdb`), Nginx
+  access logs 4.2 GB (`access.log` 2.0 GB, `access.log.1` 2.2 GB; 4.76 MiB on 2026-10-26),
+  containerd/Docker images (1.95 GB reclaimable), Postgres 2.2 GB under `/var/lib/postgresql`
+  on the host (the Wishlist `DATABASE_URL` points at the Docker bridge 172.17.0.1), journal
+  256 MB. Wishlist container: restarts=1, not OOM-killed. Memory 7.6 GiB, no swap.
+- Added `.github/workflows/cleanup-server-disk.yml` for the safe items above (logs, unused
+  images, caches). The Redis volume belongs to the filter app and is left to its owner. Not yet
+  run. Open: why the Nginx access log grew from MiB to GB per rotation; Redis keeping both AOF
+  and RDB plus an old backup; no disk alert on the server.
