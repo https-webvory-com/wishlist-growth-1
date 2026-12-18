@@ -974,6 +974,34 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:90d0c0dd1e85f6c1557565d65a32db6cd54fdf99 -->
+### Push 90d0c0d: recorded 2026-12-18T11:45:46.146Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/90d0c0dd1e85f6c1557565d65a32db6cd54fdf99).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/8d9e936357f9676daadc88c5be450ecbda882c35...90d0c0dd1e85f6c1557565d65a32db6cd54fdf99).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [90d0c0d](https://github.com/https-webvory-com/wishlist-growth-1/commit/90d0c0dd1e85f6c1557565d65a32db6cd54fdf99) Reports: honest comparisons and shares; lighter product views without bots
+- [dcfb9e7](https://github.com/https-webvory-com/wishlist-growth-1/commit/dcfb9e7177a85d1a9fca65f5d8cfc1a6e4cbc352) docs: record 8d9e936 release and live checks \[skip ci\]
+- [a0a8b03](https://github.com/https-webvory-com/wishlist-growth-1/commit/a0a8b033ebd8352de924d2784275b696fadfa941) docs: record latest push in project guide
+
+Changed files:
+
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/api.activity.jsx](<app/routes/api.activity.jsx>).
+- Changed: [app/routes/app.analytics.jsx](<app/routes/app.analytics.jsx>).
+- Changed: [app/routes/app.reports.jsx](<app/routes/app.reports.jsx>).
+- Changed: [extensions/theme-extension/assets/experience.js](<extensions/theme-extension/assets/experience.js>).
+- Changed: [tests/experience-routes.test.mjs](<tests/experience-routes.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:8d9e936357f9676daadc88c5be450ecbda882c35 -->
 ### Push 8d9e936: recorded 2026-12-18T11:33:31.899Z
 
