@@ -1,0 +1,83 @@
+name: Inspect server disk (read-only)
+
+# Manually run from GitHub Actions. Reports what fills the shared EC2 disk: free space,
+# Docker images/containers/volumes, container log files, the largest folders, system logs,
+# whether the Wishlist database is on this server, and counts of known error codes.
+# It never deletes, stops or changes anything. Output is limited to sizes, names and counts
+# (no log lines, URLs, customer data or environment values), because Actions logs can be public.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Inspect disk usage without changing anything
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          command_timeout: 6m
+          script: |
+            set +e
+            section() { printf '\n===== %s =====\n' "$1"; }
+            SUDO=""; sudo -n true 2>/dev/null && SUDO="sudo -n"
+
+            section "Disk space"
+            df -h -x tmpfs -x devtmpfs -x squashfs -x overlay
+            section "Inodes on /"
+            df -i /
+
+            section "Docker summary"
+            docker system df
+            section "Containers (name, status, size, image)"
+            docker ps -a --size --format 'table {{.Names}}\t{{.Status}}\t{{.Size}}\t{{.Image}}'
+            section "Docker volumes (size)"
+            docker system df -v 2>/dev/null | sed -n '/^VOLUME NAME/,/^$/p'
+            section "Images"
+            docker image ls --format 'table {{.Repository}}:{{.Tag}}\t{{.Size}}\t{{.CreatedSince}}' | head -40
+
+            section "Container log files (size per container)"
+            for id in $(docker ps -aq); do
+              name=$(docker inspect --format '{{.Name}}' "$id" | sed 's#^/##')
+              path=$(docker inspect --format '{{.LogPath}}' "$id")
+              driver=$(docker inspect --format '{{json .HostConfig.LogConfig}}' "$id")
+              size=$($SUDO du -ch "$path"* 2>/dev/null | tail -1 | cut -f1)
+              echo "$name  log=${size:-unknown}  config=$driver"
+            done
+
+            section "Largest folders on / (top 30)"
+            $SUDO timeout 150 du -xh / --max-depth=3 2>/dev/null | sort -h | tail -30
+
+            section "System logs"
+            $SUDO journalctl --disk-usage 2>/dev/null
+            $SUDO du -sh /var/log /var/log/nginx /var/log/journal 2>/dev/null
+            $SUDO find /var/log -type f -size +100M -exec ls -lh {} \; 2>/dev/null | awk '{print $5, $9}'
+            section "Large files over 500 MB anywhere on /"
+            $SUDO timeout 90 find / -xdev -type f -size +500M -exec ls -lh {} \; 2>/dev/null | awk '{print $5, $9}' | head -30
+
+            section "Wishlist database location (local or remote only)"
+            env_file=/home/ubuntu/wishlist/wishlist-growth-1/.env
+            host=$(sed -n 's/^DATABASE_URL=["]*[a-z]*:\/\/[^@]*@\([^:/?"]*\).*/\1/p' "$env_file" 2>/dev/null | head -1)
+            case "$host" in
+              "") echo "DATABASE_URL host not found in $env_file" ;;
+              localhost|127.0.0.1|host.docker.internal|172.*) echo "Database: ON THIS SERVER ($host)" ;;
+              *.rds.amazonaws.com) echo "Database: AWS RDS (remote)" ;;
+              *) if docker ps -a --format '{{.Names}}' | grep -qx "$host"; then echo "Database: ON THIS SERVER (container $host)"; else echo "Database: remote host (not shown)"; fi ;;
+            esac
+            section "Postgres on this server"
+            pgrep -l postgres | head -3 || echo "No postgres process on the host"
+            docker ps -a --filter ancestor=postgres --format '{{.Names}} {{.Status}}' 2>/dev/null
+            $SUDO du -sh /var/lib/postgresql 2>/dev/null
+
+            section "Wishlist error codes in the last 24 hours (counts only)"
+            docker logs --since 24h wishlist-growth 2>&1 | grep -o -E "P1001|P1017|P2024|P2010|ENOSPC|No space left on device|Can't reach database server|PANIC|terminating connection|too many clients|invalid_grant|JavaScript heap out of memory" | sort | uniq -c
+            section "Wishlist container restarts and memory"
+            docker inspect --format 'restarts={{.RestartCount}} oomKilled={{.State.OOMKilled}} started={{.State.StartedAt}} status={{.State.Status}}' wishlist-growth
+            free -h

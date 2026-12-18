@@ -461,6 +461,7 @@ missing session: after 48 hours the store's saved app records are gone.
 | `prisma/migrations/20261201000000_campaign_cost_reviews/migration.sql` | Additive campaign-owned cost receipts, decimal amounts, unique period/currency, nonnegative/window checks and cascade cleanup |
 | `scripts/check-release-readiness.mjs`, `tests/release-readiness.test.mjs` | Read-only deployment prerequisite inspection; no credential/customer values, provider calls, migrations or job execution |
 | `.github/workflows/inspect-wishlist-release.yml` | Manually dispatched read-only check in the deployed container for the designated verification store, including log rotation and worker-process observation |
+| `.github/workflows/inspect-server-disk.yml` | Manually dispatched read-only check of the shared EC2 disk: free space, Docker images/containers/volumes, per-container log size, largest folders, system logs, whether the database is on this server, and counts of known error codes. Prints sizes, names and counts only (Actions logs can be public); deletes nothing |
 | `.github/workflows/activate-wishlist-verification.yml`, `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py`, `tests/verification-activation.test.mjs` | Fixed-store activation, blocked-automation/migration checks, private env preservation and rollback; Python helper runs on server, tests cover allowlist preservation and other-store worker protections |
 | `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js` | Currency offsets, input validation, linked paused payloads, fixed-host token/proof transport and account/audience/image verification |
 | `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js`, `app/styles/ad-campaigns.css` | Confirmed lifecycle changes, pause-first budgets, read-only provider report parsing and responsive control forms |
@@ -10863,3 +10864,14 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   (`docker ps -a`, `docker logs --tail 300 wishlist-growth`, `df -h`); whether 38071f6 was
   deployed is unconfirmed; this change is not pushed or deployed. Keep Reports closed on TDO
   until the database is back and this change is live.
+- Release attempt (2026-12-18): commit 06e086a pushed to main; Deploy Wishlist run 50273446065
+  **deployment failed** at "Deploy EC2": `docker login` on the server returned
+  `error saving credentials: write /home/***/.docker/config.json...: no space left on device`.
+  The server disk is full. This is the confirmed infrastructure cause of the outage: with no
+  free space the database cannot write, so every database-backed route fails. The script
+  stopped before `docker stop`, so the old container (and its logs) still runs. Not yet done:
+  free disk space on the server, restart the database/app if needed, re-run the deploy, verify
+  storefront wishlist, admin and Reports on TDO.
+- Added `.github/workflows/inspect-server-disk.yml` (read-only, run by hand from Actions) to
+  find what fills the disk before any cleanup. It changes nothing on the server. Pushed with
+  `[skip ci]` so the push itself starts no deploy.
