@@ -150,16 +150,25 @@ export async function wishlistAction(request, { shop, customerId, admin }) {
   }
 }
 
-export async function syncCustomerWishlistMetafield(shop, customerId) {
+// The customer's saved variant IDs, copied to a customer metafield for themes and Flow.
+// Saves and removals always write it. A page load passes the list it already read
+// (`pageItems`) and writes only when the list differs from the one this server last wrote
+// for that customer (re-checked every few hours): before, every page a signed-in customer
+// opened sent a Shopify write and read the list from the database again.
+const SYNCED_MS = 6 * 3600000;
+const syncedMetafields = new Map();
+export async function syncCustomerWishlistMetafield(shop, customerId, pageItems = null) {
   if (!customerId) return;
   try {
-    const { admin } = await unauthenticated.admin(shop);
-    const wishlist = await db.wishlist.findFirst({
+    const key = `${shop}:${customerId}`;
+    const items = pageItems || (await db.wishlist.findFirst({
       where: { shop, customerId: String(customerId) },
       include: { items: true },
-    });
-
-    const variantIds = (wishlist?.items || []).map((i) => String(i.variantId)).join(",");
+    }))?.items || [];
+    const variantIds = items.map((i) => String(i.variantId)).join(",");
+    const last = syncedMetafields.get(key);
+    if (pageItems && last && last.value === variantIds && last.expires > Date.now()) return;
+    const { admin } = await unauthenticated.admin(shop);
 
     const METAFIELD_SET_MUTATION = `
       mutation metafieldsSet($metafields: [MetafieldsSetInput!]!) {
@@ -172,7 +181,7 @@ export async function syncCustomerWishlistMetafield(shop, customerId) {
       }
     `;
 
-    await admin.graphql(METAFIELD_SET_MUTATION, {
+    const response = await admin.graphql(METAFIELD_SET_MUTATION, {
       variables: {
         metafields: [
           {
@@ -185,6 +194,11 @@ export async function syncCustomerWishlistMetafield(shop, customerId) {
         ],
       },
     });
+    // Remembered only when Shopify accepted it, so a failed write is tried again next time.
+    const result = await Promise.resolve(response?.json?.()).catch(() => null);
+    if (!result?.data?.metafieldsSet || result.errors || result.data.metafieldsSet.userErrors?.length) return;
+    if (syncedMetafields.size > 50000) syncedMetafields.clear();
+    syncedMetafields.set(key, { value: variantIds, expires: Date.now() + SYNCED_MS });
   } catch (e) {
     console.error("Error syncing customer wishlist metafield:", e);
   }

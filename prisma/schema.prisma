@@ -130,6 +130,29 @@ model Analytics {
   @@index([wishlistId, variantId, eventType])
 }
 
+// Product views, counted per store per UTC day: one row a day instead of one row per view, so
+// long report periods (a year and its comparison) stay cheap. Kept about 3 years.
+// app/utils/product-views.js writes and reads it.
+model ProductViewDay {
+  shop  String
+  day   DateTime @db.Date
+  views Int      @default(0)
+
+  @@id([shop, day])
+}
+
+// Product views per variant per UTC day, for the product rows in Reports. Kept 180 days.
+// The BRIN index on day is tiny and lets the daily cleanup find old days quickly.
+model VariantViewDay {
+  shop      String
+  variantId String
+  day       DateTime @db.Date
+  views     Int      @default(0)
+
+  @@id([shop, variantId, day])
+  @@index([day], type: Brin)
+}
+
 model Campaign {
   id String @id @default(cuid())
   shop String

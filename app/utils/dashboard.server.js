@@ -8,6 +8,7 @@ import { revenueSummary } from "./revenue.server";
 import { roadmapForShop } from "./rollout.server";
 import { AD_PROVIDER_LABELS } from "./ad-providers";
 import { DAY, TREND_LIMIT, utcDay, parseCustomRange } from "./dashboard-period";
+import { storeViews, viewDayRange } from "./product-views";
 
 const PERIOD_DAYS = new Map([["7", 7], ["30", 30], ["90", 90]]);
 const DEFAULT_DAYS = "30";
@@ -186,6 +187,9 @@ async function loadDashboard({ admin, shop, now, custom, periodDays, createdFilt
     db.settings.findUnique({ where: { shop }, select: { klaviyoPrivateKey: true, shopifyFlowEnabled: true, recoveryEnabled: true } }),
     previousFilter ? db.wishlist.count({ where: { shop, ...previousFilter } }) : null,
     previousFilter ? db.analytics.groupBy({ by: ["eventType"], where: { shop, eventType: { in: FUNNEL_EVENTS }, ...previousFilter }, _count: { _all: true } }) : null,
+    // Product views are kept as daily totals (app/utils/product-views.js), counted the same
+    // way as on Reports; "All Time" means every day kept.
+    storeViews(db, shop, createdFilter.createdAt ? viewDayRange(createdFilter.createdAt.gte, createdFilter.createdAt.lt || now, Boolean(createdFilter.createdAt.lt)) : null),
   ]);
 
   // 2. Top saved variants; then, at the same time, their orders and their Shopify details.
@@ -235,7 +239,7 @@ async function loadDashboard({ admin, shop, now, custom, periodDays, createdFilt
   });
 
   const [headline, top, recent, savedTitles, trend, revenue, overview] = await Promise.all([headlinePromise, topPromise, recentPromise, savedTitlesPromise, trendPromise, revenuePromise, overviewPromise]);
-  const [totalWishlists, totalItems, guestSessions, eventRows, appSettings, previousWishlists, previousEventRows] = headline;
+  const [totalWishlists, totalItems, guestSessions, eventRows, appSettings, previousWishlists, previousEventRows, dailyViews] = headline;
   const events = countBy(eventRows);
   const totalAdds = events.ADD || 0, totalPurchases = events.PURCHASE || 0, totalCarts = events.ADD_TO_CART || 0;
   const previousEvents = previousEventRows ? countBy(previousEventRows) : null;
@@ -276,7 +280,8 @@ async function loadDashboard({ admin, shop, now, custom, periodDays, createdFilt
       totalPurchases,
       totalAdds,
       totalCarts,
-      totalViews: events.VIEW || 0,
+      // Views still waiting to be moved into the daily totals are in Analytics until then.
+      totalViews: (events.VIEW || 0) + dailyViews,
       conversion: totalAdds > 0 ? Math.round((totalPurchases / totalAdds) * 100) : 0,
     },
     previous,

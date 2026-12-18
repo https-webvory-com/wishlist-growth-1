@@ -33,6 +33,19 @@ export function withWishlistLock(shop, operation) {
   }, { maxWait: 10000, timeout: 15000 });
 }
 
+// What a page load needs: the shopper's list, read without the store-wide lock. A guest list,
+// or a signed-in list with no guest list from this browser to merge, is only read; locking
+// made every shopper's page load on a busy store wait in one line. Only a real merge (signed in
+// with a guest list from this browser) takes the lock, and findOrMergeWishlist reads again
+// inside it.
+export async function readOrMergeWishlist(shop, customerId, sessionId, client = db) {
+  const include = { items: true, guestRecovery: true };
+  const guest = sessionId ? await client.wishlist.findFirst({ where: { shop, sessionId, customerId: null }, include }) : null;
+  if (!customerId) return guest;
+  if (!guest) return client.wishlist.findFirst({ where: { shop, customerId }, include });
+  return withWishlistLock(shop, tx => findOrMergeWishlist(tx, shop, customerId, sessionId));
+}
+
 export async function findOrMergeWishlist(tx, shop, customerId, sessionId, create = false) {
   const include = { items: true, guestRecovery: true };
   let wishlist = customerId ? await tx.wishlist.findFirst({ where: { shop, customerId }, include }) : null;

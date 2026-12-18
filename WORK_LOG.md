@@ -214,6 +214,8 @@ separate delivery paths; see the deployment section before publishing.
 | Which API version the server uses | `app/shopify.server.js`, `.graphqlrc.js`, `scripts/check-admin-schema.mjs` | TOML webhook version, queries/mutations, customer-account extension's own version | Backend/config/extension releases as applicable; verify against each API |
 | Build/runtime, deployment, or startup failures | `Dockerfile`, `package.json`, `.github/workflows/docker-image.yml` | Dependency lockfile, Prisma migration output, EC2 startup logs; shared server lock and run-specific image tags; `tests/deployment-lock.test.mjs` | CI + Docker build + HTTP startup + installed-store verification |
 | Server log volume | `app/shopify.server.js`, runtime request logger, repeated handlers | Docker logging settings in deployment workflow / server configuration | Measure first; changing JS logging alone does not set disk rotation limits |
+| How product views are counted, kept or deleted | `app/utils/product-views.js` (keeping periods, daily totals, moving old rows, cleanup) | `app/routes/api.activity.jsx` (records), `app/utils/reports.js` and `app/utils/dashboard.server.js` (read), `scripts/scheduled-jobs.mjs` (move + daily cleanup), `app/utils/privacy.server.js` (shop deletion), `ProductViewDay` / `VariantViewDay` tables | Backend release (migration runs at start); `tests/product-views.test.mjs`; check `raw_views_left` with the disk inspection workflow |
+| Which requests count as bots | `app/utils/bots.js` | `api.activity.jsx` (views not counted), `api.wishlist.jsx` (empty list, no database work); storefront `experience.js` has its own check (needs `shopify app deploy`) | Backend release; a Googlebot user agent and a normal browser |
 
 ### One route can contain both frontend and backend
 
@@ -461,8 +463,8 @@ missing session: after 48 hours the store's saved app records are gone.
 | `prisma/migrations/20261201000000_campaign_cost_reviews/migration.sql` | Additive campaign-owned cost receipts, decimal amounts, unique period/currency, nonnegative/window checks and cascade cleanup |
 | `scripts/check-release-readiness.mjs`, `tests/release-readiness.test.mjs` | Read-only deployment prerequisite inspection; no credential/customer values, provider calls, migrations or job execution |
 | `.github/workflows/inspect-wishlist-release.yml` | Manually dispatched read-only check in the deployed container for the designated verification store, including log rotation and worker-process observation |
-| `.github/workflows/inspect-server-disk.yml` | Manually dispatched read-only check of the shared EC2 disk: free space, Docker images/containers/volumes, per-container log size, largest folders, system logs, whether the database is on this server, and counts of known error codes. Prints sizes, names and counts only (Actions logs can be public); deletes nothing |
-| `.github/workflows/cleanup-server-disk.yml` | Manually dispatched, runs only when CLEAN is chosen: empties the Nginx access log, removes its rotated uncompressed copy, trims the journal to 100 MB, cleans the apt cache, prunes Docker images no container uses (under the shared deployment lock), checks Postgres (restarts it only if not ready) and restarts the Wishlist container. Never touches the Postgres data, the filter app's Redis volume, running containers or the lock file |
+| `.github/workflows/inspect-server-disk.yml` | Manually dispatched read-only check of the shared EC2 disk: free space, Docker images/containers/volumes, per-container log size, largest folders, system logs, whether the database is on this server, product-view storage (`raw_views_left`, daily-total row counts, views in 30 days), and counts of known error codes. Prints sizes, names and counts only (Actions logs can be public); deletes nothing |
+| `.github/workflows/cleanup-server-disk.yml` | Manually dispatched, runs only when CLEAN is chosen: empties the Nginx access log, removes its rotated uncompressed copy, trims the journal to 100 MB, cleans the apt cache, prunes Docker images no container uses (under the shared deployment lock), checks Postgres (restarts it only if not ready) and restarts the Wishlist container. Optional `compact_analytics` checkbox: once no old view rows are left, rewrites the `Analytics` table (VACUUM FULL, 10-second lock wait, blocks saves/reports while it runs) to give the emptied space back to the disk; deletes no rows. Never touches the filter app's Redis volume, running containers or the lock file |
 | `.github/workflows/activate-wishlist-verification.yml`, `scripts/check-verification-activation.mjs`, `scripts/verification-rollout-env.py`, `tests/verification-activation.test.mjs` | Fixed-store activation, blocked-automation/migration checks, private env preservation and rollback; Python helper runs on server, tests cover allowlist preservation and other-store worker protections |
 | `app/utils/meta-campaigns.js`, `app/utils/meta-campaign-api.server.js` | Currency offsets, input validation, linked paused payloads, fixed-host token/proof transport and account/audience/image verification |
 | `app/utils/meta-campaign-controls.server.js`, `app/utils/meta-campaign-metrics.js`, `app/styles/ad-campaigns.css` | Confirmed lifecycle changes, pause-first budgets, read-only provider report parsing and responsive control forms |
@@ -519,7 +521,7 @@ missing session: after 48 hours the store's saved app records are gone.
 | `app/utils/gifts.server.js` | Paid registry quantity reconciliation, refund uncertainty and timestamp/replay guards |
 | `app/utils/report-schedules.server.js`, `app/routes/app.report-schedules.jsx` | Protected staff report links, validated schedules and leased Flow dispatch |
 | `app/utils/job-auth.server.js`, `app/routes/internal.jobs.jsx` | Byte-safe private worker authentication and installed-shop task dispatch |
-| `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | Web lifecycle and optional roadmap worker; current launch mode starts the web service only |
+| `scripts/start-services.mjs`, `scripts/scheduled-jobs.mjs` | Web lifecycle and the scheduled jobs process (runs when roadmap features are on, as in production); the jobs process also moves old product views into daily totals and deletes expired daily totals once a day |
 | `extensions/wishlist-report-ready/shopify.extension.toml` | Flow trigger for authenticated scheduled report links; merchant publishes fixed staff-recipient workflow |
 | `extensions/theme-extension/snippets/wishlist-guest-capture.liquid` | Native Shopify newsletter consent form, separate from verified wishlist ownership |
 | `app/routes/webhooks.orders_updated.jsx` | Signed orders/updated, orders/paid, and orders/cancelled handler with the existing shop transaction lock |
@@ -528,7 +530,7 @@ missing session: after 48 hours the store's saved app records are gone.
 | `extensions/theme-extension/assets/roadmap-loader.js`, `extensions/theme-extension/snippets/wishlist-roadmap.liquid` | Server-approved optional asset loader shared by embed/page, duplicate guard and native newsletter template |
 | `app/utils/cohorts.js`, `tests/cohorts.test.mjs` | Owner conversion/retention aggregation, export definitions and boundary/identity/financial tests |
 | `prisma/migrations/20261130010000_cohort_event_window/migration.sql` | Shop/date/id index for bounded chronological Analytics scans; no data rewrite |
-| `app/utils/reports.js` | Shared report window/row/CSV routines and server-invoked shop-scoped report aggregation; `reportCatalog` (names/photos), `dailyTrend` (chart from already-loaded events) and `previousTotals` (period before) for the Reports screen |
+| `app/utils/reports.js` | Shared report window/row/CSV routines and server-invoked shop-scoped report aggregation; `reportCatalog` (names/photos), `dailyTrend` (chart from already-loaded events) and `previousTotals` (period before) for the Reports screen; product views come from the daily totals (`app/utils/product-views.js`) plus any old VIEW rows not yet moved |
 | `app/utils/spreadsheet.server.js` | OOXML Excel export with exact values stored as non-executable text |
 | `app/utils/saved-lists.server.js` | Validates named-list actions, enforces ownership/limits, and rotates sharing tokens |
 | `app/utils/recovery-schedule.js` | Pure 1/24/72/168-hour reminder schedule |
@@ -539,7 +541,10 @@ missing session: after 48 hours the store's saved app records are gone.
 | `app/routes/app.experience.jsx` | Wishlist features page (menu: Storefront -> Features): one switch per shopper tool that saves on change, store preview sketch, Custom CSS (collapsed), link to Branded shared lists |
 | `app/routes/app.recovery.jsx` | Reminders page: status card with one on/off button, numbers and next step; reminder plan timeline with per-step counts, step details, a link to each step's email design and the 3-day discount policy (with discount permission request); sending service cards and their fields; manual processing in More details |
 | `app/routes/api.lists.jsx` | Signed storefront list management and public token read endpoints |
-| `app/routes/api.activity.jsx` | Signed, Shopify-validated product-view event writes |
+| `app/routes/api.activity.jsx` | Signed, Shopify-validated product views, added to the daily totals in `app/utils/product-views.js`; bots answered before sign-in without counting |
+| `app/utils/product-views.js` | Product views as daily totals: buffered recording (written every 10 s), reading for Reports/Dashboard (`storeViews`, `storeViewsByDay`, `variantViews`, `viewDayRange`), moving old one-row-per-view Analytics records (`convertRawViews`), daily cleanup (`pruneViewDays`). Keeping periods: per variant 180 days, store totals 1,100 days, shorter if the store's data policy says so |
+| `app/utils/bots.js` | One bot/crawler user-agent check shared by the view and wishlist routes |
+| `prisma/migrations/20261218120000_product_view_days/migration.sql` | Creates `ProductViewDay` and `VariantViewDay` (BRIN index on day); moves no data itself |
 | `app/routes/api.unsubscribe.jsx` | Shop-bound email opt-out confirmation and POST mutation |
 | `app/routes/internal.recovery.jsx` | Installed-shop, secret-authenticated cron endpoint; rejects missing/short secrets |
 | `scripts/run-recovery.mjs` | Runs one bounded recovery batch through the HTTPS cron endpoint |
@@ -638,6 +643,7 @@ An unsigned direct call to the backend is not equivalent to a signed storefront 
 | `customer-and-privacy.test.mjs` | Customer-account reads, privacy exports/deletions, webhook authentication |
 | `product-webhooks.test.mjs` | Product price/stock transitions, notification history, replay |
 | `tracking-and-orders.test.mjs` | Paid tracking, external-service outages, purchase attribution/replay |
+| `product-views.test.mjs` | Daily view totals: period day rules, buffered writes and retries, moving old rows, cleanup, Reports agreement; lock-free wishlist page loads, bot answers, customer metafield writes only on change |
 | `revenue.test.mjs` | Discounted money precision, currency isolation, invalid/unpriced amounts, split lines, overflow, and priced webhook replay |
 | `order-reconciliation.test.mjs` | Exact discounts/refunds/tax, unpaid/cancelled states, unmarked lines, replay/staleness/conflicts, currency changes, and webhook topic boundaries |
 | `reports.test.mjs` | Report windows, segments, exact per-currency sums, inventory, exports, and shop isolation |
@@ -690,7 +696,9 @@ comes from the private runtime `DATABASE_URL`, not from this guide.
 | `WishlistPage` | The shop's Shopify page ID/handle and active state | `api.handle.wishlist.page.jsx` |
 | `Wishlist` | Owner of a list: shop plus customer or guest session | Wishlist API, merge helper, analytics/customer screens |
 | `WishlistItem` | Saved product variant, presentation data, last price/inventory baseline | Wishlist API, merge helper, product-update handler |
-| `Analytics` | Add/remove/cart/purchase events and optional order/list link; nullable purchase quantity, currency, and discounted order amount | Wishlist/order handlers, analytics/customer screens, quota counting, currency revenue summaries |
+| `Analytics` | Add/remove/cart/purchase events and optional order/list link; nullable purchase quantity, currency, and discounted order amount. Product views are no longer stored here (since 2026-12-18); old VIEW rows are moved out by the scheduled jobs | Wishlist/order handlers, analytics/customer screens, quota counting, currency revenue summaries |
+| `ProductViewDay` | Product views per store per UTC day (one row a day); kept 1,100 days or the store's shorter data policy | `app/utils/product-views.js`; Reports/Dashboard totals, funnel, chart, "vs before" |
+| `VariantViewDay` | Product views per variant per UTC day; kept 180 days or shorter by data policy | `app/utils/product-views.js`; Views column of Reports Products and Collections |
 | `SavedList` / `SavedListEntry` | Named/gift lists, private/public visibility, revocable share tokens, canonical saved-item membership and requested quantity | Signed list API and experience dialog; cascades with wishlist/items |
 | `RecoveryJob` | Per-item 1/24/72/168-hour jobs, due time, attempts, sending lease, sent/skipped/failed state | Wishlist save transaction and recovery worker; cascades on item deletion |
 | `EmailPreference` | App-level opt-out and random unsubscribe token, attached to a wishlist | Brevo reminders and shop-scoped unsubscribe; cascades on owner deletion and preserves opt-outs on login merge |
@@ -11111,3 +11119,70 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   done): keep views 30 days and delete older ones in batches; storefront skips wishlist calls
   for crawlers and visitors who never saved, and loads shop settings once per session; filter
   team trims Redis; enlarge the disk and add an alert.
+
+### 2026-12-18 (later): Product views as daily totals; lighter storefront calls (local, not released)
+
+- Problem: every product view was one `Analytics` row (2 GB in 11 days on TDO, ~190 MB/day,
+  kept 365 days), which filled the 30 GB disk and made reports count millions of rows. The
+  merchant needs 6 months to a year of reports, so deleting views after 30 days was rejected;
+  the disk will be enlarged to 60 GB.
+- Also found: every storefront `GET /api/wishlist` (about 3 per second on TDO, ~45% from
+  Googlebot/Bingbot) took a store-wide database lock (`pg_advisory_xact_lock`), so all page
+  loads of a store waited in one line even though almost all only read; and every page a
+  signed-in customer opened sent a Shopify metafield write and read the list again.
+- Backend / database (new tables `ProductViewDay`, `VariantViewDay`; migration
+  `20261218120000_product_view_days`, applied automatically when the container starts):
+  - Views are added up in memory and written every 10 seconds as daily totals: one row per
+    store per day (kept 1,100 days) and one per variant per day (kept 180 days). A restart
+    loses at most the last ~10 seconds of views. A store's data policy ("Shopper activity")
+    shortens both.
+  - The scheduled jobs process moves the old VIEW rows into the daily totals, one hour of one
+    store per statement (delete + add in one statement, so nothing is lost or counted twice),
+    ~15 seconds per 30-second cycle, oldest first; rows older than 180 days go into the store
+    total only. Then, once a day, expired daily totals are deleted.
+  - Bots get `{ counted: false }` from `/api/activity` and an empty list from `/api/wishlist`
+    before the store sign-in check, with no database work.
+  - Wishlist page loads read without the lock; only an actual guest-to-account merge locks.
+  - The customer metafield is written on page loads only when the saved list differs from the
+    last accepted write (re-checked every 6 hours); saves/removals always write it.
+  - Shop deletion also deletes both daily tables (per-variant rows in batches of 1,000).
+- Admin frontend: Reports and Dashboard read views from the daily totals (plus old rows not yet
+  moved, so numbers stay right during the move). A day's views count in the period in which
+  that UTC day begins, so an N-day period counts N days and periods next to each other never
+  share a day; the chart shows every day it draws, including the first partial one. For
+  periods longer than 180 days, Products and Collections say from which date per-product
+  views count; totals at the top cover the whole period. The Product views explanation now
+  says bots are not counted and views are whole UTC days.
+- Storefront / customer-account extension: no change in this entry (the `experience.js` bot
+  skip from earlier today still needs `shopify app deploy`). The server-side bot answers cover
+  the same requests without an extension release.
+- Workflows: disk inspection prints `raw_views_left`, daily-total row counts and 30-day views;
+  disk cleanup has an optional `compact_analytics` checkbox that rewrites `Analytics` (VACUUM
+  FULL) once no old views remain, to give its ~2 GB back to the disk. It holds a lock that
+  blocks saves and reports while it runs (usually under a minute): run it at a quiet hour.
+- Files: `prisma/schema.prisma`, `prisma/migrations/20261218120000_product_view_days/migration.sql`,
+  `app/utils/product-views.js` (new), `app/utils/bots.js` (new), `app/routes/api.activity.jsx`,
+  `app/routes/api.wishlist.jsx`, `app/utils/wishlist-store.server.js`,
+  `app/utils/wishlist-actions.server.js`, `app/utils/reports.js`, `app/utils/dashboard.server.js`,
+  `app/utils/privacy.server.js`, `app/utils/retention.server.js` (comment),
+  `app/routes/app.reports.jsx`, `app/routes/app.collection-reports.jsx`,
+  `scripts/scheduled-jobs.mjs`, `.github/workflows/inspect-server-disk.yml`,
+  `.github/workflows/cleanup-server-disk.yml`; tests `tests/product-views.test.mjs` (new),
+  `tests/reports.test.mjs`, `tests/experience-routes.test.mjs`, `tests/review-fixes.test.mjs`,
+  `tests/shop-uninstall.test.mjs`, `tests/admin-download-routes.test.mjs`.
+- Checks run: `npm test` 833 tests, 832 pass, 1 skipped (pre-existing), 0 fail; the new tests
+  were checked to fail with the old wishlist lock, the old metafield write and a wrong view
+  total. ESLint on changed files clean; `npm run build` succeeded; `prisma validate` and
+  `scripts/check-admin-schema.mjs` passed. On a throwaway local PostgreSQL 18.4 (not
+  production): every migration applied; moving 85 old views gave the right UTC days and
+  per-variant/store totals with none lost; buffered writes added to existing rows; Reports
+  totals, chart, product views, year view and "before" agreed; cleanup, the shop-deletion
+  batch delete, the inspection query and VACUUM FULL through Prisma (with `lock_timeout` on
+  the same connection) worked. 400,000 synthetic views moved in 6.5 s (about 16 s per million
+  locally); a 30-day Reports load with 2,000 products took 0.33 s.
+- Not verified: production timings (the EC2 disk is slower than a laptop); real view volume
+  after bots stopped counting; the exact space `VariantViewDay` will use (depends on how many
+  different variants real shoppers view per day); the compaction step on production.
+- Limitations: views counted before 90d0c0d (2026-12-18 ~11:51 UTC) include bot traffic and are
+  moved as they are, so periods covering 2026-12-07 to 2026-12-18 show higher views than later
+  ones. Per-product views older than 180 days are not kept.

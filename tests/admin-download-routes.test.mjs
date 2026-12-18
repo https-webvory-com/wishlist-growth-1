@@ -70,7 +70,7 @@ test("resource routing preserves real report-loader CSV and Excel responses thro
   const route = await load("app/routes/app.reports.jsx", {
     "react-router": { Form() {}, Link() {}, useLoaderData() {} }, "../styles/analytics.css?url": { default: "analytics.css" },
     [path.join(root, "app/shopify.server.js")]: { authenticate: { admin: async () => ({ session: { shop: "fixture.myshopify.com" } }) } },
-    [path.join(root, "app/db.server.js")]: { default: { analytics: { groupBy: async () => [], findMany: async () => [] }, wishlistItem: { groupBy: async () => [], findMany: async () => [] } } },
+    [path.join(root, "app/db.server.js")]: { default: { analytics: { groupBy: async () => [], findMany: async () => [] }, wishlistItem: { groupBy: async () => [], findMany: async () => [] }, productViewDay: { findMany: async () => [], aggregate: async () => ({ _sum: { views: 0 } }) }, variantViewDay: { groupBy: async () => [] } } },
   }, { Buffer }, { transform: (source, filename) => filename.endsWith("app.reports.jsx") ? source.slice(0, source.indexOf("export default function")) : source });
   const module = await load("app/routes/app.reports.download.jsx", { [path.join(root, "app/routes/app.reports.jsx")]: { loader: route.loader } });
   const serve = handler("reports", module, route.loader);

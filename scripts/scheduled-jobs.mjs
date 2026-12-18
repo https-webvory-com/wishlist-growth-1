@@ -2,11 +2,12 @@ import { PrismaClient } from "@prisma/client";
 import { setTimeout as delay } from "node:timers/promises";
 import { roadmapAllShops, roadmapShopFilter } from "../app/utils/launch-mode.js";
 import { encryptSavedKeys } from "../app/utils/settings-secrets.server.js";
+import { convertRawViews, pruneViewDays } from "../app/utils/product-views.js";
 const db = new PrismaClient();
 const base = process.env.INTERNAL_APP_URL;
 const secret = process.env.RECOVERY_CRON_SECRET;
 if (!base || !secret || secret.length < 32) throw new Error("Internal scheduler configuration is missing.");
-let stopped = false, offset = 0;
+let stopped = false, offset = 0, viewsPrunedAt = 0;
 const shutdown = new AbortController();
 for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => { stopped = true; shutdown.abort(); });
 while (!stopped) {
@@ -20,6 +21,19 @@ while (!stopped) {
       await db.forecastJob.deleteMany({ where: { requestedAt: { lt: new Date(Date.now() - 7 * 86400000) } } });
       // Email service keys saved before encryption are encrypted a few at a time.
       await encryptSavedKeys(db).catch(error => console.error("Saved key encryption failed:", error?.message || error));
+      // Product views recorded one row each (before 2026-12-18) move into the daily totals, about
+      // 15 seconds of work per cycle until none are left; then this finds nothing. Once a day,
+      // daily totals past their keeping period (or a store's data policy) are deleted.
+      try {
+        const installed = await db.session.findMany({ where: { isOnline: false }, distinct: ["shop"], select: { shop: true } });
+        const moved = await convertRawViews(db, installed.map(row => row.shop), { budgetMs: 15000 });
+        if (moved) console.log(`Moved ${moved} product views into daily totals.`);
+        if (Date.now() - viewsPrunedAt > 86400000) {
+          const policies = await db.dataPolicy.findMany({ where: { enabled: true }, select: { shop: true, activityDays: true } });
+          await pruneViewDays(db, new Date(), policies);
+          viewsPrunedAt = Date.now();
+        }
+      } catch (error) { console.error("Product view upkeep failed; it will retry:", error?.code || error?.message); }
       const enabledShops = roadmapShopFilter(process.env);
       const allShops = roadmapAllShops(process.env);
       const [recovery, reports, retention, alerts, audiences, campaignStops, rollbackCampaigns, digests, stockAlerts, uninstalled, gone] = await Promise.all([

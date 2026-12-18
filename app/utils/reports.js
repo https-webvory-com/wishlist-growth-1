@@ -1,5 +1,6 @@
 /* global BigInt */
 import { summarizeCohorts, cohortRows } from "./cohorts.js";
+import { storeViews, storeViewsByDay, variantViews, variantViewsKeptFrom, viewDayRange, utcDay } from "./product-views.js";
 export function reportWindow(params, now = new Date()) {
   const raw = params.get("days") || "30";
   if (!/^(7|30|90|365)$/.test(raw)) throw new Response("Choose 7, 30, 90 or 365 days", { status: 400 });
@@ -116,11 +117,20 @@ async function loadSnapshots(db, shop, stockGroups) {
 // store hundreds of thousands of rows per visit, which exhausted the server and database.
 // Headline totals are counted per event type; product rows cover the most-saved and most-bought
 // variants only; shopper rows come from saves, carts and orders (not views), one per wishlist.
+// Product views come from the daily totals (app/utils/product-views.js); Analytics VIEW rows
+// still waiting to be moved there are counted too, so totals stay right while that runs.
 // The queries run one after another so one Reports visit holds one database connection.
-export async function loadReports(db, shop, window) {
+export async function loadReports(db, shop, window, now = new Date()) {
   const where = { shop, createdAt: { gte: window.from, lte: window.to } };
   const sums = { _count: { _all: true, netRevenue: true }, _sum: { revenue: true, netRevenue: true, refundedRevenue: true } };
+  const viewRange = viewDayRange(window.from, window.to);
   const eventTotals = await db.analytics.groupBy({ by: ["eventType"], where, _count: { _all: true } });
+  // Views per day for the chart (every day it shows, the first one included); the headline
+  // total counts the days of the period (see viewDayRange).
+  const dailyViews = await storeViewsByDay(db, shop, { gte: utcDay(window.from), lte: viewRange.lte });
+  let viewTotal = 0;
+  for (const [day, views] of dailyViews) if (new Date(day) >= viewRange.gte) viewTotal += views;
+  eventTotals.push({ eventType: "VIEW", _count: { _all: viewTotal } });
   const mostSaved = await topVariants(db, where, "ADD", PRODUCT_LIMIT);
   const mostBought = await topVariants(db, where, "PURCHASE", PURCHASED_LIMIT);
   const productsTruncated = mostSaved.length > PRODUCT_LIMIT || mostBought.length > PURCHASED_LIMIT;
@@ -129,6 +139,12 @@ export async function loadReports(db, shop, window) {
   for (let start = 0; start < variantIds.length; start += ID_BATCH) {
     events.push(...await db.analytics.groupBy({ by: ["eventType", "productId", "variantId", "currency"], where: { ...where, variantId: { in: variantIds.slice(start, start + ID_BATCH) } }, ...sums }));
   }
+  // Every listed variant was saved or bought in the period, so its product ID is known.
+  const productOf = new Map(events.map(row => [row.variantId, row.productId]));
+  for (const [variantId, views] of await variantViews(db, shop, variantIds, viewRange)) {
+    if (views) events.push({ eventType: "VIEW", productId: productOf.get(variantId) ?? null, variantId, currency: null, _count: { _all: views }, _sum: {} });
+  }
+  const viewsKeptFrom = variantViewsKeptFrom(now);
   const customerEvents = await db.analytics.groupBy({ by: ["eventType", "wishlistId", "currency"], where: { ...where, wishlistId: { not: null }, eventType: { in: ["ADD", "ADD_TO_CART", "PURCHASE"] } }, ...sums });
   // A store with a large catalog can have tens of thousands of saved variants; the restock list
   // keeps the most-saved ones (the database sorts and limits), and says so when it stops.
@@ -137,9 +153,9 @@ export async function loadReports(db, shop, window) {
   const stockGroups = savedVariants.slice(0, STOCK_LIMIT);
   // Shopper journey and the daily chart read shopper actions only. Product views carry no
   // wishlist, so they never change the journey, yet millions of them used to fill the
-  // 20,000-event limit and hide both. Views per day are counted by the database instead.
+  // 20,000-event limit and hide both.
   const cohortEvents = await db.analytics.findMany({ where: { ...where, eventType: { in: JOURNEY_EVENTS } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 20001, select: { wishlistId: true, variantId: true, eventType: true, createdAt: true, netRevenue: true } });
-  const viewsByDay = await loadViewsByDay(db, shop, window);
+  const viewsByDay = mergeCounts(dailyViews, await loadRawViewsByDay(db, shop, window));
   const snapshots = await loadSnapshots(db, shop, stockGroups);
   // Aggregate inventory across holders rather than loading every customer's saved item.
   const snapshotByVariant = new Map(snapshots.map(row => [row.variantId, row]));
@@ -156,11 +172,19 @@ export async function loadReports(db, shop, window) {
   return {
     ...summarizeReports(events, stock, window.days, customerEvents, eventTotals), days: window.days, asOf: window.to.toISOString(),
     stockTruncated, stockLimit: STOCK_LIMIT, productsTruncated, productLimit: PRODUCT_LIMIT,
+    // Set when the period starts before the first day product views per variant are kept.
+    productViewsFrom: window.from < viewsKeptFrom ? viewsKeptFrom.toISOString() : null,
     cohorts: summarizeCohorts(cohortEvents.slice(0, 20000), window, truncated),
     // Display-only extras for the Reports screen; exports do not use them.
     catalog: reportCatalog(snapshots),
     trend: truncated ? null : dailyTrend(cohortEvents, window, viewsByDay),
   };
+}
+
+function mergeCounts(...maps) {
+  const merged = new Map();
+  for (const map of maps) for (const [key, value] of map || []) merged.set(key, (merged.get(key) || 0) + value);
+  return merged;
 }
 
 // What the Reports screen receives: every shopper group keeps its full count, but only its top
@@ -207,9 +231,10 @@ export function dailyTrend(events, window, viewsByDay = null) {
 }
 
 const JOURNEY_EVENTS = ["ADD", "ADD_TO_CART", "PURCHASE", "REMOVE"];
-// Product views per UTC day, counted by Postgres (createdAt is stored in UTC). If the query
-// cannot run, the chart simply shows no views rather than failing the page.
-async function loadViewsByDay(db, shop, window) {
+// Views per UTC day from Analytics VIEW rows not yet moved into the daily totals (createdAt
+// is stored in UTC). Once they are all moved this finds nothing. If the query cannot run,
+// the chart shows the daily totals only rather than failing the page.
+async function loadRawViewsByDay(db, shop, window) {
   if (typeof db.$queryRaw !== "function") return null;
   try {
     const rows = await db.$queryRaw`SELECT to_char("createdAt", 'YYYY-MM-DD') AS day, COUNT(*)::int AS views FROM "Analytics" WHERE "shop" = ${shop} AND "eventType" = 'VIEW' AND "createdAt" >= ${window.from} AND "createdAt" <= ${window.to} GROUP BY 1`;
@@ -223,9 +248,11 @@ async function loadViewsByDay(db, shop, window) {
 // Event totals for the period of the same length just before this one, for "vs before".
 export async function previousTotals(db, shop, window) {
   const length = window.to.getTime() - window.from.getTime();
-  const rows = await db.analytics.groupBy({ by: ["eventType"], where: { shop, createdAt: { gte: new Date(window.from.getTime() - length), lt: window.from } }, _count: { _all: true } });
+  const from = new Date(window.from.getTime() - length);
+  const rows = await db.analytics.groupBy({ by: ["eventType"], where: { shop, createdAt: { gte: from, lt: window.from } }, _count: { _all: true } });
   const totals = { VIEW: 0, ADD: 0, ADD_TO_CART: 0, PURCHASE: 0 };
   for (const row of rows) if (Object.hasOwn(totals, row.eventType)) totals[row.eventType] = row._count._all;
+  totals.VIEW += await storeViews(db, shop, viewDayRange(from, window.from, true));
   return totals;
 }
 

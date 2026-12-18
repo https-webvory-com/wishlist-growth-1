@@ -5,6 +5,16 @@ import ts from "typescript";
 import { load, root } from "./helpers/modules.mjs";
 import { csv, dailyTrend, loadReports, previousTotals, reportRows, reportWindow, screenReport, summarizeReports } from "../app/utils/reports.js";
 
+// Daily product-view tables (app/utils/product-views.js); empty unless a test gives rows.
+const withViews = (db, { days = [], variants = [] } = {}) => ({
+  productViewDay: {
+    findMany: async () => days,
+    aggregate: async () => ({ _sum: { views: days.reduce((sum, row) => sum + row.views, 0) } }),
+  },
+  variantViewDay: { groupBy: async () => variants },
+  ...db,
+});
+
 test("report period boundaries are deterministic and invalid windows are rejected", () => {
   const now = new Date("2026-10-27T12:00:00Z");
   const window = reportWindow(new URLSearchParams("days=7"), now);
@@ -86,7 +96,7 @@ test("report queries isolate every source by shop and apply event dates", async 
   const capture = result => async query => { calls.push(query); return result; };
   const db = { analytics: { groupBy: capture([]), findMany: capture([]) }, wishlistItem: { groupBy: capture([{ productId: "p", variantId: "v", _count: { _all: 1 }, _max: { id: "item-1" } }]), findMany: capture([]) } };
   const window = reportWindow(new URLSearchParams());
-  await loadReports(db, "a.myshopify.com", window);
+  await loadReports(withViews(db), "a.myshopify.com", window);
   // Totals per event type, most-saved and most-bought variants, shoppers, saved stock, cohorts, snapshots.
   for (const index of [0, 1, 2, 3, 5]) { assert.equal(calls[index].where.shop, "a.myshopify.com"); assert.equal(calls[index].where.createdAt.gte, window.from); assert.equal(calls[index].where.createdAt.lte, window.to); }
   assert.deepEqual(calls[0].by, ["eventType"]);
@@ -116,7 +126,7 @@ test("product rows cover only the most-saved and most-bought variants, while tot
     },
     wishlistItem: { groupBy: async () => [], findMany: async () => [] },
   };
-  const report = await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams()));
+  const report = await loadReports(withViews(db), "a.myshopify.com", reportWindow(new URLSearchParams()));
   assert.equal(report.totals.VIEW, 900000);
   assert.equal(report.totals.ADD, 5000);
   assert.equal(report.products.length, 2001);
@@ -147,7 +157,7 @@ test("reports never group events by customer and product together, and run queri
   let open = 0, maxOpen = 0;
   const track = result => async query => { open++; maxOpen = Math.max(maxOpen, open); await new Promise(resolve => setTimeout(resolve, 1)); open--; if (query.by) groupings.push(query.by); return result; };
   const db = { analytics: { groupBy: track([]), findMany: track([]) }, wishlistItem: { groupBy: track([]), findMany: track([]) } };
-  await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams("days=365")));
+  await loadReports(withViews(db), "a.myshopify.com", reportWindow(new URLSearchParams("days=365")));
   assert.equal(maxOpen, 1);
   for (const by of groupings) assert.ok(!(by.includes("wishlistId") && by.includes("variantId")), `grouping ${by} creates one row per customer per product`);
 });
@@ -174,14 +184,14 @@ test("reports read one product snapshot per saved variant, in batches, never eve
   const batches = [];
   const groups = Array.from({ length: 1201 }, (_, index) => ({ productId: "p", variantId: `v${index}`, _count: { _all: 2 }, _max: { id: `item-${index}` } }));
   const db = { analytics: { groupBy: async () => [], findMany: async () => [] }, wishlistItem: { groupBy: async () => groups, findMany: async query => { batches.push(query.where.id.in.length); return []; } } };
-  const report = await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams()));
+  const report = await loadReports(withViews(db), "a.myshopify.com", reportWindow(new URLSearchParams()));
   assert.deepEqual(batches, [500, 500, 201]);
   assert.equal(report.inventory.length, 1201);
 });
 
 test("oversized cohort scans cannot export misleading partial counts", async () => {
   const db = { analytics: { groupBy: async () => [], findMany: async () => Array.from({ length: 20001 }, () => ({})) }, wishlistItem: { groupBy: async () => [], findMany: async () => [] } };
-  const report = await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams()));
+  const report = await loadReports(withViews(db), "a.myshopify.com", reportWindow(new URLSearchParams()));
   assert.equal(report.cohorts.available, false);
   assert.throws(() => reportRows(report, "cohorts"), error => error.status === 409);
   assert.equal(reportRows(report, "products").length, 1);
@@ -191,7 +201,7 @@ test("cohort download route authenticates, fixes the cutoff and protects CSV and
   let oversized = false, denied = false, authenticated = 0;
   class FixedDate extends Date { constructor(...args) { super(...(args.length ? args : ["2026-11-30T13:00:00Z"])); } }
   const queries = [];
-  const db = { analytics: { groupBy: async () => [], findMany: async query => {
+  const db = { ...withViews({}), analytics: { groupBy: async () => [], findMany: async query => {
     queries.push(query); return oversized ? Array.from({ length: 20001 }, () => ({})) : [{ wishlistId: "fixture-owner", variantId: "11", eventType: "ADD", createdAt: "2026-11-02T12:00:00Z" }];
   } }, wishlistItem: { groupBy: async () => [], findMany: async () => [] } };
   const api = await load("app/routes/app.reports.jsx", {
@@ -220,7 +230,7 @@ test("reports treat stock of 0 as sold out only when the variant can no longer b
       findMany: async () => [snapshot("sold", 0, false), snapshot("untracked", 0, true), snapshot("low", 1, true), { variantId: "unknown", lastInventoryCount: null, variantItem: { product_title: "Dress unknown", variant_title: "Default Title" } }],
     },
   };
-  const report = await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams("days=7")));
+  const report = await loadReports(withViews(db), "a.myshopify.com", reportWindow(new URLSearchParams("days=7")));
   const status = Object.fromEntries(report.inventory.map(row => [row.variantId, [row.restockReview, row.inventory, row.outOfStock]]));
   assert.deepEqual(status.sold, ["Review restocking", 0, true]);
   assert.deepEqual(status.untracked, ["Check inventory", null, false]);
@@ -244,7 +254,7 @@ test("reports build a daily chart from loaded events and compare with the period
     { date: "2026-11-03", views: 0, saves: 0, carts: 0, orders: 1 },
   ]);
   let query;
-  const totals = await previousTotals({ analytics: { groupBy: async input => { query = input; return [{ eventType: "ADD", _count: { _all: 4 } }, { eventType: "REMOVE", _count: { _all: 9 } }]; } } }, "a.myshopify.com", window);
+  const totals = await previousTotals(withViews({ analytics: { groupBy: async input => { query = input; return [{ eventType: "ADD", _count: { _all: 4 } }, { eventType: "REMOVE", _count: { _all: 9 } }]; } } }), "a.myshopify.com", window);
   assert.deepEqual(totals, { VIEW: 0, ADD: 4, ADD_TO_CART: 0, PURCHASE: 0 });
   assert.equal(query.where.shop, "a.myshopify.com");
   assert.equal(query.where.createdAt.gte.toISOString(), "2026-10-30T12:00:00.000Z");
@@ -253,7 +263,7 @@ test("reports build a daily chart from loaded events and compare with the period
 
 test("oversized periods hide the daily chart instead of drawing a partial one", async () => {
   const db = { analytics: { groupBy: async () => [], findMany: async () => Array.from({ length: 20001 }, () => ({ eventType: "ADD", createdAt: "2026-11-02T00:00:00Z" })) }, wishlistItem: { groupBy: async () => [], findMany: async () => [] } };
-  const report = await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams()));
+  const report = await loadReports(withViews(db), "a.myshopify.com", reportWindow(new URLSearchParams()));
   assert.equal(report.trend, null);
 });
 
@@ -261,12 +271,12 @@ test("restock list keeps the most-saved variants on a large catalog and says whe
   let stockQuery;
   const groups = Array.from({ length: 5001 }, (_, index) => ({ productId: "p", variantId: `v${index}`, _count: { _all: 1 }, _max: { id: `item-${index}` } }));
   const db = { analytics: { groupBy: async () => [], findMany: async () => [] }, wishlistItem: { groupBy: async query => { stockQuery = query; return groups.slice(0, query.take); }, findMany: async query => query.where.id.in.map(() => ({})) } };
-  const report = await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams()));
+  const report = await loadReports(withViews(db), "a.myshopify.com", reportWindow(new URLSearchParams()));
   assert.equal(stockQuery.take, 5001);
   assert.equal(JSON.stringify(stockQuery.orderBy), JSON.stringify([{ _count: { variantId: "desc" } }, { variantId: "asc" }]));
   assert.equal(report.inventory.length, 5000);
   assert.equal(report.stockTruncated, true);
-  const small = await loadReports({ ...db, wishlistItem: { ...db.wishlistItem, groupBy: async () => groups.slice(0, 3) } }, "a.myshopify.com", reportWindow(new URLSearchParams()));
+  const small = await loadReports(withViews({ ...db, wishlistItem: { ...db.wishlistItem, groupBy: async () => groups.slice(0, 3) } }), "a.myshopify.com", reportWindow(new URLSearchParams()));
   assert.equal(small.stockTruncated, false);
 });
 
@@ -277,14 +287,14 @@ test("journey and daily chart read shopper actions only; views per day come from
     wishlistItem: { groupBy: async () => [], findMany: async () => [] },
   };
   const today = new Date().toISOString().slice(0, 10);
-  const report = await loadReports({ ...base, $queryRaw: async () => { rawCalls++; return [{ day: today, views: 1234 }]; } }, "a.myshopify.com", reportWindow(new URLSearchParams("days=7")));
+  const report = await loadReports(withViews({ ...base, $queryRaw: async () => { rawCalls++; return [{ day: today, views: 1234 }]; } }), "a.myshopify.com", reportWindow(new URLSearchParams("days=7")));
   assert.deepEqual(JSON.parse(JSON.stringify(journeyQuery.where.eventType)), { in: ["ADD", "ADD_TO_CART", "PURCHASE", "REMOVE"] });
   assert.equal(rawCalls, 1);
   assert.equal(report.trend.days.find(day => day.date === today).views, 1234);
   assert.equal(report.trend.days.reduce((sum, day) => sum + day.saves, 0), 1);
   // A failing view count leaves the chart without views instead of failing Reports.
   const quiet = console.error; console.error = () => {};
-  const fallback = await loadReports({ ...base, $queryRaw: async () => { throw new Error("no to_char"); } }, "a.myshopify.com", reportWindow(new URLSearchParams("days=7")));
+  const fallback = await loadReports(withViews({ ...base, $queryRaw: async () => { throw new Error("no to_char"); } }), "a.myshopify.com", reportWindow(new URLSearchParams("days=7")));
   console.error = quiet;
   assert.equal(fallback.trend.days.reduce((sum, day) => sum + day.views, 0), 0);
 });

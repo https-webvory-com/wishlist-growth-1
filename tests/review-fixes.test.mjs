@@ -125,12 +125,15 @@ test("shop redaction removes analytics before wishlists and sessions last", asyn
   tx.adConnection.findUnique = async () => null;
   tx.adCampaignDraft = { deleteMany: async input => { assert.equal(input.where.shop, "a.myshopify.com"); } };
   tx.adOAuthAttempt = { deleteMany: async input => { assert.equal(input.where.shop, "a.myshopify.com"); } };
-  for (const name of ["notificationHistory", "orderReconciliation", "teamMember", "dataPolicy", "auditEntry", "reportSchedule", "giftOrder", "recoveryOffer", "pushSubscription", "channelDispatch", "headlessNonce", "affiliatePayout", "creator", "campaign", "analytics", "wishlist", "dataRequest", "plan", "wishlistPage", "settings", "customization", "uninstalledShop", "session"]) tx[name] = { deleteMany: async input => calls.push([name, input]) };
+  for (const name of ["notificationHistory", "orderReconciliation", "teamMember", "dataPolicy", "auditEntry", "reportSchedule", "giftOrder", "recoveryOffer", "pushSubscription", "channelDispatch", "headlessNonce", "affiliatePayout", "creator", "campaign", "analytics", "variantViewDay", "productViewDay", "wishlist", "dataRequest", "plan", "wishlistPage", "settings", "customization", "uninstalledShop", "session"]) tx[name] = { deleteMany: async input => calls.push([name, input]) };
   tx.analytics.findMany = async ({ where, take }) => { assert.equal(where.shop, "a.myshopify.com"); assert.ok(take <= 1000); return [{ id: "a1" }]; };
   tx.wishlist.findMany = async ({ where }) => { assert.equal(where.shop, "a.myshopify.com"); return [{ id: "w1" }]; };
+  tx.variantViewDay.findMany = async ({ where, take }) => { assert.equal(where.shop, "a.myshopify.com"); assert.ok(take <= 1000); return []; };
   const api = await load("app/utils/privacy.server.js", { [path.join(root, "app/db.server.js")]: { default: { $transaction: operation => operation(tx) } } });
   await api.redactShop("a.myshopify.com");
   assert.ok(calls.findIndex(([name]) => name === "analytics") < calls.findIndex(([name]) => name === "wishlist"));
+  // The store's daily product-view totals go too.
+  for (const name of ["variantViewDay", "productViewDay"]) assert.equal(calls.find(([table]) => table === name)?.[1].where.shop, "a.myshopify.com");
   assert.equal(calls.at(-1)[0], "session");
   assert.deepEqual(Array.from(calls[0][1].where.eventId.in), ["event-a"]);
 });

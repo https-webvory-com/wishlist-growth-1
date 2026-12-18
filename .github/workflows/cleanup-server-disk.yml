@@ -8,6 +8,12 @@ name: Clean server disk (safe items only)
 # It never touches the Postgres database, the Redis volume (the filter app's data and
 # backups), running containers or the deployment lock file. Afterwards it restarts the
 # Wishlist container so its database connections start fresh, and prints sizes only.
+#
+# Optional "compact_analytics": after product views were moved out of the Analytics table
+# (2026-12-18), Postgres keeps the emptied space inside that table's file. This rewrites the
+# table without it (VACUUM FULL) and gives the space back to the disk. It runs only when no
+# old view rows are left, waits at most 10 seconds for its lock, and blocks saves and reports
+# while it runs (usually under a minute): choose a quiet hour. No rows are deleted.
 
 on:
   workflow_dispatch:
@@ -20,6 +26,11 @@ on:
         options:
           - "do not run"
           - "CLEAN"
+      compact_analytics:
+        description: "Also compact the Analytics table (only after old views are moved; quiet hour)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -71,6 +82,32 @@ jobs:
             section "Postgres"
             if command -v pg_isready >/dev/null; then pg_isready -h 127.0.0.1 || sudo -n systemctl restart postgresql; pg_isready -h 127.0.0.1; fi
             sudo -n systemctl is-active postgresql
+
+            section "Compact the Analytics table (optional)"
+            if [ "${{ github.event.inputs.compact_analytics }}" = "true" ]; then
+              docker exec -i wishlist-growth node --input-type=module - <<'JS' 2>&1 | tail -10
+            import pkg from "@prisma/client";
+            // One connection, so the lock wait limit applies to the VACUUM itself.
+            const url = new URL(process.env.DATABASE_URL);
+            url.searchParams.set("connection_limit", "1");
+            const db = new pkg.PrismaClient({ datasourceUrl: url.toString() });
+            const size = async () => (await db.$queryRawUnsafe(`SELECT pg_size_pretty(pg_total_relation_size('"Analytics"')) AS size`))[0].size;
+            try {
+              const left = Number((await db.$queryRawUnsafe(`SELECT COUNT(*) AS n FROM "Analytics" WHERE "eventType" = 'VIEW'`))[0].n);
+              if (left > 0) console.log(`Skipped: ${left} old view rows are still being moved. Run again later.`);
+              else {
+                console.log("Analytics before:", await size());
+                await db.$executeRawUnsafe(`SET lock_timeout = '10s'`);
+                await db.$executeRawUnsafe(`VACUUM (FULL, ANALYZE) "Analytics"`);
+                console.log("Analytics after:", await size());
+              }
+            } catch (error) { console.log("Compaction not done:", error.code || error.name, "(nothing was lost; try again at a quieter time)"); }
+            await db.$disconnect();
+            JS
+              df -h /
+            else
+              echo "Not requested."
+            fi
 
             section "Restart Wishlist container"
             docker restart wishlist-growth

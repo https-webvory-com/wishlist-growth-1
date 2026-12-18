@@ -80,6 +80,8 @@ test("shop redaction deletes a large store in batches, each in its own short tra
     notificationHistory: rows(1500, i => ({ id: `n${i}`, eventId: `e${i}`, customerId: "42" })).concat([{ id: "keep", eventId: "other-event", customerId: "42" }]),
     analytics: rows(2500, i => ({ id: `a${i}`, shop: SHOP })).concat([{ id: "other", shop: "b.myshopify.com" }]),
     wishlist: rows(450, i => ({ id: `w${i}`, shop: SHOP })),
+    variantViewDay: rows(2300, i => ({ shop: SHOP, variantId: `v${i % 400}`, day: new Date(Date.UTC(2026, 10, 1 + Math.floor(i / 400))) })).concat([{ shop: "b.myshopify.com", variantId: "v1", day: new Date(Date.UTC(2026, 10, 1)) }]),
+    productViewDay: [{ shop: SHOP, day: new Date(Date.UTC(2026, 10, 1)), views: 9 }, { shop: "b.myshopify.com", day: new Date(Date.UTC(2026, 10, 1)), views: 3 }],
     session: [{ id: "s", shop: SHOP }], uninstalledShop: [{ shop: SHOP }],
   });
   const api = await load("app/utils/privacy.server.js", { [dbPath]: { default: db } });
@@ -87,11 +89,14 @@ test("shop redaction deletes a large store in batches, each in its own short tra
   assert.equal(state.wishlistEvent.length, 0);
   assert.deepEqual(state.notificationHistory.map(row => row.id), ["keep"]);
   assert.deepEqual(state.analytics.map(row => row.id), ["other"]);
+  assert.deepEqual(state.variantViewDay.map(row => row.shop), ["b.myshopify.com"]);
+  assert.deepEqual(state.productViewDay.map(row => row.shop), ["b.myshopify.com"]);
   assert.equal(state.wishlist.length + state.session.length + state.uninstalledShop.length, 0);
   // Every transaction is bounded, and no single delete removes more than one batch of the big tables.
   assert.ok(calls.transactions.length >= 9);
   assert.ok(calls.transactions.every(options => options?.timeout <= 60000));
   assert.ok(calls.deletes.filter(([name]) => name === "analytics").every(([, count]) => count <= 1000));
+  assert.ok(calls.deletes.filter(([name]) => name === "variantViewDay").every(([, count]) => count <= 1000));
   assert.ok(calls.deletes.filter(([name]) => name === "wishlist").every(([, count]) => count <= 200));
   assert.equal(calls.deletes.at(-1)[0], "session");
   // Safe to run again.

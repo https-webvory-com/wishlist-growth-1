@@ -119,6 +119,12 @@ jobs:
               console.log("saved items per shop", JSON.stringify(plain(items)));
               const tables = await db.$queryRawUnsafe(`SELECT relname AS table, pg_size_pretty(pg_total_relation_size(relid)) AS size FROM pg_catalog.pg_statio_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 8`);
               console.log("largest tables", JSON.stringify(tables));
+              // Product views moved to daily totals on 2026-12-18; old one-row-per-view records are
+              // moved by the scheduled jobs. raw_views_left reaching 0 means that move is done.
+              const views = await db.$queryRawUnsafe(`SELECT (SELECT COUNT(*) FROM "Analytics" WHERE "eventType" = 'VIEW') AS raw_views_left,
+                (SELECT COUNT(*) FROM "ProductViewDay") AS store_view_days, (SELECT COUNT(*) FROM "VariantViewDay") AS variant_view_days,
+                (SELECT COALESCE(SUM(views), 0) FROM "ProductViewDay" WHERE day >= CURRENT_DATE - 30) AS views_30d`).catch(error => [{ error: error.code || error.name }]);
+              console.log("product views", JSON.stringify(plain(views)));
             } catch (error) { console.log("data size check failed:", error.code || error.name); }
             await db.$disconnect();
             JS

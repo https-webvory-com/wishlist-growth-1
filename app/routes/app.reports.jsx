@@ -55,7 +55,7 @@ export default function Reports() {
   const cutoff = report.asOf ? `${rangeDate(report.asOf.slice(0, 10), true)}, ${report.asOf.slice(11, 16)} UTC` : null;
 
   const kpis = [
-    { key: "views", tone: "views", icon: "eye", label: "Product views", value: totals.VIEW || 0, previous: previous?.VIEW, explain: "How many times shoppers looked at a product page while the wishlist app was on your store." },
+    { key: "views", tone: "views", icon: "eye", label: "Product views", value: totals.VIEW || 0, previous: previous?.VIEW, explain: "How many times shoppers opened a product page (once per product per visit) while the wishlist app was on your store. Search engines and other bots are not counted. Views are counted in whole days (UTC)." },
     { key: "saves", tone: "saves", icon: "heart", label: "Saved to wishlist", value: totals.ADD || 0, previous: previous?.ADD, explain: "Every time a shopper tapped the wishlist button to save a product." },
     { key: "carts", tone: "carts", icon: "cart", label: "Added to cart", value: totals.ADD_TO_CART || 0, previous: previous?.ADD_TO_CART, explain: "Saved products a shopper added to the cart from the wishlist page. Adding the same product from its product page is not counted here." },
     { key: "orders", tone: "orders", icon: "bag", label: "Purchases", value: totals.PURCHASE || 0, previous: previous?.PURCHASE, explain: "Orders containing a product the shopper added to the cart from their wishlist page. Buying a saved product another way is not counted here." },
@@ -138,7 +138,7 @@ export default function Reports() {
             {report.cohorts && <JourneyCard cohorts={report.cohorts} downloadUrl={downloadUrl} />}
           </>}
 
-          {tab === "products" && <ProductsTab products={report.products || []} truncatedAt={report.productsTruncated ? report.productLimit : 0} productFor={productFor} downloadUrl={downloadUrl} />}
+          {tab === "products" && <ProductsTab products={report.products || []} truncatedAt={report.productsTruncated ? report.productLimit : 0} viewsFrom={report.productViewsFrom || null} productFor={productFor} downloadUrl={downloadUrl} />}
           {tab === "customers" && <ShoppersTab customers={report.customers || []} groups={report.customerGroups} total={report.customerTotal} perGroup={report.customersTruncated ? report.shoppersPerGroup : 0} downloadUrl={downloadUrl} />}
           {tab === "inventory" && <RestockTab inventory={report.inventory || []} optionDemand={report.optionDemand || []} unclassified={report.unclassifiedDemand || 0} truncatedAt={report.stockTruncated ? report.stockLimit : 0} productFor={productFor} downloadUrl={downloadUrl} />}
 
@@ -460,7 +460,7 @@ const PRODUCT_COLUMNS = [
   ["conversion", "Saved → bought"],
 ];
 
-function ProductsTab({ products, truncatedAt = 0, productFor, downloadUrl }) {
+function ProductsTab({ products, truncatedAt = 0, viewsFrom = null, productFor, downloadUrl }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("adds");
   const [limit, setLimit] = useState(25);
@@ -510,6 +510,7 @@ function ProductsTab({ products, truncatedAt = 0, productFor, downloadUrl }) {
       </div>
       {!filtered.length && <p className="rp-muted">No product matches “{query}”.</p>}
       {truncatedAt > 0 && <p className="rp-muted">Showing the {formatCount(truncatedAt)} most-saved products and the most-bought ones in this period. Totals at the top count every product; this list and its download do not include less active products.</p>}
+      {viewsFrom && <p className="rp-muted">Views per product are kept for 180 days, so the Views column counts from {rangeDate(viewsFrom.slice(0, 10), true)}. Saves, carts and orders cover the whole period, and the total views at the top do too.</p>}
       {filtered.length > limit && <button type="button" className="rp-more" onClick={() => setLimit(value => value + 25)}>Show {Math.min(25, filtered.length - limit)} more</button>}
     </section>
   </>;
@@ -734,7 +735,7 @@ Sparkline.propTypes = { values: PropTypes.arrayOf(PropTypes.number), color: Prop
 TrendChart.propTypes = { days: PropTypes.arrayOf(PropTypes.object).isRequired };
 Funnel.propTypes = { totals: PropTypes.object.isRequired };
 JourneyCard.propTypes = { cohorts: PropTypes.object.isRequired, downloadUrl: PropTypes.func.isRequired };
-ProductsTab.propTypes = { products: PropTypes.array.isRequired, truncatedAt: PropTypes.number, productFor: PropTypes.func.isRequired, downloadUrl: PropTypes.func.isRequired };
+ProductsTab.propTypes = { products: PropTypes.array.isRequired, truncatedAt: PropTypes.number, viewsFrom: PropTypes.string, productFor: PropTypes.func.isRequired, downloadUrl: PropTypes.func.isRequired };
 ShoppersTab.propTypes = { customers: PropTypes.array.isRequired, groups: PropTypes.object, total: PropTypes.number, perGroup: PropTypes.number, downloadUrl: PropTypes.func.isRequired };
 Donut.propTypes = { segments: PropTypes.array.isRequired, total: PropTypes.number.isRequired, active: PropTypes.string, onPick: PropTypes.func.isRequired };
 RestockTab.propTypes = { inventory: PropTypes.array.isRequired, optionDemand: PropTypes.array.isRequired, unclassified: PropTypes.number.isRequired, truncatedAt: PropTypes.number, productFor: PropTypes.func.isRequired, downloadUrl: PropTypes.func.isRequired };

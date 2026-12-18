@@ -87,6 +87,12 @@ export async function redactShop(shop) {
     if (ids.length) await tx.analytics.deleteMany({ where: { id: { in: ids } } });
     return ids.length;
   });
+  // Product views per variant per day: a large store has many rows, so a batch at a time.
+  await inBatches(async tx => {
+    const rows = await tx.variantViewDay.findMany({ where: { shop }, select: { variantId: true, day: true }, take: BATCH });
+    if (rows.length) await tx.variantViewDay.deleteMany({ where: { shop, OR: rows.map(row => ({ variantId: row.variantId, day: row.day })) } });
+    return rows.length;
+  });
   // Each wishlist also removes its saved items, jobs and lists (cascade), so fewer at a time.
   await inBatches(async tx => {
     const ids = (await tx.wishlist.findMany({ where: { shop }, select: { id: true }, take: WISHLIST_BATCH })).map(row => row.id);
@@ -110,6 +116,8 @@ export async function redactShop(shop) {
     await tx.creator.deleteMany({ where: { shop } });
     // Anything written while the batches ran.
     await tx.analytics.deleteMany({ where: { shop } });
+    await tx.variantViewDay.deleteMany({ where: { shop } });
+    await tx.productViewDay.deleteMany({ where: { shop } });
     await tx.wishlist.deleteMany({ where: { shop } });
     await tx.campaign.deleteMany({ where: { shop } });
     await tx.dataRequest.deleteMany({ where: { shop } });

@@ -14,7 +14,8 @@ export async function applyRetention(shop, client = db, now = new Date()) {
   const policy = await client.dataPolicy.findUnique({ where: { shop } });
   if (!policy?.enabled) return { disabled: true, activity: 0, guests: 0, audit: 0 };
   const cutoff = days => new Date(now.getTime() - days * 86400000);
-  // Never erase ADD/PURCHASE events used for billing and financial attribution.
+  // Never erase ADD/PURCHASE events used for billing and financial attribution. Product views
+  // are daily totals now; pruneViewDays (scheduled jobs) applies this policy to them.
   const activityWhere = { shop, eventType: { in: ["VIEW", "REMOVE", "ADD_TO_CART"] }, createdAt: { lt: cutoff(policy.activityDays) } };
   const guestWhere = { shop, customerId: null, updatedAt: { lt: cutoff(policy.guestDays) }, items: { none: { createdAt: { gte: cutoff(policy.guestDays) } } }, analytics: { none: { createdAt: { gte: cutoff(policy.guestDays) } } } };
   return client.$transaction(async tx => {
