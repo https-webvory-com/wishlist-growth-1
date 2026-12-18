@@ -974,6 +974,39 @@ These entries describe Git changes only. They are not proof of deployment or suc
 feature tests. The workflow adds an entry after it receives a branch push event.
 
 <!-- AUTO_PUSH_HISTORY:START -->
+<!-- push:8d9e936357f9676daadc88c5be450ecbda882c35 -->
+### Push 8d9e936: recorded 2026-12-18T11:33:31.899Z
+
+Branch: **main**. [Pushed commit](https://github.com/https-webvory-com/wishlist-growth-1/commit/8d9e936357f9676daadc88c5be450ecbda882c35).
+
+**Status:** Git changes recorded automatically. Tests, deployment, and live behavior are not verified by this entry.
+
+[Compare changes](https://github.com/https-webvory-com/wishlist-growth-1/compare/06e086a55f135bfba12f46463703d68b3eecb605...8d9e936357f9676daadc88c5be450ecbda882c35).
+
+Comparison starts at the previous recorded push so changes from queued pushes are included.
+
+Commits:
+
+- [8d9e936](https://github.com/https-webvory-com/wishlist-growth-1/commit/8d9e936357f9676daadc88c5be450ecbda882c35) Reports: bound products and shoppers for a large catalog (502 on TDO)
+- [3c2f0cf](https://github.com/https-webvory-com/wishlist-growth-1/commit/3c2f0cf86c97922456a9ccc262c167091f565f62) docs: record 06e086a deploy and live checks \[skip ci\]
+- [c0dc29b](https://github.com/https-webvory-com/wishlist-growth-1/commit/c0dc29b6a46fe66834fad4fe1e743bdfa9028ec8) Disk inspection: summarize Nginx traffic and Redis files; record cleanup and recovery \[skip ci\]
+- [2fe1691](https://github.com/https-webvory-com/wishlist-growth-1/commit/2fe169193883796c9fbe3ac2efec8fe5e8440a48) Cleanup workflow: confirm with a CLEAN dropdown instead of typed text \[skip ci\]
+- [18e920c](https://github.com/https-webvory-com/wishlist-growth-1/commit/18e920cf977390f17eb00bf716c857318a53e3bf) Add confirmed safe server disk cleanup workflow; record disk inspection \[skip ci\]
+- [eca8fba](https://github.com/https-webvory-com/wishlist-growth-1/commit/eca8fba89dda2707ddf473978218bab739a4c1e9) Add read-only server disk inspection workflow; record disk-full deploy failure \[skip ci\]
+- [d292dda](https://github.com/https-webvory-com/wishlist-growth-1/commit/d292dda83d5782ba8917c80c91b2eab5c6f98848) docs: record latest push in project guide
+
+Changed files:
+
+- Added: [.github/workflows/cleanup-server-disk.yml](<.github/workflows/cleanup-server-disk.yml>).
+- Added: [.github/workflows/inspect-server-disk.yml](<.github/workflows/inspect-server-disk.yml>).
+- Changed: [WORK\_LOG.md](<WORK_LOG.md>).
+- Changed: [app/routes/app.collection-reports.jsx](<app/routes/app.collection-reports.jsx>).
+- Changed: [app/routes/app.reports.jsx](<app/routes/app.reports.jsx>).
+- Changed: [app/utils/reports.js](<app/utils/reports.js>).
+- Changed: [tests/reports.test.mjs](<tests/reports.test.mjs>).
+
+Maintainer follow-up: review the file lookup, architecture/behavior explanations, test results, deployment status, and open issues above. New file responsibilities require a human-readable explanation.
+
 <!-- push:06e086a55f135bfba12f46463703d68b3eecb605 -->
 ### Push 06e086a: recorded 2026-12-18T10:11:25.614Z
 
