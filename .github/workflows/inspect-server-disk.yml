@@ -59,6 +59,30 @@ jobs:
             $SUDO journalctl --disk-usage 2>/dev/null
             $SUDO du -sh /var/log /var/log/nginx /var/log/journal 2>/dev/null
             $SUDO find /var/log -type f -size +100M -exec ls -lh {} \; 2>/dev/null | awk '{print $5, $9}'
+            section "Nginx access log growth and top traffic (current log; no IPs, no query strings)"
+            log=/var/log/nginx/access.log
+            $SUDO ls -lh $log | awk '{print "size", $5}'
+            $SUDO wc -l < $log | awk '{print "requests", $1}'
+            $SUDO head -1 $log | awk -F'[][]' '{print "first", $2}'
+            $SUDO tail -1 $log | awk -F'[][]' '{print "last ", $2}'
+            echo "-- top paths (first two segments)"
+            $SUDO awk -F'"' '{split($2,r," "); p=r[2]; sub(/\?.*/,"",p); n=split(p,s,"/"); print r[1], "/" s[2] "/" s[3]}' $log | sort | uniq -c | sort -rn | head -15
+            echo "-- status codes"
+            $SUDO awk '{print $9}' $log | sort | uniq -c | sort -rn | head -8
+            echo "-- top user agents"
+            $SUDO awk -F'"' '{print substr($6,1,90)}' $log | sort | uniq -c | sort -rn | head -8
+            echo "-- top referers (host only)"
+            $SUDO awk -F'"' '{r=$4; sub(/^https?:\/\//,"",r); sub(/\/.*/,"",r); print r}' $log | sort | uniq -c | sort -rn | head -8
+            echo "-- client spread"
+            $SUDO awk '{print $1}' $log | sort | uniq -c | sort -rn | awk 'NR==1{top=$1} {total+=$1; n++} END{printf "distinct clients %d, busiest client share %.1f%%\n", n, (total? top*100/total : 0)}'
+            echo "-- requests per minute, last 10 minutes in the log"
+            $SUDO tail -200000 $log | awk -F'[][]' '{print substr($2,1,17)}' | uniq -c | tail -10
+            echo "-- Nginx server names and log settings"
+            $SUDO grep -rhoE "server_name [^;]+;|access_log [^;]+;" /etc/nginx/sites-enabled /etc/nginx/conf.d 2>/dev/null | sort | uniq -c
+            $SUDO cat /etc/logrotate.d/nginx 2>/dev/null | grep -vE '^\s*#' | tr -s ' \n' ' '; echo
+            section "Redis volume files"
+            $SUDO ls -lh /var/lib/docker/volumes/redis-data/_data /var/lib/docker/volumes/redis-data/_data/appendonlydir 2>/dev/null | awk '{print $5, $9}'
+
             section "Large files over 500 MB anywhere on /"
             $SUDO timeout 90 find / -xdev -type f -size +500M -exec ls -lh {} \; 2>/dev/null | awk '{print $5, $9}' | head -30
 

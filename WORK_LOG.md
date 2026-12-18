@@ -10887,3 +10887,17 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   images, caches). The Redis volume belongs to the filter app and is left to its owner. Not yet
   run. Open: why the Nginx access log grew from MiB to GB per rotation; Redis keeping both AOF
   and RDB plus an old backup; no disk alert on the server.
+- Cleanup run #2 (2026-12-18, ~10:57 UTC, CLEAN chosen) succeeded: free space on `/` went
+  0 -> 4.1 GB after emptying the Nginx access log and removing `access.log.1`, 4.2 GB after the
+  journal, 6.9 GB after pruning one unused image (782 MB). Postgres reported "accepting
+  connections"; the Wishlist container restarted and answered. "After" showed 6.1 GB free a few
+  seconds later, so something writes quickly (probably Redis retrying its save, or Nginx).
+- Verified live from outside: at 10:58:37 UTC `/shared/<48-hex>` returned 404 (database
+  answering again) and `/auth/login` 200 (one 502 during the restart); on the storefront
+  `/apps/wishlist/plan-status` and `/apps/wishlist/customization` returned 200. Not yet done:
+  re-run the failed 06e086a deploy; check Reports on TDO after it.
+- Nginx growth: rotated compressed logs were 1-3 MB per day until about four days ago, then
+  51 MB, 126 MB, 2.2 GB (uncompressed) and 2.0 GB for the current day. At that rate the disk
+  fills again in a few days. The inspection workflow now also summarizes the current access log
+  (top paths without query strings, status codes, user agents, referer hosts, requests per
+  minute, Nginx log settings and the Redis volume files) without printing client IPs.
