@@ -5,7 +5,7 @@ import PropTypes from "prop-types";
 import { Form, Link, useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
-import { csv, loadReports, previousTotals, reportRows, reportWindow } from "../utils/reports";
+import { csv, loadReports, previousTotals, reportRows, reportWindow, screenReport } from "../utils/reports";
 import styles from "../styles/analytics.css?url";
 import { spreadsheet } from "../utils/spreadsheet.server";
 export const links = () => [{ rel: "stylesheet", href: styles }];
@@ -30,7 +30,7 @@ export async function loader({ request }) {
     const rows = reportRows(report, download);
     return new Response(format === "xlsx" ? spreadsheet(rows) : csv(rows), { headers: { "Content-Type": format === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="wishlist-${download}-${report.days}d.${format}"`, "Cache-Control": "private, no-store" } });
   }
-  return { ...report, previous };
+  return { ...screenReport(report), previous };
 }
 
 export default function Reports() {
@@ -138,8 +138,8 @@ export default function Reports() {
             {report.cohorts && <JourneyCard cohorts={report.cohorts} downloadUrl={downloadUrl} />}
           </>}
 
-          {tab === "products" && <ProductsTab products={report.products || []} productFor={productFor} downloadUrl={downloadUrl} />}
-          {tab === "customers" && <ShoppersTab customers={report.customers || []} downloadUrl={downloadUrl} />}
+          {tab === "products" && <ProductsTab products={report.products || []} truncatedAt={report.productsTruncated ? report.productLimit : 0} productFor={productFor} downloadUrl={downloadUrl} />}
+          {tab === "customers" && <ShoppersTab customers={report.customers || []} groups={report.customerGroups} total={report.customerTotal} perGroup={report.customersTruncated ? report.shoppersPerGroup : 0} downloadUrl={downloadUrl} />}
           {tab === "inventory" && <RestockTab inventory={report.inventory || []} optionDemand={report.optionDemand || []} unclassified={report.unclassifiedDemand || 0} truncatedAt={report.stockTruncated ? report.stockLimit : 0} productFor={productFor} downloadUrl={downloadUrl} />}
 
           <details className="report-methodology">
@@ -455,7 +455,7 @@ const PRODUCT_COLUMNS = [
   ["conversion", "Saved → bought"],
 ];
 
-function ProductsTab({ products, productFor, downloadUrl }) {
+function ProductsTab({ products, truncatedAt = 0, productFor, downloadUrl }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("adds");
   const [limit, setLimit] = useState(25);
@@ -504,6 +504,7 @@ function ProductsTab({ products, productFor, downloadUrl }) {
         </table>
       </div>
       {!filtered.length && <p className="rp-muted">No product matches “{query}”.</p>}
+      {truncatedAt > 0 && <p className="rp-muted">Showing the {formatCount(truncatedAt)} most-saved products and the most-bought ones in this period. Totals at the top count every product; this list and its download do not include less active products.</p>}
       {filtered.length > limit && <button type="button" className="rp-more" onClick={() => setLimit(value => value + 25)}>Show {Math.min(25, filtered.length - limit)} more</button>}
     </section>
   </>;
@@ -518,11 +519,12 @@ const SEGMENTS = [
   { key: "Wishlist without purchase", label: "Just saving", hint: "Saved 1 or 2 products so far", color: "#d6336c" },
 ];
 
-function ShoppersTab({ customers, downloadUrl }) {
+function ShoppersTab({ customers, groups = null, total = null, perGroup = 0, downloadUrl }) {
   const [segment, setSegment] = useState(null);
   const [limit, setLimit] = useState(25);
   if (!customers.length) return <EmptyCard title="No shopper activity in this period" text="Shoppers appear here once they save a product to their wishlist." downloads={<Downloads type="customers" label="shoppers" downloadUrl={downloadUrl} />} />;
-  const counts = Object.fromEntries(SEGMENTS.map(item => [item.key, customers.filter(row => row.segment === item.key).length]));
+  const counts = Object.fromEntries(SEGMENTS.map(item => [item.key, groups ? groups[item.key] || 0 : customers.filter(row => row.segment === item.key).length]));
+  const shopperTotal = total ?? customers.length;
   const rows = segment ? customers.filter(row => row.segment === segment) : customers;
   const pick = key => { setSegment(current => current === key ? null : key); setLimit(25); };
   return <>
@@ -534,14 +536,14 @@ function ShoppersTab({ customers, downloadUrl }) {
         </div>
       </div>
       <div className="rp-segments">
-        <Donut segments={SEGMENTS.map(item => ({ ...item, value: counts[item.key] }))} total={customers.length} active={segment} onPick={pick} />
+        <Donut segments={SEGMENTS.map(item => ({ ...item, value: counts[item.key] }))} total={shopperTotal} active={segment} onPick={pick} />
         <ul className="rp-segment-list">
           {SEGMENTS.map(item => (
             <li key={item.key}>
               <button type="button" className={`rp-segment${segment === item.key ? " is-active" : ""}`} aria-pressed={segment === item.key} onClick={() => pick(item.key)}>
                 <span className="rp-segment-dot" style={{ background: item.color }} aria-hidden="true" />
                 <span className="rp-segment-text"><strong>{item.label}</strong><small>{item.hint}</small></span>
-                <span className="rp-segment-count">{formatCount(counts[item.key])}<small>{share(counts[item.key], customers.length) ?? 0}%</small></span>
+                <span className="rp-segment-count">{formatCount(counts[item.key])}<small>{share(counts[item.key], shopperTotal) ?? 0}%</small></span>
               </button>
             </li>
           ))}
@@ -579,6 +581,7 @@ function ShoppersTab({ customers, downloadUrl }) {
         </table>
       </div>
       {rows.length > limit && <button type="button" className="rp-more" onClick={() => setLimit(value => value + 25)}>Show {Math.min(25, rows.length - limit)} more</button>}
+      {perGroup > 0 && <p className="rp-muted">Showing the top {formatCount(perGroup)} shoppers of each group here. Group counts include everyone; download the list for all shoppers.</p>}
       <p className="rp-muted">Shoppers are shown by wishlist number only. Names and emails stay on the Customers page.</p>
     </section>
   </>;
@@ -726,8 +729,8 @@ Sparkline.propTypes = { values: PropTypes.arrayOf(PropTypes.number), color: Prop
 TrendChart.propTypes = { days: PropTypes.arrayOf(PropTypes.object).isRequired };
 Funnel.propTypes = { totals: PropTypes.object.isRequired };
 JourneyCard.propTypes = { cohorts: PropTypes.object.isRequired, downloadUrl: PropTypes.func.isRequired };
-ProductsTab.propTypes = { products: PropTypes.array.isRequired, productFor: PropTypes.func.isRequired, downloadUrl: PropTypes.func.isRequired };
-ShoppersTab.propTypes = { customers: PropTypes.array.isRequired, downloadUrl: PropTypes.func.isRequired };
+ProductsTab.propTypes = { products: PropTypes.array.isRequired, truncatedAt: PropTypes.number, productFor: PropTypes.func.isRequired, downloadUrl: PropTypes.func.isRequired };
+ShoppersTab.propTypes = { customers: PropTypes.array.isRequired, groups: PropTypes.object, total: PropTypes.number, perGroup: PropTypes.number, downloadUrl: PropTypes.func.isRequired };
 Donut.propTypes = { segments: PropTypes.array.isRequired, total: PropTypes.number.isRequired, active: PropTypes.string, onPick: PropTypes.func.isRequired };
 RestockTab.propTypes = { inventory: PropTypes.array.isRequired, optionDemand: PropTypes.array.isRequired, unclassified: PropTypes.number.isRequired, truncatedAt: PropTypes.number, productFor: PropTypes.func.isRequired, downloadUrl: PropTypes.func.isRequired };
 EmptyCard.propTypes = { title: PropTypes.string.isRequired, text: PropTypes.string.isRequired, downloads: PropTypes.node };

@@ -3,7 +3,7 @@ import test from "node:test";
 import path from "node:path";
 import ts from "typescript";
 import { load, root } from "./helpers/modules.mjs";
-import { csv, dailyTrend, loadReports, previousTotals, reportRows, reportWindow, summarizeReports } from "../app/utils/reports.js";
+import { csv, dailyTrend, loadReports, previousTotals, reportRows, reportWindow, screenReport, summarizeReports } from "../app/utils/reports.js";
 
 test("report period boundaries are deterministic and invalid windows are rejected", () => {
   const now = new Date("2026-10-27T12:00:00Z");
@@ -87,17 +87,59 @@ test("report queries isolate every source by shop and apply event dates", async 
   const db = { analytics: { groupBy: capture([]), findMany: capture([]) }, wishlistItem: { groupBy: capture([{ productId: "p", variantId: "v", _count: { _all: 1 }, _max: { id: "item-1" } }]), findMany: capture([]) } };
   const window = reportWindow(new URLSearchParams());
   await loadReports(db, "a.myshopify.com", window);
-  assert.equal(calls[0].where.shop, "a.myshopify.com");
-  assert.equal(calls[0].where.createdAt.gte, window.from);
-  assert.equal(calls[1].where.shop, "a.myshopify.com");
-  assert.equal(calls[1].where.createdAt.lte, window.to);
-  assert.equal(calls[2].where.wishlist.shop, "a.myshopify.com");
-  assert.equal(calls[3].where.shop, "a.myshopify.com");
-  assert.equal(calls[3].where.createdAt.lte, window.to);
-  assert.equal(calls[3].take, 20001);
+  // Totals per event type, most-saved and most-bought variants, shoppers, saved stock, cohorts, snapshots.
+  for (const index of [0, 1, 2, 3, 5]) { assert.equal(calls[index].where.shop, "a.myshopify.com"); assert.equal(calls[index].where.createdAt.gte, window.from); assert.equal(calls[index].where.createdAt.lte, window.to); }
+  assert.deepEqual(calls[0].by, ["eventType"]);
+  assert.equal(calls[1].where.eventType, "ADD");
+  assert.equal(calls[2].where.eventType, "PURCHASE");
   assert.equal(calls[4].where.wishlist.shop, "a.myshopify.com");
-  assert.deepEqual(calls[4].where.id.in, ["item-1"]);
-  assert.equal(calls[4].distinct, undefined);
+  assert.equal(calls[5].take, 20001);
+  assert.equal(calls[6].where.wishlist.shop, "a.myshopify.com");
+  assert.deepEqual(calls[6].where.id.in, ["item-1"]);
+  assert.equal(calls[6].distinct, undefined);
+});
+
+test("product rows cover only the most-saved and most-bought variants, while totals count everything", async () => {
+  const queries = [];
+  const saved = Array.from({ length: 2001 }, (_, index) => ({ variantId: `v${index}`, _count: { variantId: 1 } }));
+  const db = {
+    analytics: {
+      groupBy: async query => {
+        queries.push(query);
+        if (query.by.length === 1 && query.by[0] === "eventType") return [{ eventType: "VIEW", _count: { _all: 900000 } }, { eventType: "ADD", _count: { _all: 5000 } }];
+        if (query.by.length === 1 && query.where.eventType === "ADD") return saved.slice(0, query.take);
+        if (query.by.length === 1 && query.where.eventType === "PURCHASE") return [{ variantId: "bought-only", _count: { variantId: 1 } }];
+        if (query.by.includes("variantId")) return query.where.variantId.in.map(variantId => ({ eventType: "ADD", productId: "p", variantId, currency: null, _count: { _all: 1, netRevenue: 0 }, _sum: {} }));
+        return [];
+      },
+      findMany: async () => [],
+    },
+    wishlistItem: { groupBy: async () => [], findMany: async () => [] },
+  };
+  const report = await loadReports(db, "a.myshopify.com", reportWindow(new URLSearchParams()));
+  assert.equal(report.totals.VIEW, 900000);
+  assert.equal(report.totals.ADD, 5000);
+  assert.equal(report.products.length, 2001);
+  assert.ok(report.products.some(row => row.variantId === "bought-only"));
+  assert.ok(!report.products.some(row => row.variantId === "v2000"));
+  assert.equal(report.productsTruncated, true);
+  const detail = queries.filter(query => query.by.includes("variantId") && query.by.length > 1);
+  assert.deepEqual(detail.map(query => query.where.variantId.in.length), [1000, 1000, 1]);
+  const shoppers = queries.find(query => query.by.includes("wishlistId"));
+  assert.deepEqual(JSON.parse(JSON.stringify(shoppers.where.eventType)), { in: ["ADD", "ADD_TO_CART", "PURCHASE"] });
+});
+
+test("the Reports screen keeps every shopper group count but sends only each group's top shoppers", () => {
+  const customers = [
+    ...Array.from({ length: 5 }, (_, index) => ({ wishlistId: `b${index}`, segment: "Purchaser", adds: 9 })),
+    ...Array.from({ length: 2 }, (_, index) => ({ wishlistId: `s${index}`, segment: "Wishlist without purchase", adds: 1 })),
+  ];
+  const screen = screenReport({ customers, totals: {} }, 3);
+  assert.equal(screen.customers.length, 5);
+  assert.deepEqual(screen.customerGroups, { Purchaser: 5, "Wishlist without purchase": 2 });
+  assert.equal(screen.customerTotal, 7);
+  assert.equal(screen.customersTruncated, true);
+  assert.equal(screenReport({ customers }, 10).customersTruncated, false);
 });
 
 test("reports never group events by customer and product together, and run queries one at a time", async () => {

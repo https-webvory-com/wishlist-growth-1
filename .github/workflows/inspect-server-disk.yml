@@ -100,6 +100,29 @@ jobs:
             docker ps -a --filter ancestor=postgres --format '{{.Names}} {{.Status}}' 2>/dev/null
             $SUDO du -sh /var/lib/postgresql 2>/dev/null
 
+            section "Wishlist data size (counts only, largest three shops, no shop names)"
+            docker exec -i wishlist-growth node --input-type=module - <<'JS' 2>&1 | tail -30
+            import pkg from "@prisma/client";
+            const db = new pkg.PrismaClient();
+            const plain = rows => rows.map(row => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === "bigint" ? Number(value) : value])));
+            try {
+              const events = await db.$queryRawUnsafe(`SELECT COUNT(*) AS events_all,
+                COUNT(*) FILTER (WHERE "createdAt" > NOW() - INTERVAL '30 days') AS events_30d,
+                COUNT(*) FILTER (WHERE "createdAt" > NOW() - INTERVAL '30 days' AND "eventType" = 'VIEW') AS views_30d,
+                COUNT(DISTINCT "variantId") FILTER (WHERE "createdAt" > NOW() - INTERVAL '30 days') AS variants_30d,
+                COUNT(DISTINCT "wishlistId") FILTER (WHERE "createdAt" > NOW() - INTERVAL '30 days' AND "eventType" IN ('ADD','ADD_TO_CART','PURCHASE')) AS shoppers_30d,
+                COUNT(DISTINCT "wishlistId") FILTER (WHERE "createdAt" > NOW() - INTERVAL '365 days' AND "eventType" IN ('ADD','ADD_TO_CART','PURCHASE')) AS shoppers_365d
+                FROM "Analytics" GROUP BY shop ORDER BY events_all DESC LIMIT 3`);
+              console.log("analytics per shop", JSON.stringify(plain(events)));
+              const items = await db.$queryRawUnsafe(`SELECT COUNT(*) AS saved_items, COUNT(DISTINCT i."variantId") AS saved_variants, COUNT(DISTINCT i."wishlistId") AS wishlists
+                FROM "WishlistItem" i JOIN "Wishlist" w ON w.id = i."wishlistId" GROUP BY w.shop ORDER BY saved_items DESC LIMIT 3`);
+              console.log("saved items per shop", JSON.stringify(plain(items)));
+              const tables = await db.$queryRawUnsafe(`SELECT relname AS table, pg_size_pretty(pg_total_relation_size(relid)) AS size FROM pg_catalog.pg_statio_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 8`);
+              console.log("largest tables", JSON.stringify(tables));
+            } catch (error) { console.log("data size check failed:", error.code || error.name); }
+            await db.$disconnect();
+            JS
+
             section "Wishlist error codes in the last 24 hours (counts only)"
             docker logs --since 24h wishlist-growth 2>&1 | grep -o -E "P1001|P1017|P2024|P2010|ENOSPC|No space left on device|Can't reach database server|PANIC|terminating connection|too many clients|invalid_grant|JavaScript heap out of memory" | sort | uniq -c
             section "Wishlist container restarts and memory"

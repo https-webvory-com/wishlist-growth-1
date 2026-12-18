@@ -13,7 +13,7 @@ export async function loader({ request }) {
   const { admin, session } = await authenticate.admin(request), params = new URL(request.url).searchParams;
   const window = reportWindow(params), base = await loadReports(db, session.shop, window);
   const mapping = await collectionMembership(admin, base.products.map(row => row.productId));
-  const report = { days: window.days, asOf: params.get("asOf"), collections: summarizeCollections(base.products, mapping.membership), incomplete: mapping.incomplete, mapped: mapping.productsMapped, requested: mapping.productsRequested };
+  const report = { days: window.days, asOf: params.get("asOf"), collections: summarizeCollections(base.products, mapping.membership), incomplete: mapping.incomplete, mapped: mapping.productsMapped, requested: mapping.productsRequested, productsTruncated: base.productsTruncated, productLimit: base.productLimit };
   if (params.has("download")) {
     if (report.incomplete) throw new Response("Collection membership is incomplete; export is unavailable. Try again or choose a shorter reporting period.", { status: 409 });
     const format = params.get("format") || "csv"; if (!["csv", "xlsx"].includes(format)) throw new Response("Unknown format", { status: 400 });
@@ -43,6 +43,7 @@ export default function CollectionReports() {
           <Link className="rp-head-link" to="/app/reports">← Wishlist reports</Link>
         </ReportHeader>
         <PeriodBar days={report.days} pending={pending} onPick={setPending} />
+        {report.productsTruncated && <s-banner tone="info">Collections are counted from the {report.productLimit.toLocaleString("en-US")} most-saved products and the most-bought ones in this period, so less active products are not included.</s-banner>}
         {report.incomplete && <s-banner tone="warning">Collection data is incomplete. Mapped {report.mapped} of {report.requested} products; membership pages may also be partial. Export is disabled. Try again or use a shorter period.</s-banner>}
 
         {pending ? <ReportSkeleton /> : <>

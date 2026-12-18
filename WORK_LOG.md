@@ -10906,3 +10906,33 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   `manifest-209ce2f7.js`), `/auth/login` 200, `/shared/<48-hex>` 404 (database answering),
   storefront `/apps/wishlist/plan-status`, `/customization` and `/save-count` 200. Reports,
   the Restock tab and the product webhook on TDO are not yet checked by a person.
+
+### 2026-12-18 (later): Reports still answered 502 on TDO after 06e086a (fix local, not released)
+
+- Problem: after the 06e086a deploy, Reports in the TDO admin showed "502 Bad Gateway" while
+  the other tabs worked; the app came back on its own (restart), so the Reports request itself
+  brings the web process down. Server logs for it were not read.
+- Cause (from the code and the catalog size, about 100,000 products): products were still
+  grouped for every variant with any event in the period (every viewed variant), shoppers for
+  every wishlist with any event (views included), and all rows were sent to the browser.
+- Before/after:
+  - Headline totals: summed from product rows -> counted per event type in the database.
+  - Products tab and its download: every active variant -> the 2,000 most-saved variants plus
+    the 500 most-bought (`PRODUCT_LIMIT`, `PURCHASED_LIMIT`; database sorts and limits, details
+    read 1,000 variants per query). A note says so when the list stops.
+  - Shoppers: built from saves, carts and orders only. A wishlist that only viewed products is
+    no longer counted, which matches the screen copy ("Saved 1 or 2 products so far"). The
+    screen gets each group's full count but only its top 300 shoppers (`screenReport`,
+    `SHOPPERS_PER_GROUP`); downloads still contain every shopper. A note says so.
+  - Collections page: built from the same limited product list (also fewer Shopify lookups);
+    an info banner says less active products are not included.
+- Files: `app/utils/reports.js` (`summarizeReports` fifth argument `eventTotals`, `topVariants`,
+  `loadReports`, `screenReport`), `app/routes/app.reports.jsx` (loader uses `screenReport`;
+  Products and Shoppers notes and props), `app/routes/app.collection-reports.jsx` (banner),
+  `tests/reports.test.mjs` (query order, limits and totals, shopper trimming),
+  `.github/workflows/inspect-server-disk.yml` (data-size counts: events, viewed variants,
+  shoppers for the three largest shops without names, largest tables).
+- Checks run: `npm test` 823 tests, 822 pass, 0 fail; eslint ok; workflow YAML, shell and
+  embedded script syntax checked. Not run against the real database.
+- Remaining risk: a 365-day period on a store with very many saving shoppers still builds one
+  row per shopper in memory; the data-size inspection will show how many there are.

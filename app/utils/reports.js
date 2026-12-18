@@ -26,8 +26,10 @@ function decimal(value) { return `${value / 1000000n}.${String(value % 1000000n)
 function rate(n, d) { return d ? Math.round(n / d * 10000) / 100 : 0; }
 
 // `events` are grouped per product/variant. Customer rows come from `customerEvents`, grouped
-// per wishlist; without it they are derived from `events` (older callers and tests).
-export function summarizeReports(events, stock, days, customerEvents = null) {
+// per wishlist; without it they are derived from `events` (older callers and tests). Headline
+// totals come from `eventTotals` (grouped by event type) when given, because `events` may cover
+// only the most active variants of a large catalog.
+export function summarizeReports(events, stock, days, customerEvents = null, eventTotals = null) {
   const totals = { VIEW: 0, ADD: 0, REMOVE: 0, ADD_TO_CART: 0, PURCHASE: 0 };
   const products = new Map();
   const customers = new Map();
@@ -48,7 +50,7 @@ export function summarizeReports(events, stock, days, customerEvents = null) {
   }
   for (const event of events) {
     const count = event._count._all;
-    if (Object.hasOwn(totals, event.eventType)) totals[event.eventType] += count;
+    if (!eventTotals && Object.hasOwn(totals, event.eventType)) totals[event.eventType] += count;
     const key = event.variantId;
     const product = products.get(key) || { productId: event.productId, variantId: key, views: 0, adds: 0, carts: 0, purchases: 0, unreconciled: 0, revenue: new Map(), netRevenue: new Map(), refunds: new Map() };
     const field = { VIEW: "views", ADD: "adds", ADD_TO_CART: "carts", PURCHASE: "purchases" }[event.eventType];
@@ -59,6 +61,7 @@ export function summarizeReports(events, stock, days, customerEvents = null) {
     for (const [source, target] of [["netRevenue", "netRevenue"], ["refundedRevenue", "refunds"]]) if (event.eventType === "PURCHASE" && event.currency && event._sum[source] != null) product[target].set(event.currency, (product[target].get(event.currency) || 0n) + amount(event._sum[source]));
     products.set(key, product);
   }
+  for (const row of eventTotals || []) if (Object.hasOwn(totals, row.eventType)) totals[row.eventType] += row._count._all;
   for (const event of customerEvents || events) {
     if (!event.wishlistId) continue;
     const count = event._count._all;
@@ -92,6 +95,14 @@ export function summarizeReports(events, stock, days, customerEvents = null) {
 // variant comes from the stock groupBy, and only those rows are read, in batches.
 const SNAPSHOT_BATCH = 500;
 export const STOCK_LIMIT = 5000;
+// Product rows: the most-saved variants plus the most-bought ones in the period. A catalog of
+// 100,000 products has far more viewed variants than a screen or a server should hold at once.
+export const PRODUCT_LIMIT = 2000;
+export const PURCHASED_LIMIT = 500;
+const ID_BATCH = 1000;
+async function topVariants(db, where, eventType, take) {
+  return db.analytics.groupBy({ by: ["variantId"], where: { ...where, eventType }, _count: { variantId: true }, orderBy: [{ _count: { variantId: "desc" } }, { variantId: "asc" }], take: take + 1 });
+}
 async function loadSnapshots(db, shop, stockGroups) {
   const ids = [...new Set(stockGroups.map(row => row._max?.id).filter(Boolean))];
   const snapshots = [];
@@ -103,13 +114,22 @@ async function loadSnapshots(db, shop, stockGroups) {
 
 // Grouping by customer AND variant made one row per customer per product viewed: on a large
 // store hundreds of thousands of rows per visit, which exhausted the server and database.
-// Products and customers are now grouped separately (rows per variant, rows per wishlist), and
-// the queries run one after another so one Reports visit holds one database connection.
+// Headline totals are counted per event type; product rows cover the most-saved and most-bought
+// variants only; shopper rows come from saves, carts and orders (not views), one per wishlist.
+// The queries run one after another so one Reports visit holds one database connection.
 export async function loadReports(db, shop, window) {
   const where = { shop, createdAt: { gte: window.from, lte: window.to } };
   const sums = { _count: { _all: true, netRevenue: true }, _sum: { revenue: true, netRevenue: true, refundedRevenue: true } };
-  const events = await db.analytics.groupBy({ by: ["eventType", "productId", "variantId", "currency"], where, ...sums });
-  const customerEvents = await db.analytics.groupBy({ by: ["eventType", "wishlistId", "currency"], where: { ...where, wishlistId: { not: null } }, ...sums });
+  const eventTotals = await db.analytics.groupBy({ by: ["eventType"], where, _count: { _all: true } });
+  const mostSaved = await topVariants(db, where, "ADD", PRODUCT_LIMIT);
+  const mostBought = await topVariants(db, where, "PURCHASE", PURCHASED_LIMIT);
+  const productsTruncated = mostSaved.length > PRODUCT_LIMIT || mostBought.length > PURCHASED_LIMIT;
+  const variantIds = [...new Set([...mostSaved.slice(0, PRODUCT_LIMIT), ...mostBought.slice(0, PURCHASED_LIMIT)].map(row => row.variantId).filter(Boolean))];
+  const events = [];
+  for (let start = 0; start < variantIds.length; start += ID_BATCH) {
+    events.push(...await db.analytics.groupBy({ by: ["eventType", "productId", "variantId", "currency"], where: { ...where, variantId: { in: variantIds.slice(start, start + ID_BATCH) } }, ...sums }));
+  }
+  const customerEvents = await db.analytics.groupBy({ by: ["eventType", "wishlistId", "currency"], where: { ...where, wishlistId: { not: null }, eventType: { in: ["ADD", "ADD_TO_CART", "PURCHASE"] } }, ...sums });
   // A store with a large catalog can have tens of thousands of saved variants; the restock list
   // keeps the most-saved ones (the database sorts and limits), and says so when it stops.
   const savedVariants = await db.wishlistItem.groupBy({ by: ["productId", "variantId"], where: { wishlist: { shop } }, _count: { _all: true, variantId: true }, _max: { id: true }, orderBy: [{ _count: { variantId: "desc" } }, { variantId: "asc" }], take: STOCK_LIMIT + 1 });
@@ -130,13 +150,28 @@ export async function loadReports(db, shop, window) {
   });
   const truncated = cohortEvents.length > 20000;
   return {
-    ...summarizeReports(events, stock, window.days, customerEvents), days: window.days, asOf: window.to.toISOString(),
-    stockTruncated, stockLimit: STOCK_LIMIT,
+    ...summarizeReports(events, stock, window.days, customerEvents, eventTotals), days: window.days, asOf: window.to.toISOString(),
+    stockTruncated, stockLimit: STOCK_LIMIT, productsTruncated, productLimit: PRODUCT_LIMIT,
     cohorts: summarizeCohorts(cohortEvents.slice(0, 20000), window, truncated),
     // Display-only extras for the Reports screen; exports do not use them.
     catalog: reportCatalog(snapshots),
     trend: truncated ? null : dailyTrend(cohortEvents, window),
   };
+}
+
+// What the Reports screen receives: every shopper group keeps its full count, but only its top
+// shoppers (by saves) are sent as rows, so a store with many shoppers does not send them all to
+// the browser. Downloads use the full report.
+export const SHOPPERS_PER_GROUP = 300;
+export function screenReport(report, perGroup = SHOPPERS_PER_GROUP) {
+  const customers = report.customers || [];
+  const customerGroups = {};
+  const kept = [];
+  for (const row of customers) {
+    customerGroups[row.segment] = (customerGroups[row.segment] || 0) + 1;
+    if (customerGroups[row.segment] <= perGroup) kept.push(row);
+  }
+  return { ...report, customers: kept, customerGroups, customerTotal: customers.length, customersTruncated: kept.length < customers.length, shoppersPerGroup: perGroup };
 }
 
 // Product name and photo per saved variant, from the snapshot stored when it was saved.
