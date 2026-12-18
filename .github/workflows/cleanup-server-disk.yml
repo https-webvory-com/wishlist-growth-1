@@ -1,6 +1,6 @@
 name: Clean server disk (safe items only)
 
-# Manually run from GitHub Actions, typing CLEAN to confirm. Frees space on the shared EC2
+# Manually run from GitHub Actions, choosing CLEAN to confirm. Frees space on the shared EC2
 # disk using only items that hold no application data:
 #   - Nginx access logs (current log emptied in place, rotated uncompressed copy removed)
 #   - Docker images that no container uses (under the shared deployment lock)
@@ -13,9 +13,13 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: "Type CLEAN to run the cleanup"
+        description: "Choose CLEAN to run the cleanup"
         required: true
-        default: ""
+        type: choice
+        default: "do not run"
+        options:
+          - "do not run"
+          - "CLEAN"
 
 permissions:
   contents: read
