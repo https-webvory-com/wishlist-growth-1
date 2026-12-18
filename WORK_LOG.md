@@ -11084,3 +11084,30 @@ updated with `prisma db push`. Not checked in a browser or on the live cart draw
   (explanation), `tests/reports.test.mjs`.
 - Checks run: `npm test` 825 tests, 824 pass, 0 fail; eslint ok. The views-per-day SQL has not
   run against the production database yet.
+- 90d0c0d live at 11:51 UTC (`manifest-9b09bd0e.js`) and f01e472 deploy succeeded at 11:57 UTC
+  (`manifest-890c7ed0.js`); after each, `/shared/<48-hex>` 404 and storefront plan-status and
+  customization 200. Screens not yet re-checked by a person.
+
+### 2026-12-18: What fills the server disk (inspection run #2, ~11:55 UTC, read-only)
+
+- Disk `/` 30 GB: 22 GB used, 8.0 GB free (74%) about an hour after the cleanup.
+- Wishlist database: table `Analytics` 2,092 MB, almost all product views recorded since the
+  2026-12-07 rollout. Largest shop (TDO): 3,897,001 events in total, 3,889,561 views in 30 days
+  over 1,036,210 distinct variants, 220 saving shoppers in 30 days (1,311 in 365 days); 5,100
+  saved items, 4,098 saved variants, 1,266 wishlists. Next tables are tiny (WishlistItem 16 MB).
+  Views are kept 365 days (`DataRetentionPolicy.activityDays` default), so at ~190 MB/day this
+  table alone would outgrow the disk.
+- Filter app Redis volume 13.19 GB: `dump.rdb` 1.9 GB, AOF base 2.8 GB + incr 2.7 GB,
+  `cache-cleanup-backup-20261127T093443` 3.9 GB, `temp-1.rdb` 1.3 GB.
+- Nginx (current log since the cleanup at 10:58): 22,659 requests in ~56 minutes (13 MB),
+  300-450 per minute. Top paths: GET /api/wishlist 11,670, GET /api/customization 4,545, GET
+  /api/plan-status 1,886, POST /api/activity 1,849, GET /api/guest-recovery 980, GET
+  /api/branding 943; the filter app's paths total about 150. Status: 21,771 200, 294 502
+  (deploys), 228 500, 215 401. User agents: 8,037 Googlebot smartphone (Nexus 5X build
+  MMB29P), 1,456 Googlebot desktop, 728 Bingbot among the top. Referer 21,117
+  www.thedressoutlet.com. Log rotation: daily, 14 kept, compressed (delaycompress).
+- Conclusion: the Wishlist storefront makes about five proxy calls per page view for every
+  visitor and crawler, and every product view is a stored row kept a year. Proposed (not yet
+  done): keep views 30 days and delete older ones in batches; storefront skips wishlist calls
+  for crawlers and visitors who never saved, and loads shop settings once per session; filter
+  team trims Redis; enlarge the disk and add an alert.
